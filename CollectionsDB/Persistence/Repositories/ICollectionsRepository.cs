@@ -30,5 +30,5 @@ public interface ICollectionsRepository
     /// </summary>
     public Task<bool> MoveCardAsync(string cardId, string targetCollectionId, string rank);
 
-    public Task<List<Card>> SearchCardsAsync(string query, double maxDistance = 0.35, int take = 3);
+    public Task<List<Card>> SearchCardsAsync(string query, double maxDistance = 0.5, int take = 3);
 }

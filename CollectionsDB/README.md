@@ -90,7 +90,7 @@ sequenceDiagram
     participant Ollama
     UI->>RAG: POST /api/RAG/search  "query" (bare JSON string)
     RAG->>Ollama: embed "search_query: ..."
-    RAG->>Repo: cosine distance <= 0.35, nearest 3
+    RAG->>Repo: cosine distance <= 0.5, nearest 3
     RAG-->>UI: event: cards  [CardResponse...]
     RAG->>Ollama: stream answer (system prompt + numbered memories)
     loop each chunk

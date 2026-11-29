@@ -174,7 +174,7 @@ public sealed class EfCollectionsRepository(
         return true;
     }
 
-    public async Task<List<Card>> SearchCardsAsync(string query, double maxDistance = 0.35, int take = 3)
+    public async Task<List<Card>> SearchCardsAsync(string query, double maxDistance, int take)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(query);
 
