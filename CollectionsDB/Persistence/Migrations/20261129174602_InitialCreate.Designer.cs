@@ -13,8 +13,8 @@ using Pgvector;
 namespace CollectionsDB.Persistence.Migrations
 {
     [DbContext(typeof(CollectionsDBContext))]
-    [Migration("20261117171451_AddCollectionKindInbox")]
-    partial class AddCollectionKindInbox
+    [Migration("20261129174602_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -78,12 +78,13 @@ namespace CollectionsDB.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("vector(768)");
 
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.HasKey("CardId");
 
-                    b.HasIndex("Embedding");
-
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Embedding"), "hnsw");
-                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Embedding"), new[] { "vector_l2_ops" });
+                    b.HasIndex("UserId");
 
                     b.ToTable("card_embeddings", (string)null);
                 });

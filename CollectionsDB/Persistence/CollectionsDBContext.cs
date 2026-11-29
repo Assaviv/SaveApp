@@ -89,17 +89,17 @@ public sealed class CollectionsDBContext : DbContext
             e.HasKey(x => x.CardId);
             e.Property(x => x.Embedding).HasColumnType("vector(768)").IsRequired();
 
-            e.HasIndex(x => x.Embedding)
-                .HasMethod("hnsw")
-                .HasOperators("vector_l2_ops");
+            // Denormalized owner, like on cards: search reads only this user's rows through the
+            // UserId index and ranks them exactly.
+            e.Property<string>(UserIdProperty).IsRequired();
+            e.HasIndex(UserIdProperty);
 
             e.HasOne(x => x.Card)
                 .WithOne()
                 .HasForeignKey<CardEmbedding>(x => x.CardId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // Follows the card's owner through the navigation.
-            e.HasQueryFilter(x => EF.Property<string>(x.Card, UserIdProperty) == CurrentUserId);
+            e.HasQueryFilter(x => EF.Property<string>(x, UserIdProperty) == CurrentUserId);
         });
     }
 
@@ -127,6 +127,7 @@ public sealed class CollectionsDBContext : DbContext
                     collection.UserId = CurrentUserId;
                     break;
                 case Card:
+                case CardEmbedding:
                     entry.Property(UserIdProperty).CurrentValue = CurrentUserId;
                     break;
             }

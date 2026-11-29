@@ -25,6 +25,7 @@ namespace CollectionsDB.Persistence.Migrations
                     Title = table.Column<string>(type: "text", nullable: false),
                     Description = table.Column<string>(type: "text", nullable: false),
                     Emoji = table.Column<string>(type: "text", nullable: false),
+                    Kind = table.Column<string>(type: "text", nullable: false, defaultValue: "NORMAL"),
                     Ordinal = table.Column<long>(type: "bigint", nullable: false)
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn)
                 },
@@ -63,7 +64,8 @@ namespace CollectionsDB.Persistence.Migrations
                 columns: table => new
                 {
                     CardId = table.Column<string>(type: "text", nullable: false),
-                    Embedding = table.Column<Vector>(type: "vector(768)", nullable: false)
+                    Embedding = table.Column<Vector>(type: "vector(768)", nullable: false),
+                    UserId = table.Column<string>(type: "text", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -77,11 +79,9 @@ namespace CollectionsDB.Persistence.Migrations
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_card_embeddings_Embedding",
+                name: "IX_card_embeddings_UserId",
                 table: "card_embeddings",
-                column: "Embedding")
-                .Annotation("Npgsql:IndexMethod", "hnsw")
-                .Annotation("Npgsql:IndexOperators", new[] { "vector_l2_ops" });
+                column: "UserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_cards_CollectionId_Rank",
@@ -92,6 +92,13 @@ namespace CollectionsDB.Persistence.Migrations
                 name: "IX_collections_UserId",
                 table: "collections",
                 column: "UserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_collections_UserId_Inbox",
+                table: "collections",
+                column: "UserId",
+                unique: true,
+                filter: "\"Kind\" = 'INBOX'");
         }
 
         /// <inheritdoc />

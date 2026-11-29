@@ -1,4 +1,3 @@
-using CollectionsDB.Api.Contracts.Search;
 using CollectionsDB.Domain.Cards;
 using CollectionsDB.Domain.Collections;
 using CollectionsDB.Persistence;
@@ -175,7 +174,7 @@ public sealed class EfCollectionsRepository(
         return true;
     }
 
-    public async Task<List<Card>> SearchCardsAsync(string query, double maxDistance = 0.5, int take = 3)
+    public async Task<List<Card>> SearchCardsAsync(string query, double maxDistance, int take)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(query);
 
@@ -186,19 +185,18 @@ public sealed class EfCollectionsRepository(
 
         var queryVector = new Vector(embedding.ToArray());
 
-        // Let the HNSW index do ORDER BY + LIMIT, then apply the threshold on the small result set.
-        var candidates = await db.CardEmbeddings
+        // Exact nearest matches over this user's embeddings only (UserId index, no join), then load
+        // just those cards by primary key.
+        return await db.CardEmbeddings
             .AsNoTracking()
-            .Select(e => new { e.Card, Distance = e.Embedding.CosineDistance(queryVector) })
-            .OrderBy(x => x.Distance)
-            .Take(10)
-            .ToListAsync();
-
-        return candidates
+            .Select(e => new { e.CardId, Distance = e.Embedding.CosineDistance(queryVector) })
             .Where(x => x.Distance <= maxDistance)
+            .OrderBy(x => x.Distance)
             .Take(take)
-            .Select(x => new CardSearchResult(x.Card, 1 - x.Distance).Card)
-            .ToList();
+            .Join(db.Cards.AsNoTracking(), x => x.CardId, c => c.Id, (x, c) => new { Card = c, x.Distance })
+            .OrderBy(x => x.Distance)
+            .Select(x => x.Card)
+            .ToListAsync();
     }
 
     private void UpsertEmbedding(Card card)
