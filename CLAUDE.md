@@ -92,7 +92,7 @@ Layered, namespace `CollectionsDB.*`:
 - `Api/Controllers`: `CollectionsController` (`api/Collections`) and `RAGController` (`api/RAG`).
 - `Api/Contracts` + `Api/Mapping/CollectionMapper`: request/response DTOs. Map them to domain objects at the controller.
 - `Application/`: `CollectionsService` (creates embeddings on card create/update; embedding failures are logged and the card is still saved without one), `RagService`, `ICurrentUser`.
-- `Domain/`: `Collection`, `Card` (`Value` is a `JsonElement?` stored as `jsonb`; `CardType` is stored as a string), `CardEmbedding` (separate table, `vector(768)`, cascade delete).
+- `Domain/`: `Collection`, `Card` (`Value` is a `JsonElement?` stored as `jsonb`; `CardType` is stored as a string), `CardEmbedding` (separate table, `vector(768)`, cascade delete, its own indexed `UserId` shadow column).
 - `Persistence/`: `CollectionsDBContext`, `EfCollectionsRepository`, migrations.
 - `Services/Embeddings/EmbeddingService`: OpenAI-compatible `/v1/embeddings`. Uses the nomic prefixes `search_document:` and `search_query:`.
 - `Services/Llm/OllamaCardAnswerService`: streams the answer. Its system prompt treats memory text as untrusted data.
@@ -104,7 +104,7 @@ API notes:
 - **Card order is a fractional-index `Rank`** (string, `COLLATE "C"`, sorted by `(Rank, Id)`). **Only the client creates ranks** (`libs/data-access/src/lib/rank.ts`, wrapping the npm package `fractional-indexing`; don't hand-write key generation). The server stores them as sent. A reorder changes only the dragged card.
 - **Inbox:** each user has one `Collection.Kind = INBOX`, with ID `InboxId.For(userId)` (UUIDv5). `EnsureInboxAsync` creates it lazily and adopts the old shared `inbox000…` collection (its cards keep their ranks). It is pinned first, the server ignores any `Kind` sent by the client, and DELETE on it is a no-op returning 204.
 - `POST api/Collections/{targetId}/Cards/{cardId}/move` with `{ rank }` (required) moves a card to that rank in the target, keeping its ID and embedding. Same collection + rank = **reorder**. Idempotent. On the client: `CollectionsFacade.moveCard` / `reorderCards` → outbox `moveCard` change. For a move to another collection, the Dexie store picks a rank at the end of the target. On web, dragging a card onto a sidebar collection tile does such a move: tiles carry `data-card-drop-target`, and `CardsViewComponent` picks the tile under the pointer at release (not CDK connected drop lists, which keep the last list hovered), with the effect in `cards-view/vacuum-drop.ts`.
-- `POST api/RAG/search` takes a **bare JSON string** as the body (custom `SearchCardsRequestConverter`). It responds with SSE events: `cards` (JSON array), then several `token` events, then `done`, or `error` on failure. Search takes the top 10 by cosine distance, keeps those with distance ≤ 0.5, and returns at most 3.
+- `POST api/RAG/search` takes a **bare JSON string** as the body (custom `SearchCardsRequestConverter`). It responds with SSE events: `cards` (JSON array), then several `token` events, then `done`, or `error` on failure. Search ranks only the user's own embeddings (exact scan through the `UserId` index, no vector index), takes the top 10 by cosine distance, keeps those with distance ≤ 0.5, and returns at most 3.
 
 ## Frontend structure (`SaveApp-UI/`)
 
@@ -121,7 +121,6 @@ API notes:
 - **Open bug (planned for a separate PR): switching users on one device mixes their data.** Logout clears only the Keycloak tokens. The Dexie DB (`CollectionsUI`) and its outbox aren't tied to a user and are never cleared. If user A signs out and user B signs in, A's queued changes, including items shared while signed out (they land in A's local inbox), are uploaded with B's token. Cards for A's collections are silently dropped: `CreateCardAsync` no-ops on a collection B can't see but still returns 201. A's offline-created collections are created in B's account. B can also briefly see A's local data before the first sync. Planned fix: on logout, upload the outbox while the token is still valid, then clear Dexie. On login, clear local data if the token's `sub` differs from the stored collections' `userId`. Decide whether logout with unsynced changes should warn or discard. Same-user sign-out/sign-in works correctly.
 
 - Card order is `Card.rank`; both stores and the server sort by `(rank, id)` in code unit order. If neighbours tie (two devices appended at once) or lack a rank, `reorderCards` re-ranks the whole list.
-- The HNSW index is built with `vector_l2_ops`, but search uses `CosineDistance`, so Postgres won't use the index for that query.
 - The `save-app-web` `test` target points at `apps/collections-mobile/jest.config.ts`, which doesn't exist. Use the per-lib test targets.
 - `nx.json` uses the `nx-cloud` runner and contains an access token.
 - CORS origins are defined in two places in the gateway (`spring.cloud.gateway…globalcors` and `app.cors.allowed-origins`), plus the Keycloak realm's redirect URIs. Update all of them when you add a frontend origin.

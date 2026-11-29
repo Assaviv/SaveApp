@@ -186,12 +186,15 @@ public sealed class EfCollectionsRepository(
 
         var queryVector = new Vector(embedding.ToArray());
 
-        // Let the HNSW index do ORDER BY + LIMIT, then apply the threshold on the small result set.
+        // Exact top 10 over this user's embeddings only (UserId index, no join), then load just those
+        // cards by primary key. The threshold is applied to the small result set.
         var candidates = await db.CardEmbeddings
             .AsNoTracking()
-            .Select(e => new { e.Card, Distance = e.Embedding.CosineDistance(queryVector) })
+            .Select(e => new { e.CardId, Distance = e.Embedding.CosineDistance(queryVector) })
             .OrderBy(x => x.Distance)
             .Take(10)
+            .Join(db.Cards.AsNoTracking(), x => x.CardId, c => c.Id, (x, c) => new { Card = c, x.Distance })
+            .OrderBy(x => x.Distance)
             .ToListAsync();
 
         return candidates
