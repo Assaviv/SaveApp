@@ -19,3 +19,8 @@ Legend: ⬜ Not started · 🟨 In progress · ✅ Done · ⏸ Deferred
 - Collection metadata loads all at once. Cards are paged by `(rank, id)` as the user scrolls.
 - No backward compatibility (no production yet). The `'remote'` store is removed. Dev databases and devices are assumed to start clean, so there is no migration or upgrade code for old data.
 - Out of scope for the whole feature: a public or social feed.
+
+## Branches
+- Feature branch: `feat/sync-delta-and-scroll`. It holds these specs.
+- Each sub-feature gets its own branch from the feature branch, and a PR **into `feat/sync-delta-and-scroll`**, not into `main`.
+- When every sub-feature is done, one PR merges `feat/sync-delta-and-scroll` into `main`.
