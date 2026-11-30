@@ -59,9 +59,17 @@ namespace CollectionsDB.Persistence.Migrations
                     b.Property<JsonElement?>("Value")
                         .HasColumnType("jsonb");
 
+                    b.Property<long>("Version")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("version");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CollectionId", "Rank");
+
+                    b.HasIndex("UserId", "Version");
 
                     b.ToTable("cards", (string)null);
                 });
@@ -119,15 +127,61 @@ namespace CollectionsDB.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<long>("Version")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("version");
+
                     b.HasKey("Id");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("UserId", "Version");
 
                     b.HasIndex(new[] { "UserId" }, "IX_collections_UserId_Inbox")
                         .IsUnique()
                         .HasFilter("\"Kind\" = 'INBOX'");
 
                     b.ToTable("collections", (string)null);
+                });
+
+            modelBuilder.Entity("CollectionsDB.Domain.Sync.Tombstone", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseSerialColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CollectionId")
+                        .HasColumnType("text")
+                        .HasColumnName("collection_id");
+
+                    b.Property<string>("EntityId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Version");
+
+                    b.ToTable("tombstones", (string)null);
                 });
 
             modelBuilder.Entity("CollectionsDB.Domain.Cards.Card", b =>

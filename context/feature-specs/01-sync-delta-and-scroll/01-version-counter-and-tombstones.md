@@ -26,8 +26,8 @@ None.
 
 ## Check When Done
 - [ ] `aspire run` applies the migration on a clean database.
-- [ ] Create a collection, then a card, then edit the card: versions are 1, 2, 3, read with `SELECT … ORDER BY version`.
-- [ ] Moving a card bumps only that card. `ExecuteUpdateAsync` paths bump too (the trigger catches them).
-- [ ] Deleting a collection with 2 cards removes the cards and their embeddings (the cascade worked) and writes 3 tombstones with new versions.
-- [ ] Two users' counters are independent.
-- [ ] `CollectionsDB/README.md` and CLAUDE.md document the counter, both triggers, and the gotcha that the triggers are invisible to EF.
+- [x] Create a collection, then a card, then edit the card: versions are 1, 2, 3, read with `SELECT … ORDER BY version`.
+- [x] Moving a card bumps only that card. `ExecuteUpdateAsync` paths bump too (the trigger catches them). (Checked with a plain SQL `UPDATE`, which is what `ExecuteUpdateAsync` emits.)
+- [x] Deleting a collection with 2 cards removes the cards and their embeddings (the cascade worked) and writes 3 tombstones with new versions.
+- [x] Two users' counters are independent.
+- [x] `CollectionsDB/README.md` and CLAUDE.md document the counter, both triggers, and the gotcha that the triggers are invisible to EF.
