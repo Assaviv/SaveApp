@@ -11,6 +11,10 @@ namespace CollectionsDB.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropIndex(
+                name: "IX_collections_UserId",
+                table: "collections");
+
             migrationBuilder.AddColumn<long>(
                 name: "version",
                 table: "collections",
@@ -40,6 +44,7 @@ namespace CollectionsDB.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_tombstones", x => x.id);
+                    table.CheckConstraint("CK_tombstones_kind", "kind IN ('card', 'collection')");
                 });
 
             migrationBuilder.CreateIndex(
@@ -74,12 +79,17 @@ namespace CollectionsDB.Persistence.Migrations
                     RETURN NEW;
                 END $$;
 
-                CREATE FUNCTION write_tombstone() RETURNS trigger LANGUAGE plpgsql AS $$
+                CREATE FUNCTION write_card_tombstone() RETURNS trigger LANGUAGE plpgsql AS $$
                 BEGIN
                     INSERT INTO tombstones ("UserId", kind, entity_id, collection_id, version)
-                    -- to_jsonb: collections have no CollectionId column, and plpgsql rejects OLD."CollectionId" there.
-                    VALUES (OLD."UserId", TG_ARGV[0], OLD."Id", to_jsonb(OLD) ->> 'CollectionId',
-                            next_user_version(OLD."UserId"));
+                    VALUES (OLD."UserId", 'card', OLD."Id", OLD."CollectionId", next_user_version(OLD."UserId"));
+                    RETURN OLD;
+                END $$;
+
+                CREATE FUNCTION write_collection_tombstone() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    INSERT INTO tombstones ("UserId", kind, entity_id, collection_id, version)
+                    VALUES (OLD."UserId", 'collection', OLD."Id", NULL, next_user_version(OLD."UserId"));
                     RETURN OLD;
                 END $$;
 
@@ -88,9 +98,9 @@ namespace CollectionsDB.Persistence.Migrations
                 CREATE TRIGGER cards_version BEFORE INSERT OR UPDATE ON cards
                     FOR EACH ROW EXECUTE FUNCTION stamp_version();
                 CREATE TRIGGER collections_tombstone AFTER DELETE ON collections
-                    FOR EACH ROW EXECUTE FUNCTION write_tombstone('collection');
+                    FOR EACH ROW EXECUTE FUNCTION write_collection_tombstone();
                 CREATE TRIGGER cards_tombstone AFTER DELETE ON cards
-                    FOR EACH ROW EXECUTE FUNCTION write_tombstone('card');
+                    FOR EACH ROW EXECUTE FUNCTION write_card_tombstone();
                 """);
         }
 
@@ -102,7 +112,8 @@ namespace CollectionsDB.Persistence.Migrations
                 DROP TRIGGER collections_tombstone ON collections;
                 DROP TRIGGER cards_version ON cards;
                 DROP TRIGGER collections_version ON collections;
-                DROP FUNCTION write_tombstone();
+                DROP FUNCTION write_card_tombstone();
+                DROP FUNCTION write_collection_tombstone();
                 DROP FUNCTION stamp_version();
                 DROP FUNCTION next_user_version(text);
                 DROP TABLE user_versions;
@@ -126,6 +137,11 @@ namespace CollectionsDB.Persistence.Migrations
             migrationBuilder.DropColumn(
                 name: "version",
                 table: "cards");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_collections_UserId",
+                table: "collections",
+                column: "UserId");
         }
     }
 }

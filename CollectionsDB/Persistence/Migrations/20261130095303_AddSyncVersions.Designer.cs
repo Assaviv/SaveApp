@@ -13,7 +13,7 @@ using Pgvector;
 namespace CollectionsDB.Persistence.Migrations
 {
     [DbContext(typeof(CollectionsDBContext))]
-    [Migration("20261130094110_AddSyncVersions")]
+    [Migration("20261130095303_AddSyncVersions")]
     partial class AddSyncVersions
     {
         /// <inheritdoc />
@@ -138,8 +138,6 @@ namespace CollectionsDB.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId");
-
                     b.HasIndex("UserId", "Version");
 
                     b.HasIndex(new[] { "UserId" }, "IX_collections_UserId_Inbox")
@@ -184,7 +182,10 @@ namespace CollectionsDB.Persistence.Migrations
 
                     b.HasIndex("UserId", "Version");
 
-                    b.ToTable("tombstones", (string)null);
+                    b.ToTable("tombstones", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_tombstones_kind", "kind IN ('card', 'collection')");
+                        });
                 });
 
             modelBuilder.Entity("CollectionsDB.Domain.Cards.Card", b =>

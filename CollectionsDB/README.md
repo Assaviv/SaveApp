@@ -51,7 +51,7 @@ erDiagram
 
     collections {
         string Id PK "client-generated GUID (36 chars)"
-        string UserId "owner, indexed"
+        string UserId "owner, index with version"
         string Title
         string Description
         string Emoji
@@ -83,7 +83,7 @@ erDiagram
     tombstones {
         long id PK "bigserial"
         string UserId "owner, index with version"
-        string kind "card|collection"
+        string kind "card|collection (CHECK)"
         string entity_id
         string collection_id "cards only"
         long version
@@ -96,7 +96,7 @@ erDiagram
 - **Card order.** Cards sort by `(Rank, Id)` with byte order (`COLLATE "C"`). Ranks are fractional-index keys, always picked by the client and stored as sent; the server never generates one. Content updates never change them, only create and move.
 - **Embeddings** are kept in a separate table, so ordinary reads don't load the vectors. The embedded text is `"{Key}: {Value}"`. If embedding fails, the error is logged and the card is still saved without a vector. Each row carries its owner's `UserId`, so search reads only that user's rows through the `UserId` index and ranks them exactly by cosine distance (no vector index).
 - **Sync versions.** Every insert or update of a collection or card gets the next value of its owner's counter (`user_versions`) in `version`, and every delete (cascades included) writes a `tombstones` row with its own version. So "what changed since V" is `version > V` on the three tables. Taking the counter row lock serializes one user's writes until commit, so commit order equals version order. `version` is read-only for EF (read back with `RETURNING`).
-- **Gotcha: the triggers are invisible to EF.** `user_versions`, `next_user_version()`, the `BEFORE INSERT OR UPDATE` trigger (`stamp_version`) and the `AFTER DELETE` trigger (`write_tombstone`) are raw SQL in migration `AddSyncVersions`. EF doesn't know about them, so they also fire for `ExecuteUpdate/ExecuteDelete` and raw SQL. A new table that needs versions must get the triggers in its own migration.
+- **Gotcha: the triggers are invisible to EF.** `user_versions`, `next_user_version()`, the `BEFORE INSERT OR UPDATE` trigger (`stamp_version`) and the `AFTER DELETE` triggers (`write_card_tombstone`, `write_collection_tombstone`) are raw SQL in migration `AddSyncVersions`. EF doesn't know about them, so they also fire for `ExecuteUpdate/ExecuteDelete` and raw SQL. A new table that needs versions must get the triggers in its own migration.
 - Migrations are in `Persistence/Migrations` and run automatically at startup.
 
 ## RAG flow

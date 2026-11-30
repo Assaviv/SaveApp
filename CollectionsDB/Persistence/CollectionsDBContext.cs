@@ -47,7 +47,7 @@ public sealed class CollectionsDBContext : DbContext
                 .IsRequired();
 
             // At most one inbox per user.
-            // Named index so EF keeps it separate from the plain UserId index below.
+            // Named index so EF keeps it separate from the (UserId, version) index below.
             e.HasIndex(c => c.UserId, "IX_collections_UserId_Inbox")
                 .IsUnique()
                 .HasFilter("\"Kind\" = 'INBOX'");
@@ -56,9 +56,9 @@ public sealed class CollectionsDBContext : DbContext
             e.Property<long>("Ordinal").ValueGeneratedOnAdd().UseIdentityByDefaultColumn();
 
             MapVersion(e.Property(c => c.Version));
+            // Also serves plain UserId lookups, so there is no separate UserId index.
             e.HasIndex(c => new { c.UserId, c.Version });
 
-            e.HasIndex(c => c.UserId);
             e.HasQueryFilter(c => c.UserId == CurrentUserId);
         });
 
@@ -115,7 +115,7 @@ public sealed class CollectionsDBContext : DbContext
         // Rows come only from the AFTER DELETE trigger, so StampOwner never sees them.
         modelBuilder.Entity<Tombstone>(e =>
         {
-            e.ToTable("tombstones");
+            e.ToTable("tombstones", t => t.HasCheckConstraint("CK_tombstones_kind", "kind IN ('card', 'collection')"));
             e.HasKey(t => t.Id);
             e.Property(t => t.Id).HasColumnName("id").UseSerialColumn();
             e.Property(t => t.Kind).HasColumnName("kind").IsRequired();
