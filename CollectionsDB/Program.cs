@@ -1,6 +1,7 @@
 using CollectionsDB.Api.Users;
 using CollectionsDB.Application.Collections;
 using CollectionsDB.Application.Rag;
+using CollectionsDB.Application.Sync;
 using CollectionsDB.Application.Users;
 using CollectionsDB.Configuration;
 using CollectionsDB.Persistence;
@@ -37,6 +38,8 @@ builder.Services.AddDbContext<CollectionsDBContext>((sp, options) =>
 builder.Services.AddScoped<ICollectionsRepository, EfCollectionsRepository>();
 builder.Services.AddScoped<ICollectionsService, CollectionsService>();
 builder.Services.AddScoped<IRagService, RagService>();
+builder.Services.AddScoped<ISyncRepository, EfSyncRepository>();
+builder.Services.AddScoped<ISyncService, SyncService>();
 
 builder.Services.AddHttpClient<EmbeddingService>();
 builder.Services.AddHttpClient<OllamaCardAnswerService>(c => c.Timeout = TimeSpan.FromMinutes(2));

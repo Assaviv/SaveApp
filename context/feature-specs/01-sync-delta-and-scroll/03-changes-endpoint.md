@@ -51,10 +51,10 @@ The per-user counter lock only makes commits happen in version order. A reader c
 - Sub-feature 01.
 
 ## Check When Done
-- [ ] `since=0` → `reset: true`, every collection, no cards, `version` = V.
-- [ ] Edit a card → `since=V` returns only that card, with its new version.
-- [ ] Delete a collection with 2 cards → the next pull lists 3 deletions.
-- [ ] 7 changes with `limit=3` → pages of 3, 3, 1, with no gaps or duplicates, and `hasMore` false on the last.
-- [ ] One user's changes never appear for another.
-- [ ] The handler runs at `REPEATABLE READ`: the SQL log shows `BEGIN ISOLATION LEVEL REPEATABLE READ` (or the equivalent) around the queries, and the reset path uses the same transaction.
-- [ ] `CollectionsDB/README.md` (with a Mermaid sequence diagram for sync) and CLAUDE.md are updated.
+- [x] `since=0` → `reset: true`, every collection, no cards, `version` = V.
+- [x] Edit a card → `since=V` returns only that card, with its new version.
+- [x] Delete a collection with 2 cards → the next pull lists 3 deletions.
+- [x] 7 changes with `limit=3` → pages of 3, 3, 1, with no gaps or duplicates, and `hasMore` false on the last.
+- [x] One user's changes never appear for another.
+- [x] The handler runs at `REPEATABLE READ`: the SQL log shows `BEGIN ISOLATION LEVEL REPEATABLE READ` (or the equivalent) around the queries, and the reset path uses the same transaction.
+- [x] `CollectionsDB/README.md` (with a Mermaid sequence diagram for sync) and CLAUDE.md are updated.

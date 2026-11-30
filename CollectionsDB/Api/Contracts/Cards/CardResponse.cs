@@ -10,4 +10,5 @@ public sealed record CardResponse(
     CardTypeContract CardType,
     bool IsFavorite,
     bool IsArchived,
-    string Rank);
+    string Rank,
+    long Version);
