@@ -2,7 +2,7 @@
 
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
-| 01 | [Version counter + tombstones](01-version-counter-and-tombstones.md) | Backend DB | – | 🟨 In progress | |
+| 01 | [Version counter + tombstones](01-version-counter-and-tombstones.md) | Backend DB | – | 🟨 In review | [#37](https://github.com/Assaviv/SaveApp/pull/37) |
 | 02 | [Cards page endpoint](02-cards-page-endpoint.md) | Backend API | 01 | ⬜ Not started | |
 | 03 | [Changes endpoint](03-changes-endpoint.md) | Backend API | 01 | ⬜ Not started | |
 | 04 | [Client data-access cleanup](04-client-data-access-cleanup.md) | Client | – | ⬜ Not started | |
