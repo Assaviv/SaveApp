@@ -31,7 +31,7 @@ CollectionsService (/api/Collections, /api/RAG)
 Postgres + pgvector (custom image)      Ollama (nomic-embed-text, qwen3:4b-instruct-2507)
 ```
 
-- **Multi-tenancy lives in `CollectionsDBContext`.** Global query filters scope `collections`, `cards` and `card_embeddings` to `ICurrentUser.UserId`, and `SaveChanges` stamps `UserId` on new rows. Repositories never filter by user themselves. Don't add per-query user filters, and don't bypass the filters (`IgnoreQueryFilters`) without a good reason.
+- **Multi-tenancy lives in `CollectionsDBContext`.** Global query filters scope `collections`, `cards`, `card_embeddings` and `tombstones` to `ICurrentUser.UserId`, and `SaveChanges` stamps `UserId` on new rows. Repositories never filter by user themselves. Don't add per-query user filters, and don't bypass the filters (`IgnoreQueryFilters`) without a good reason.
 - Code with no HTTP request (e.g. consumers) resolves `IUserContext` in its own scope and calls `Set(userId)`. Don't bypass the filters.
 - `CurrentUser.UserId` **throws `UnauthorizedAccessException` when no `X-Profile` header is present.** Calling the backend directly (Swagger, curl) without that header fails on any DB access. Pass a header such as `X-Profile: {"id":"dev","name":"dev"}`.
 - With gateway security off (`APP_SECURITY_ENABLED=false`), the gateway *removes* `X-Profile`, so DB calls through it fail as well.
@@ -61,9 +61,9 @@ AppHost config (`SaveApp.AppHost/appsettings.json` → `App`): `AuthenticationEn
 dotnet build
 dotnet run                                   # Swagger at /swagger in Development
 dotnet tool restore                          # dotnet-ef 10.0.14 (local tool manifest)
-dotnet ef migrations add <Name> -o Persistence/Migrations
+dotnet ef migrations remove && dotnet ef migrations add InitialCreate -o Persistence/Migrations   # schema change: regenerate the one migration
 ```
-Migrations are applied automatically at startup (`db.Database.Migrate()` in `Program.cs`). There is no .NET test project.
+Migrations are applied automatically at startup (`db.Database.Migrate()` in `Program.cs`). **There is no production, so the repo keeps one squashed `InitialCreate` and never adds migrations:** on a schema change, regenerate it, re-append its raw SQL block (the sync triggers), and reset dev databases. There is no .NET test project.
 
 ### Gateway (`SaveAppGateway/`)
 ```bash
@@ -92,7 +92,8 @@ Layered, namespace `CollectionsDB.*`:
 - `Api/Controllers`: `CollectionsController` (`api/Collections`) and `RAGController` (`api/RAG`).
 - `Api/Contracts` + `Api/Mapping/CollectionMapper`: request/response DTOs. Map them to domain objects at the controller.
 - `Application/`: `CollectionsService` (creates embeddings on card create/update; embedding failures are logged and the card is still saved without one), `RagService`, `ICurrentUser`.
-- `Domain/`: `Collection`, `Card` (`Value` is a `JsonElement?` stored as `jsonb`; `CardType` is stored as a string), `CardEmbedding` (separate table, `vector(768)`, cascade delete, its own indexed `UserId` shadow column).
+- `Domain/`: `Collection`, `Card` (`Value` is a `JsonElement?` stored as `jsonb`; `CardType` is stored as a string), `CardEmbedding` (separate table, `vector(768)`, cascade delete, its own indexed `UserId` shadow column), `Sync/Tombstone` (one row per deleted card/collection).
+- **Sync versions.** `collections.version` / `cards.version` hold a per-user counter (`user_versions`, raw SQL, not an EF entity). A `BEFORE INSERT OR UPDATE` trigger stamps the next value on every write. `AFTER DELETE` triggers (`write_card_tombstone`, `write_collection_tombstone`) write a `tombstones` row with its own version, cascaded card deletes included; a CHECK limits `kind` to `card`/`collection`. The counter row lock makes commit order equal version order. `version` is read-only for EF (`ValueGeneratedOnAddOrUpdate`, save behavior `Ignore`).
 - `Persistence/`: `CollectionsDBContext`, `EfCollectionsRepository`, migrations.
 - `Services/Embeddings/EmbeddingService`: OpenAI-compatible `/v1/embeddings`. Uses the nomic prefixes `search_document:` and `search_query:`.
 - `Services/Llm/OllamaCardAnswerService`: streams the answer. Its system prompt treats memory text as untrusted data.
@@ -120,6 +121,7 @@ API notes:
 
 - **Open bug (planned for a separate PR): switching users on one device mixes their data.** Logout clears only the Keycloak tokens. The Dexie DB (`CollectionsUI`) and its outbox aren't tied to a user and are never cleared. If user A signs out and user B signs in, A's queued changes, including items shared while signed out (they land in A's local inbox), are uploaded with B's token. Cards for A's collections are silently dropped: `CreateCardAsync` no-ops on a collection B can't see but still returns 201. A's offline-created collections are created in B's account. B can also briefly see A's local data before the first sync. Planned fix: on logout, upload the outbox while the token is still valid, then clear Dexie. On login, clear local data if the token's `sub` differs from the stored collections' `userId`. Decide whether logout with unsynced changes should warn or discard. Same-user sign-out/sign-in works correctly.
 
+- **The version/tombstone triggers are invisible to EF.** They live only as raw SQL (`migrationBuilder.Sql`) at the end of `InitialCreate`, so EF model changes never touch them and they fire for `ExecuteUpdate`/`ExecuteDelete` and raw SQL too. Regenerating `InitialCreate` drops them, so re-append that SQL block every time, and give any new versioned table the same triggers.
 - Card order is `Card.rank`; both stores and the server sort by `(rank, id)` in code unit order. If neighbours tie (two devices appended at once) or lack a rank, `reorderCards` re-ranks the whole list.
 - The `save-app-web` `test` target points at `apps/collections-mobile/jest.config.ts`, which doesn't exist. Use the per-lib test targets.
 - `nx.json` uses the `nx-cloud` runner and contains an access token.

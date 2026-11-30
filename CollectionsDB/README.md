@@ -45,15 +45,19 @@ Layers: **Api** (controllers, DTO contracts, `CollectionMapper`), then **Applica
 erDiagram
     collections ||--o{ cards : contains
     cards ||--o| card_embeddings : "has (cascade)"
+    user_versions ||--o{ collections : "stamps version"
+    user_versions ||--o{ cards : "stamps version"
+    user_versions ||--o{ tombstones : "stamps version"
 
     collections {
         string Id PK "client-generated GUID (36 chars)"
-        string UserId "owner, indexed"
+        string UserId "owner, index with version"
         string Title
         string Description
         string Emoji
         string Kind "NORMAL|INBOX, one INBOX per user (partial unique index)"
         long Ordinal "identity, insertion order"
+        long version "per-user counter, set by trigger, index with UserId"
     }
     cards {
         string Id PK "GUID"
@@ -65,19 +69,34 @@ erDiagram
         bool IsFavorite
         bool IsArchived
         string Rank "fractional index, COLLATE C, index with CollectionId"
+        long version "per-user counter, set by trigger, index with UserId"
     }
     card_embeddings {
         string CardId PK,FK
         string UserId "shadow property, denormalized owner, indexed"
         vector Embedding "vector(768)"
     }
+    user_versions {
+        string user_id PK "raw SQL, not an EF entity"
+        long version "last version handed out"
+    }
+    tombstones {
+        long id PK "bigserial"
+        string UserId "owner, index with version"
+        string kind "card|collection (CHECK)"
+        string entity_id
+        string collection_id "cards only"
+        long version
+    }
 ```
 
-- **Multi-tenancy.** Global query filters on all three tables restrict every query to `ICurrentUser.UserId`. `SaveChanges` stamps the owner on new rows. Repositories never filter by user.
+- **Multi-tenancy.** Global query filters on all four tables (`collections`, `cards`, `card_embeddings`, `tombstones`) restrict every query to `ICurrentUser.UserId`. `SaveChanges` stamps the owner on new rows. Repositories never filter by user.
 - **Background work.** `CurrentUser` also implements `IUserContext`. Code without an HTTP request (future Kafka consumers) creates a DI scope and calls `Set(userId)`, so the same query filters apply.
 - **Inbox.** Each user has one inbox (`Kind = INBOX`). Its ID is a deterministic UUIDv5 of the user ID (`Domain/Collections/InboxId.cs`). `EnsureInboxAsync` creates it on `GET /api/Collections` and `POST inbox`. The first time it runs, it adopts the cards of the old shared inbox `inbox000…` if this user owned it. The inbox is returned first and can't be deleted (DELETE is a no-op returning 204, so the client outbox doesn't get stuck). The `Kind` value sent by the client is ignored.
 - **Card order.** Cards sort by `(Rank, Id)` with byte order (`COLLATE "C"`). Ranks are fractional-index keys, always picked by the client and stored as sent; the server never generates one. Content updates never change them, only create and move.
 - **Embeddings** are kept in a separate table, so ordinary reads don't load the vectors. The embedded text is `"{Key}: {Value}"`. If embedding fails, the error is logged and the card is still saved without a vector. Each row carries its owner's `UserId`, so search reads only that user's rows through the `UserId` index and ranks them exactly by cosine distance (no vector index).
+- **Sync versions.** Every insert or update of a collection or card gets the next value of its owner's counter (`user_versions`) in `version`, and every delete (cascades included) writes a `tombstones` row with its own version. So "what changed since V" is `version > V` on the three tables. Taking the counter row lock serializes one user's writes until commit, so commit order equals version order. `version` is read-only for EF (read back with `RETURNING`).
+- **Gotcha: the triggers are invisible to EF.** `user_versions`, `next_user_version()`, the `BEFORE INSERT OR UPDATE` trigger (`stamp_version`) and the `AFTER DELETE` triggers (`write_card_tombstone`, `write_collection_tombstone`) are raw SQL at the end of the `InitialCreate` migration. EF doesn't know about them, so they also fire for `ExecuteUpdate/ExecuteDelete` and raw SQL. Regenerating `InitialCreate` drops them, so re-append the SQL block, and give any new versioned table the same triggers.
 - Migrations are in `Persistence/Migrations` and run automatically at startup.
 
 ## RAG flow

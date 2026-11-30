@@ -1,7 +1,10 @@
 using CollectionsDB.Application.Users;
 using CollectionsDB.Domain.Cards;
 using CollectionsDB.Domain.Collections;
+using CollectionsDB.Domain.Sync;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace CollectionsDB.Persistence;
 
@@ -12,6 +15,7 @@ public sealed class CollectionsDBContext : DbContext
     public DbSet<Collection> Collections => Set<Collection>();
     public DbSet<Card> Cards => Set<Card>();
     public DbSet<CardEmbedding> CardEmbeddings => Set<CardEmbedding>();
+    public DbSet<Tombstone> Tombstones => Set<Tombstone>();
 
     private readonly ICurrentUser _currentUser;
 
@@ -43,7 +47,7 @@ public sealed class CollectionsDBContext : DbContext
                 .IsRequired();
 
             // At most one inbox per user.
-            // Named index so EF keeps it separate from the plain UserId index below.
+            // Named index so EF keeps it separate from the (UserId, version) index below.
             e.HasIndex(c => c.UserId, "IX_collections_UserId_Inbox")
                 .IsUnique()
                 .HasFilter("\"Kind\" = 'INBOX'");
@@ -51,7 +55,10 @@ public sealed class CollectionsDBContext : DbContext
             // Insertion order of collections (replaces the old "ordinal" column).
             e.Property<long>("Ordinal").ValueGeneratedOnAdd().UseIdentityByDefaultColumn();
 
-            e.HasIndex(c => c.UserId);
+            MapVersion(e.Property(c => c.Version));
+            // Also serves plain UserId lookups, so there is no separate UserId index.
+            e.HasIndex(c => new { c.UserId, c.Version });
+
             e.HasQueryFilter(c => c.UserId == CurrentUserId);
         });
 
@@ -74,6 +81,9 @@ public sealed class CollectionsDBContext : DbContext
 
             // One index range scan loads a whole collection, already in order.
             e.HasIndex(c => new { c.CollectionId, c.Rank });
+
+            MapVersion(e.Property(c => c.Version));
+            e.HasIndex(UserIdProperty, nameof(Card.Version));
 
             e.HasOne<Collection>()
                 .WithMany(c => c.Cards)
@@ -101,6 +111,29 @@ public sealed class CollectionsDBContext : DbContext
 
             e.HasQueryFilter(x => EF.Property<string>(x, UserIdProperty) == CurrentUserId);
         });
+
+        // Rows come only from the AFTER DELETE trigger, so StampOwner never sees them.
+        modelBuilder.Entity<Tombstone>(e =>
+        {
+            e.ToTable("tombstones", t => t.HasCheckConstraint("CK_tombstones_kind", "kind IN ('card', 'collection')"));
+            e.HasKey(t => t.Id);
+            e.Property(t => t.Id).HasColumnName("id").UseSerialColumn();
+            e.Property(t => t.Kind).HasColumnName("kind").IsRequired();
+            e.Property(t => t.EntityId).HasColumnName("entity_id").IsRequired();
+            e.Property(t => t.CollectionId).HasColumnName("collection_id");
+            e.Property(t => t.Version).HasColumnName("version");
+            e.Property<string>(UserIdProperty).IsRequired();
+            e.HasIndex(UserIdProperty, nameof(Tombstone.Version));
+            e.HasQueryFilter(t => EF.Property<string>(t, UserIdProperty) == CurrentUserId);
+        });
+    }
+
+    // The version triggers and user_versions table are raw SQL at the end of the InitialCreate migration; EF can't see them.
+    private static void MapVersion(PropertyBuilder<long> version)
+    {
+        version.HasColumnName("version").HasDefaultValue(0L).ValueGeneratedOnAddOrUpdate();
+        version.Metadata.SetBeforeSaveBehavior(PropertySaveBehavior.Ignore);
+        version.Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
     }
 
     // Stamp the owner on every new row so no repository method can forget it.
