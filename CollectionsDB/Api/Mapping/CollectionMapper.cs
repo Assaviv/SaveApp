@@ -55,5 +55,6 @@ public static class CollectionMapper
         (CardTypeContract)card.CardType,
         card.IsFavorite,
         card.IsArchived,
-        card.Rank);
+        card.Rank,
+        card.Version);
 }

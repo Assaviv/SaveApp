@@ -7,6 +7,8 @@ public interface ICollectionsService
 {
     Task<List<Collection>> GetCollectionsAsync();
     Task<Collection?> GetCollectionAsync(string id);
+    /// <summary>Returns null when the collection isn't visible to the user.</summary>
+    Task<(List<Card> Cards, bool HasMore)?> GetCardsPageAsync(string collectionId, string? afterRank, string? afterId, int limit);
     Task CreateCollectionAsync(Collection collection);
     Task<Collection> EnsureInboxAsync();
     Task<bool> MoveCardAsync(string cardId, string targetCollectionId, string rank);

@@ -21,7 +21,7 @@ A client can load one collection's cards one page at a time, in display order, s
 - Sub-feature 01, for `version`.
 
 ## Check When Done
-- [ ] With `X-Profile: {"id":"dev","name":"dev"}`, paging a 5-card collection with `limit=2` returns 2 + 2 + 1, `hasMore` = true, true, false, in the same order as the UI, with no gaps or duplicates.
-- [ ] Cards with tied ranks page correctly (the tie is broken by `Id`).
-- [ ] Another user's collection ID returns 404.
-- [ ] `CollectionsDB/README.md` and CLAUDE.md API notes list the endpoint.
+- [x] With `X-Profile: {"id":"dev","name":"dev"}`, paging a 5-card collection with `limit=2` returns 2 + 2 + 1, `hasMore` = true, true, false, in the same order as the UI, with no gaps or duplicates.
+- [x] Cards with tied ranks page correctly (the tie is broken by `Id`).
+- [x] Another user's collection ID returns 404.
+- [x] `CollectionsDB/README.md` and CLAUDE.md API notes list the endpoint.

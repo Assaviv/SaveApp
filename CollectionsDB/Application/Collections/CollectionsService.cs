@@ -25,6 +25,11 @@ public sealed class CollectionsService(
 
     public Task<Collection?> GetCollectionAsync(string id) => repository.GetCollectionAsync(id);
 
+    public async Task<(List<Card> Cards, bool HasMore)?> GetCardsPageAsync(string collectionId, string? afterRank, string? afterId, int limit) =>
+        await repository.CollectionExistsAsync(collectionId)
+            ? await repository.GetCardsPageAsync(collectionId, afterRank, afterId, limit)
+            : null;
+
     public Task CreateCollectionAsync(Collection collection)
     {
         ApplyKind(collection);

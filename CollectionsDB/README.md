@@ -126,6 +126,7 @@ sequenceDiagram
 | GET / PUT / DELETE | `/api/Collections/{id}` | `id` must be 36 characters. PUT creates the collection if it is missing (upsert). |
 | POST | `/api/Collections` | Create a collection. The client supplies the `id`. Idempotent: an existing `id` is a no-op, so outbox replays never fail. |
 | POST / PUT / DELETE | `/api/Collections/{id}/Cards` | DELETE takes the body `{ cardId }`. POST is idempotent on the card `id` and stores the client's `rank`. PUT updates content only and keeps the card's `Rank`. |
+| GET | `/api/Collections/{id}/Cards?afterRank=&afterId=&limit=50` | One page of the collection's cards in display order: keyset `(Rank, Id)` after `(afterRank, afterId)` (omit both for the first page; only one of them is a 400). `limit` is clamped to 1–200. Returns `{ cards: CardResponse[], hasMore }`; each card carries `collectionId` and `version`. 404 if the collection isn't visible to the user. |
 | POST | `/api/Collections/{targetId}/Cards/{cardId}/move` | Body `{ rank }` (required). Moves a card to `rank` in the target. Same collection + rank = reorder. The card keeps its ID and embedding. Idempotent. 404 if the card or the target isn't visible to the user. |
 | GET | `/health` | Liveness check used by the AppHost. |
 | POST | `/api/RAG/search` | Server-sent events (SSE) stream, see above. |
