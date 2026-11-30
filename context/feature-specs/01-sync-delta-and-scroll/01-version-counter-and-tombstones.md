@@ -11,7 +11,7 @@ Every insert or update of a card or collection gets a per-user, strictly increas
 5. Add a `Tombstone` entity → table `tombstones(id bigserial PK, "UserId" text, kind text ('card'|'collection'), entity_id text, collection_id text null, version bigint)`. Give it the same per-user query filter as the other tables.
 6. Add an `AFTER DELETE` row trigger on `collections` and `cards` that inserts a tombstone with `next_user_version(OLD."UserId")`. Postgres fires row triggers on cascaded deletes too, so a deleted collection also logs a tombstone for each of its cards.
 7. Add indexes on `(UserId, version)` for `collections`, `cards` and `tombstones`.
-8. Write all of this in one migration, `AddSyncVersions` (`dotnet ef migrations add AddSyncVersions -o Persistence/Migrations`). Put the trigger SQL in `migrationBuilder.Sql`, with a matching `Down`.
+8. Fold all of this into the single `InitialCreate` migration (no production: the repo keeps one squashed migration and never adds new ones). Regenerate it (`dotnet ef migrations remove`, then `dotnet ef migrations add InitialCreate -o Persistence/Migrations`), then append the trigger SQL with `migrationBuilder.Sql` at the end of `Up`, and drop it at the start of `Down`.
 9. Expose `Version` on the `Collection` and `Card` domain models.
 
 ## Scope Limits
@@ -25,7 +25,7 @@ Every insert or update of a card or collection gets a per-user, strictly increas
 None.
 
 ## Check When Done
-- [ ] `aspire run` applies the migration on a clean database.
+- [x] A fresh database gets the full schema from the one `InitialCreate`: `__EFMigrationsHistory` has only that row, and `\d cards` shows the triggers.
 - [x] Create a collection, then a card, then edit the card: versions are 1, 2, 3, read with `SELECT … ORDER BY version`.
 - [x] Moving a card bumps only that card. `ExecuteUpdateAsync` paths bump too (the trigger catches them). (Checked with a plain SQL `UPDATE`, which is what `ExecuteUpdateAsync` emits.)
 - [x] Deleting a collection with 2 cards removes the cards and their embeddings (the cascade worked) and writes 3 tombstones with new versions.

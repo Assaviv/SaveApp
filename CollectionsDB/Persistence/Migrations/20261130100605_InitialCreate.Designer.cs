@@ -13,8 +13,8 @@ using Pgvector;
 namespace CollectionsDB.Persistence.Migrations
 {
     [DbContext(typeof(CollectionsDBContext))]
-    [Migration("20261130095303_AddSyncVersions")]
-    partial class AddSyncVersions
+    [Migration("20261130100605_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

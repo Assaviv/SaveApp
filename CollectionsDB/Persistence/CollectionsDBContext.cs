@@ -128,7 +128,7 @@ public sealed class CollectionsDBContext : DbContext
         });
     }
 
-    // The version triggers and user_versions table are raw SQL in migration AddSyncVersions; EF can't see them.
+    // The version triggers and user_versions table are raw SQL at the end of the InitialCreate migration; EF can't see them.
     private static void MapVersion(PropertyBuilder<long> version)
     {
         version.HasColumnName("version").HasDefaultValue(0L).ValueGeneratedOnAddOrUpdate();

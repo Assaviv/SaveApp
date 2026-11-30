@@ -2,7 +2,7 @@ namespace CollectionsDB.Domain.Sync;
 
 /// <summary>
 /// Log entry for a deleted card or collection. Written only by the AFTER DELETE trigger
-/// (see the AddSyncVersions migration), never by the app.
+/// (raw SQL in the InitialCreate migration), never by the app.
 /// </summary>
 public class Tombstone
 {
