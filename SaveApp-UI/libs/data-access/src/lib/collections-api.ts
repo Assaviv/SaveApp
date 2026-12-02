@@ -1,6 +1,7 @@
 import { InjectionToken } from "@angular/core";
 import { Card, DBCollection } from "@save-app/models";
 import { Observable } from "rxjs";
+import type { CollectionsDB } from "./collections-db";
 
 export abstract class CollectionsApi {
   abstract readonly hasUnsyncedChanges$: Observable<boolean>;
@@ -16,4 +17,4 @@ export abstract class CollectionsApi {
   abstract cardSynced$(cardId: string): Observable<boolean>;
 }
 
-export const REMOTE_COLLECTIONS_API = new InjectionToken<CollectionsApi>('REMOTE_COLLECTIONS_API');
+export const REMOTE_COLLECTIONS_API = new InjectionToken<CollectionsDB>('REMOTE_COLLECTIONS_API');

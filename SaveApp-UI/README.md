@@ -96,20 +96,20 @@ To add a card type: add it to the enum, then add a card component and an input c
 flowchart LR
     C[Components] --> F[CollectionsFacade]
     F --> API{{"CollectionsApi"}}
-    API -->|"store: 'dexie'"| DX["DexieCollectionsDB<br/>tables: collections, cards, outbox"]
-    API -->|"store: 'remote'"| REM
+    API --> DX["DexieCollectionsDB<br/>tables: collections, cards, outbox, meta"]
     DX -->|"sync: upload outbox, then fetch + merge"| REM["CollectionsDB<br/>HttpClient"]
     REM --> GW["/api/Collections"]
 ```
 
-- The store and all sync options come from `environment.dataAccess` (`store`, `dbName`, `pollIntervalMs`, `unsyncedDebounceMs`, `syncOnOnline`, `syncOnVisible`), passed as `provideDataAccess(config, environment.dataAccess)`. Without a `store`, `provideDataAccess` uses `'dexie'`.
+- `CollectionsApi` is always `DexieCollectionsDB`. `CollectionsDB` is only the HTTP client it syncs through (`REMOTE_COLLECTIONS_API`), not a store of its own. The sync options come from `environment.dataAccess` (`dbName`, `pollIntervalMs`, `unsyncedDebounceMs`, `syncOnOnline`, `syncOnVisible`), passed as `provideDataAccess(config, environment.dataAccess)`.
 - **`DexieCollectionsDB`** (Dexie 4, `liveQuery`) keeps cards in their own table:
 
   | Table | Key / indexes | Row |
   |---|---|---|
-  | `collections` | `id`, `position` | collection without `cards`, plus `position` (server order) |
-  | `cards` | `id`, `collectionId`, `[collectionId+rank]` | `{ id, collectionId, rank, card: Card }` (`rank` copied from `card.rank` for the index) |
+  | `collections` | `id`, `position` | collection without `cards`, plus `position` (server order), `version` (server row version, 0 if none) and `cardsLoaded` (all its cards are stored locally; the full sync always sets it) |
+  | `cards` | `id`, `collectionId`, `[collectionId+rank]` | `{ id, collectionId, rank, version, card: Card }` (`rank` copied from `card.rank` for the index, `version` from `card.version`) |
   | `outbox` | `++sequence` | queued change |
+  | `meta` | `key` | `{ key, value }` (not used yet; will hold the delta-sync watermark) |
 
   The old hand-written IndexedDB store (cards embedded in their collection) was removed, with no migration. Its data lived under the same `dbName`, so clear the browser database on devices that ran it.
   DI tokens let you swap its dependencies: `COLLECTIONS_DEXIE` (the database), `INDEXED_DB` (the IndexedDB implementation, e.g. fake-indexeddb) and `SYNC_TRIGGERS` (the observable that starts background syncs).
@@ -133,7 +133,6 @@ flowchart LR
   ```
 - The server's inbox (`kind: 'INBOX'`) is pinned first by the facade (`inbox$`), and its delete control is hidden on desktop and mobile.
 - `cardSynced$` and `hasUnsyncedChanges$` drive the "unsynced" indicators. Both wait `unsyncedDebounceMs` before reporting a change as unsynced (and clear immediately), so a change that syncs quickly never shows the icon.
-- `store: 'remote'` switches to calling the HTTP API directly.
 
 ## Auth (`feature-security`)
 

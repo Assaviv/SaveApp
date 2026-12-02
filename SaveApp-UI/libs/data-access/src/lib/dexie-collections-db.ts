@@ -26,14 +26,18 @@ interface QueuedChange {
   rank?: string;
 }
 
-type CollectionRow = Omit<DBCollection, 'cards'> & { position: number };
+/** `version` is the server's row version (0 until the server sends one). `cardsLoaded`: every card of the collection is stored locally. */
+type CollectionRow = Omit<DBCollection, 'cards' | 'version'> & { position: number; version: number; cardsLoaded: boolean };
 /** `rank` is copied out of `card` so `[collectionId+rank]` can index it; `collectionId` never leaks into the `Card`. */
-interface CardRow { id: string; collectionId: string; rank: string; card: Card }
+interface CardRow { id: string; collectionId: string; rank: string; version: number; card: Card }
 /** The IndexedDB globals Dexie runs on. */
 export type IndexedDbImpl = Required<Pick<DexieOptions, 'indexedDB' | 'IDBKeyRange'>>;
 
-const toCollectionRow = ({ cards: _cards, ...collection }: DBCollection, position: number): CollectionRow => ({ ...collection, position });
-const toCardRow = (collectionId: string, card: Card & { rank: string }): CardRow => ({ id: card.id, collectionId, rank: card.rank, card });
+/** Both callers (a local insert and the full sync) store every card of the collection, so `cardsLoaded` is true. */
+const toCollectionRow = ({ cards: _cards, ...collection }: DBCollection, position: number): CollectionRow =>
+  ({ ...collection, position, version: collection.version ?? 0, cardsLoaded: true });
+const toCardRow = (collectionId: string, card: Card & { rank: string }): CardRow =>
+  ({ id: card.id, collectionId, rank: card.rank, version: card.version ?? 0, card });
 const toCardRows = (collectionId: string, cards: Card[] = []): CardRow[] =>
   withRanks(cards).map((card) => toCardRow(collectionId, card as Card & { rank: string }));
 
@@ -41,6 +45,7 @@ export class CollectionsDexie extends Dexie {
   collections!: Table<CollectionRow, string>;
   cards!: Table<CardRow, string>;
   outbox!: Table<QueuedChange, number>;
+  meta!: Table<{ key: string; value: unknown }, string>;
 
   constructor(name: string, options: IndexedDbImpl) {
     super(name, options);
@@ -48,6 +53,7 @@ export class CollectionsDexie extends Dexie {
       collections: 'id, position',
       cards: 'id, collectionId, [collectionId+rank]',
       outbox: '++sequence',
+      meta: 'key',
     });
   }
 }
@@ -206,7 +212,7 @@ export class DexieCollectionsDB implements CollectionsApi {
       if (list) list.push(card);
       else cardsByCollection.set(collectionId, [card]);
     }
-    return collectionRows.map(({ position: _position, ...c }) => ({ ...c, cards: cardsByCollection.get(c.id) ?? [] }));
+    return collectionRows.map(({ position: _position, cardsLoaded: _cardsLoaded, ...c }) => ({ ...c, cards: cardsByCollection.get(c.id) ?? [] }));
   }
 
   private async exists(collectionId: string): Promise<boolean> {
