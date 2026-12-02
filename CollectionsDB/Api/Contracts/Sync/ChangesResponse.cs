@@ -3,11 +3,11 @@ using CollectionsDB.Api.Contracts.Collections;
 
 namespace CollectionsDB.Api.Contracts.Sync;
 
-/// <summary>Collections are metadata only: their <c>Cards</c> list is always empty.</summary>
+/// <summary>Changed cards come in the flat <c>Cards</c> list, each with its <c>CollectionId</c>, not inside their collections.</summary>
 public sealed record ChangesResponse(
     long Version,
     bool HasMore,
     bool Reset,
-    List<CollectionResponse> Collections,
+    List<CollectionMetadataResponse> Collections,
     List<CardResponse> Cards,
     List<DeletedResponse> Deleted);

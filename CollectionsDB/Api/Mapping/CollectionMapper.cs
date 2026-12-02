@@ -48,6 +48,15 @@ public static class CollectionMapper
         collection.Cards.Select(ToResponse).ToList(),
         collection.Version);
 
+    public static CollectionMetadataResponse ToMetadataResponse(this Collection collection) => new(
+        collection.Id,
+        collection.UserId,
+        collection.Title,
+        collection.Description,
+        collection.Emoji,
+        collection.Kind.ToString(),
+        collection.Version);
+
     public static CardResponse ToResponse(this Card card) => new(
         card.Id,
         card.CollectionId,

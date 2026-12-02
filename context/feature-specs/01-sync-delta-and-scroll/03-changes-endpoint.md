@@ -11,7 +11,7 @@
    - `version` = the last kept row's version, or the user's current counter if there are none.
    - `hasMore` = true if any row was left over.
    - Example: since=40, limit=3; cards 41, 43, 44, 47 and collections 42, 46 merge to 41, 42, 43, so `version` = 43 and `hasMore` = true.
-5. Return `ChangesResponse { version, hasMore, reset, collections: CollectionResponse[] (metadata only, with version), cards: CardResponse[], deleted: { kind, id, collectionId?, version }[] }`.
+5. Return `ChangesResponse { version, hasMore, reset, collections: CollectionMetadataResponse[] (no cards field, with version), cards: CardResponse[], deleted: { kind, id, collectionId?, version }[] }`.
 6. Reset: when `since == 0`, return `reset = true`, `version` = the user's current counter, **all** collections as metadata, and no cards or deletions. The counter and the collections are read in the same snapshot (step 3), so that version is exact.
 7. Call `EnsureInboxAsync` first, before the read transaction starts, as the current GET does, so a new user's inbox exists.
 
