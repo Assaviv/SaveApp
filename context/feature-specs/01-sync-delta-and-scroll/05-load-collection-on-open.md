@@ -4,7 +4,7 @@
 A new device downloads collection metadata only. The first time the user opens a collection, the client downloads all its cards in one request. After that the collection stays loaded: it is kept up to date by sync, not reloaded. This works the same on web and mobile.
 
 ## Implementation
-1. Backend: change `GET api/Collections` to return metadata only. `GetCollectionsAsync` no longer includes cards. `GET api/Collections/{id}` keeps returning all cards (02).
+1. Backend: change `GET api/Collections` to return metadata only, as `CollectionMetadataResponse[]` (the same type `changes` uses, with no `cards` field). `GetCollectionsAsync` no longer includes cards. `GET api/Collections/{id}` keeps returning all cards (02).
 2. `CollectionsDB` (HTTP) gains `collection(id)` for `GET api/Collections/{id}`.
 3. New `libs/data-access/src/lib/apply-changes.ts`, with the pure function `applyCollectionCards(db, collectionId, cards, locked)`:
    - Store each card unless it is locked (its ID is in the outbox) or the local copy has the same or a newer version.

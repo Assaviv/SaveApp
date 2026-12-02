@@ -11,7 +11,7 @@
    - `version` = the last kept row's version, or the user's current counter if there are none.
    - `hasMore` = true if any row was left over.
    - Example: since=40, limit=3; cards 41, 43, 44, 47 and collections 42, 46 merge to 41, 42, 43, so `version` = 43 and `hasMore` = true.
-5. Return `ChangesResponse { version, hasMore, reset, collections: CollectionResponse[] (metadata only, with version), cards: CardResponse[], deleted: { kind, id, collectionId?, version }[] }`.
+5. Return `ChangesResponse { version, hasMore, reset, collections: CollectionMetadataResponse[] (no cards field, with version), cards: CardResponse[], deleted: { kind, id, collectionId?, version }[] }`.
 6. Reset: when `since == 0`, return `reset = true`, `version` = the user's current counter, **all** collections as metadata, and no cards or deletions. The counter and the collections are read in the same snapshot (step 3), so that version is exact.
 7. Call `EnsureInboxAsync` first, before the read transaction starts, as the current GET does, so a new user's inbox exists.
 
@@ -51,10 +51,10 @@ The per-user counter lock only makes commits happen in version order. A reader c
 - Sub-feature 01.
 
 ## Check When Done
-- [ ] `since=0` → `reset: true`, every collection, no cards, `version` = V.
-- [ ] Edit a card → `since=V` returns only that card, with its new version.
-- [ ] Delete a collection with 2 cards → the next pull lists 3 deletions.
-- [ ] 7 changes with `limit=3` → pages of 3, 3, 1, with no gaps or duplicates, and `hasMore` false on the last.
-- [ ] One user's changes never appear for another.
-- [ ] The handler runs at `REPEATABLE READ`: the SQL log shows `BEGIN ISOLATION LEVEL REPEATABLE READ` (or the equivalent) around the queries, and the reset path uses the same transaction.
-- [ ] `CollectionsDB/README.md` (with a Mermaid sequence diagram for sync) and CLAUDE.md are updated.
+- [x] `since=0` → `reset: true`, every collection, no cards, `version` = V.
+- [x] Edit a card → `since=V` returns only that card, with its new version.
+- [x] Delete a collection with 2 cards → the next pull lists 3 deletions.
+- [x] 7 changes with `limit=3` → pages of 3, 3, 1, with no gaps or duplicates, and `hasMore` false on the last.
+- [x] One user's changes never appear for another.
+- [x] The handler runs at `REPEATABLE READ`: the SQL log shows `BEGIN ISOLATION LEVEL REPEATABLE READ` (or the equivalent) around the queries, and the reset path uses the same transaction.
+- [x] `CollectionsDB/README.md` (with a Mermaid sequence diagram for sync) and CLAUDE.md are updated.

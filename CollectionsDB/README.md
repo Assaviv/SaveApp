@@ -99,6 +99,26 @@ erDiagram
 - **Gotcha: the triggers are invisible to EF.** `user_versions`, `next_user_version()`, the `BEFORE INSERT OR UPDATE` trigger (`stamp_version`) and the `AFTER DELETE` triggers (`write_card_tombstone`, `write_collection_tombstone`) are raw SQL at the end of the `InitialCreate` migration. EF doesn't know about them, so they also fire for `ExecuteUpdate/ExecuteDelete` and raw SQL. Regenerating `InitialCreate` drops them, so re-append the SQL block, and give any new versioned table the same triggers.
 - Migrations are in `Persistence/Migrations` and run automatically at startup.
 
+## Sync
+
+`GET /api/Sync/changes?since=V&limit=500` returns what changed for the user after version `V`: collections (`CollectionMetadataResponse`, no `cards` field), cards (a flat list, each with its `collectionId`) and deletions (`tombstones`), each with its `version`. The three tables share one counter, so the rows merge into one list in version order, cut at `limit`. `since=0` is a reset: the current counter and every collection, no cards: those load per collection on first open (`GET api/Collections/{id}`).
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Sync as SyncController
+    participant DB as Postgres
+    Client->>Sync: GET /api/Sync/changes?since=V&limit=500
+    Sync->>DB: EnsureInbox
+    Sync->>DB: BEGIN ISOLATION LEVEL REPEATABLE READ
+    Sync->>DB: counter, then collections / cards / tombstones where version > V (limit + 1 each)
+    Sync->>DB: ROLLBACK (read-only)
+    Sync-->>Client: { version, hasMore, reset, collections, cards, deleted }
+    Note over Client: store version, call again with since=version while hasMore
+```
+
+All reads run in one `REPEATABLE READ` snapshot: separate `READ COMMITTED` statements could miss a row that commits between them, and the returned `version` would then skip it for good.
+
 ## RAG flow
 
 ```mermaid
