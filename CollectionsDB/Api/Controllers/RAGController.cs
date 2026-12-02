@@ -39,7 +39,7 @@ public sealed class RAGController(IRagService ragService) : ControllerBase
             IsFavorite: false,
             IsArchived: false,
             Rank: "",
-            Version: 0)).ToList();
+            Version: card.Version)).ToList();
 
         Response.StatusCode = StatusCodes.Status200OK;
         Response.ContentType = "text/event-stream";

@@ -101,7 +101,7 @@ erDiagram
 
 ## Sync
 
-`GET /api/Sync/changes?since=V&limit=500` returns what changed for the user after version `V`: collections (metadata only), cards and deletions (`tombstones`), each with its `version`. The three tables share one counter, so the rows merge into one list in version order, cut at `limit`. `since=0` is a reset: the current counter and every collection, no cards (those come from paging).
+`GET /api/Sync/changes?since=V&limit=500` returns what changed for the user after version `V`: collections (metadata only), cards and deletions (`tombstones`), each with its `version`. The three tables share one counter, so the rows merge into one list in version order, cut at `limit`. `since=0` is a reset: the current counter and every collection, no cards: those load per collection on first open (`GET api/Collections/{id}`).
 
 ```mermaid
 sequenceDiagram
