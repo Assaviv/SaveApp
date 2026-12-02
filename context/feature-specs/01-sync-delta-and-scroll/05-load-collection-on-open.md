@@ -15,12 +15,16 @@ A new device downloads collection metadata only. The first time the user opens a
 5. `CollectionsApi` and `DexieCollectionsDB` gain `loadCards(collectionId): Promise<void>`, which the facade passes through.
    - It does nothing if the collection is already loaded or a load for it is already running.
    - **It sets `cardsLoaded = true` before sending the request.** A sync that runs while the request is in flight then stores this collection's changed cards instead of ignoring them, and the version check stops the older response from overwriting them. If the request fails, it sets the flag back to `false`, so the next open tries again.
-6. Opening a collection calls `facade.loadCards(id)`: `libs/feature-cards/src/lib/cards-view/cards-view.component.ts` (web) and `mobile-collection.component` (mobile).
+6. Opening a collection calls `facade.loadCards(id)` from `libs/feature-cards/src/lib/cards-view/cards-view.component.ts`, which web and mobile both use to show a collection's cards.
 7. The inbox loads on start-up, because the Android share drain and the sidebar drop targets need it.
 8. A card created or moved into a collection that isn't loaded yet goes at the local end (`lastRank`). Add the comment `shortcut: end of an unloaded collection is a guess, the server's next version decides`.
+9. All sync I/O is gated on one stream, `SYNC_ACTIVE` (`sync-active.ts`, replacing `canSync()`): `DataAccessConfig.syncEnabled$` (signed in or auth off; absent = always) combined with the device being online.
+   - The background sync is `active$.pipe(switchMap(on => on ? merge(of('now'), triggers) : EMPTY))`. While inactive no request is sent: no poll, no visible trigger, no upload, no load. Changes wait in the outbox.
+   - `loadCards(C)` while inactive leaves `cardsLoaded` alone and adds C to a pending set. When `active$` turns true, a sync pass runs first, then every pending load (and the inbox). A failure while active waits for the next trigger; there is no retry loop.
+   - The `online` trigger and the `syncOnOnline` option are removed (`active$` covers them), and mobile's `SyncOnLoginService` is deleted (signing in turns `active$` on).
 
 ## Scope Limits
-- Don't add delta sync or the watermark (that's 06). In this step, edits made on other devices to already-loaded collections only show up after a reload. That's acceptable for now.
+- Don't add delta sync or the watermark (that's 06). In this step, edits made on other devices to already-loaded collections don't show up at all, not even after a reload, because `cardsLoaded` is persisted. They arrive once 06 lands. That's acceptable for now.
 - Don't page cards inside a collection, and don't page the collection list.
 - Don't add a scroll sentinel, an `inViewport` directive or prefetching.
 - Don't touch RAG or chat.
@@ -35,6 +39,9 @@ A new device downloads collection metadata only. The first time the user opens a
   - a locked card is not overwritten or deleted
   - an older version doesn't overwrite a newer one
   - a failed load sets `cardsLoaded` back to `false`
+  - nothing is requested while sync is inactive (neither a sync nor a load)
+  - turning active runs one sync pass, then the loads requested while inactive
+  - going inactive stops the poll
 - [ ] Fresh browser profile:
   - collections show at once with no cards downloaded (network tab)
   - opening a collection makes one `GET api/Collections/{id}`

@@ -2,13 +2,14 @@ import { DOCUMENT } from '@angular/common';
 import { DestroyRef, inject, Injectable, InjectionToken } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import Dexie, { DexieOptions, liveQuery, Table } from 'dexie';
-import { debounce, distinctUntilChanged, EMPTY, filter, firstValueFrom, from, fromEvent, map, merge, Observable, shareReplay, startWith, timeout, timer } from 'rxjs';
+import { debounce, distinctUntilChanged, EMPTY, filter, firstValueFrom, from, fromEvent, map, merge, Observable, of, shareReplay, startWith, switchMap, tap, timeout, timer } from 'rxjs';
 import { Card, DBCollection } from '@save-app/models';
 import { applyCollectionCards, lockedCardIds } from './apply-changes';
 import { CollectionsApi, REMOTE_COLLECTIONS_API } from './collections-api';
 import type { CollectionMetadata } from './collections-db';
-import { DATA_ACCESS_CONFIG, SYNC_CONFIG } from './config';
+import { SYNC_CONFIG } from './config';
 import { isValidRank, rankBetween, withRanks } from './rank';
+import { SYNC_ACTIVE } from './sync-active';
 import { describeError, SYNC_REQUEST_TIMEOUT_MS } from './sync-utils';
 
 type ChangeKind = 'insertCollection' | 'deleteCollection' | 'createCard' | 'deleteCard' | 'updateCard' | 'moveCard';
@@ -70,15 +71,14 @@ export const COLLECTIONS_DEXIE = new InjectionToken<CollectionsDexie>('COLLECTIO
   factory: () => new CollectionsDexie(inject(SYNC_CONFIG).dbName, inject(INDEXED_DB)),
 });
 
-/** Every emission starts a background sync. The default polls and listens for `online` and the page becoming visible. */
+/** Every emission starts a background sync while `SYNC_ACTIVE` is true. The default polls and listens for the page becoming visible. */
 export const SYNC_TRIGGERS = new InjectionToken<Observable<unknown>>('SYNC_TRIGGERS', {
   providedIn: 'root',
   factory: () => {
-    const { pollIntervalMs, syncOnOnline, syncOnVisible } = inject(SYNC_CONFIG);
+    const { pollIntervalMs, syncOnVisible } = inject(SYNC_CONFIG);
     const document = inject(DOCUMENT);
     return merge(
       pollIntervalMs > 0 ? timer(pollIntervalMs, pollIntervalMs) : EMPTY,
-      syncOnOnline && document.defaultView ? fromEvent(document.defaultView, 'online') : EMPTY,
       syncOnVisible
         ? fromEvent(document, 'visibilitychange').pipe(filter(() => document.visibilityState === 'visible'))
         : EMPTY,
@@ -90,16 +90,20 @@ export const SYNC_TRIGGERS = new InjectionToken<Observable<unknown>>('SYNC_TRIGG
 export class DexieCollectionsDB implements CollectionsApi {
   private readonly db = inject(COLLECTIONS_DEXIE);
   private readonly remote = inject(REMOTE_COLLECTIONS_API);
-  private readonly dataAccess = inject(DATA_ACCESS_CONFIG);
   private readonly sync = inject(SYNC_CONFIG);
   private readonly triggers = inject(SYNC_TRIGGERS);
+  private readonly active$ = inject(SYNC_ACTIVE);
   private readonly destroyRef = inject(DestroyRef);
 
   private started = false;
   private syncInProgress = false;
   private syncRequested = false;
+  /** Latest `SYNC_ACTIVE` value: no request is sent while false. */
+  private active = false;
   /** Collections whose `loadCards` request is running. */
   private readonly loading = new Set<string>();
+  /** Collections opened while sync was inactive; loaded after the next successful sync pass. */
+  private readonly pendingLoads = new Set<string>();
 
   private readonly outbox$ = from(liveQuery(() => this.db.outbox.toArray())).pipe(shareReplay({ bufferSize: 1, refCount: true }));
 
@@ -192,10 +196,15 @@ export class DexieCollectionsDB implements CollectionsApi {
   /**
    * Downloads a collection's cards the first time it is opened. `cardsLoaded` is set before the request,
    * so a sync during it stores this collection's newer cards (the version check keeps them); a failure
-   * clears it again so the next open retries.
+   * clears it again so the next open retries. While sync is inactive it only remembers the collection.
    */
   async loadCards(collectionId: string): Promise<void> {
-    if (this.loading.has(collectionId) || (this.dataAccess.canSync && !this.dataAccess.canSync())) return;
+    this.startBackgroundSync();
+    if (!this.active) {
+      this.pendingLoads.add(collectionId);
+      return;
+    }
+    if (this.loading.has(collectionId)) return;
     this.loading.add(collectionId);
     try {
       const row = await this.db.collections.get(collectionId);
@@ -266,13 +275,19 @@ export class DexieCollectionsDB implements CollectionsApi {
   private startBackgroundSync(): void {
     if (this.started) return;
     this.started = true;
-    void this.syncWithServer();
-    this.triggers.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => void this.syncWithServer());
+    // Becoming active runs a pass at once; while inactive, triggers are not even listened to.
+    this.active$
+      .pipe(
+        tap((active) => (this.active = active)),
+        switchMap((active) => (active ? merge(of('now'), this.triggers) : EMPTY)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => void this.syncWithServer());
   }
 
   /** One sync at a time; a request made while one runs triggers exactly one more pass afterwards. */
   private async syncWithServer(): Promise<void> {
-    if (this.dataAccess.canSync && !this.dataAccess.canSync()) return;
+    if (!this.active) return; // the change waits in the outbox; becoming active runs a pass
     if (this.syncInProgress) {
       this.syncRequested = true;
       return;
@@ -283,6 +298,10 @@ export class DexieCollectionsDB implements CollectionsApi {
       await this.mergeRemoteCollections(
         await firstValueFrom(this.remote.retrieveCollections().pipe(timeout(SYNC_REQUEST_TIMEOUT_MS))),
       );
+      for (const id of this.pendingLoads) {
+        this.pendingLoads.delete(id);
+        void this.loadCards(id);
+      }
     } catch (e) {
       // Keep local data available while the server is unreachable.
       console.warn('[sync] pass failed; will retry on the next trigger', describeError(e));

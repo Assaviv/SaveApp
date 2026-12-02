@@ -5,7 +5,6 @@ export const environment = {
         dbName: 'CollectionsUI',          // IndexedDB database name
         pollIntervalMs: 5 * 60 * 1000,    // background sync interval; 0 turns the poll off
         unsyncedDebounceMs: 1000,         // delay before the "unsynced changes" indicator shows
-        syncOnOnline: true,               // sync when the device comes back online
         syncOnVisible: true,              // sync when the app becomes visible again
     } satisfies DataAccessOptions,
     apiBaseUrl: '/api',

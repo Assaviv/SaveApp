@@ -102,7 +102,7 @@ flowchart LR
     REM --> GW["GET /api/Collections (metadata)<br/>GET /api/Collections/{id} (cards)"]
 ```
 
-- `CollectionsApi` is always `DexieCollectionsDB`. `CollectionsDB` is only the HTTP client it syncs through (`REMOTE_COLLECTIONS_API`), not a store of its own. The sync options come from `environment.dataAccess` (`dbName`, `pollIntervalMs`, `unsyncedDebounceMs`, `syncOnOnline`, `syncOnVisible`), passed as `provideDataAccess(config, environment.dataAccess)`.
+- `CollectionsApi` is always `DexieCollectionsDB`. `CollectionsDB` is only the HTTP client it syncs through (`REMOTE_COLLECTIONS_API`), not a store of its own. The sync options come from `environment.dataAccess` (`dbName`, `pollIntervalMs`, `unsyncedDebounceMs`, `syncOnVisible`), passed as `provideDataAccess(config, environment.dataAccess)`.
 - **`DexieCollectionsDB`** (Dexie 4, `liveQuery`) keeps cards in their own table:
 
   | Table | Key / indexes | Row |
@@ -113,9 +113,10 @@ flowchart LR
   | `meta` | `key` | `{ key, value }` (not used yet; will hold the delta-sync watermark) |
 
   The old hand-written IndexedDB store (cards embedded in their collection) was removed, with no migration. Its data lived under the same `dbName`, so clear the browser database on devices that ran it.
-  DI tokens let you swap its dependencies: `COLLECTIONS_DEXIE` (the database), `INDEXED_DB` (the IndexedDB implementation, e.g. fake-indexeddb) and `SYNC_TRIGGERS` (the observable that starts background syncs).
+  DI tokens let you swap its dependencies: `COLLECTIONS_DEXIE` (the database), `INDEXED_DB` (the IndexedDB implementation, e.g. fake-indexeddb), `SYNC_TRIGGERS` (the observable that starts background syncs) and `SYNC_ACTIVE` (whether sync may send requests).
 - Each change is written to IndexedDB **and** added to the `outbox` in one transaction, so the UI updates immediately.
-- A sync runs at startup, after every change, every `pollIntervalMs` (5 minutes), when the device comes back online, and when the tab becomes visible. It only runs while `canSync()` is true (the user is authenticated or auth is disabled).
+- **`SYNC_ACTIVE`** (`sync-active.ts`) gates every request: it is true while `syncEnabled$` is (the apps pass `toObservable(computed(() => authService.hasAccess))`: signed in or auth off) and the device is online. While it is false nothing is sent: changes wait in the outbox and `loadCards` only remembers the collection. When it turns true, a sync pass runs, then the pending loads.
+- While active, a sync runs after every change, every `pollIntervalMs` (5 minutes), and when the tab becomes visible.
 - Sync uploads outbox entries in order and stops at the first failure. Each server call has a 30 s rxjs `timeout` (`SYNC_REQUEST_TIMEOUT_MS` in `sync-utils.ts`), so a request that never settles can't wedge `syncInProgress`. Failures are logged as `[sync] …` in the console. Because a timed-out change may already be applied, the server's creates are idempotent. It then fetches the collection **metadata** and merges it: **the server wins, except for collections that still have pending local changes**. New collections start with `cardsLoaded = false`, existing ones keep their cards and flag, collections gone from the server are dropped with their cards.
 - **Load on open.** Opening a collection (`CardsViewComponent` on web and mobile) calls `facade.loadCards(id)`. It does nothing if the collection is loaded or a load is running. It sets `cardsLoaded = true` before `GET /api/Collections/{id}`, so a sync during the request can store newer cards, and sets it back to `false` if the request fails, so the next open retries. `applyCollectionCards` (`apply-changes.ts`) stores the response, except cards the outbox still references and cards whose local `version` is the same or newer, and never deletes local cards (deletions will arrive through delta sync). The inbox is loaded after every sync pass, for the share drain and the sidebar drop targets. A card created in or moved into an unloaded collection goes after the local last rank, which is a guess the server's next version corrects. Until delta sync, edits from other devices to an already-loaded collection don't show up here.
   ```mermaid
@@ -185,7 +186,7 @@ flowchart LR
 
   - `ShareQueue.java` is the hand-off buffer, and `ShareInboxPlugin.java` (`ShareInbox`, registered in `MainActivity`) exposes `getPending()` / `remove(ids)`.
   - `src/app/share/share-inbox.service.ts` turns each item into a normal card: a link becomes `LINK` (key = host, value = URL), anything else becomes `SUBJECT` (key = text). Items wait in the queue until the inbox has been synced once.
-  - Items are stored even while signed out. On mobile, `SyncOnLoginService` runs `syncNow()` right after sign-in, so anything queued while signed out uploads immediately.
+  - Items are stored even while signed out. Signing in turns `SYNC_ACTIVE` on, which runs a sync pass, so anything queued while signed out uploads immediately.
   - A shared item reaches the server the next time the app opens or resumes. A true background upload (WorkManager) is not built yet.
 
 ## Commands
