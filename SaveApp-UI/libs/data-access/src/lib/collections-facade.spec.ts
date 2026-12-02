@@ -26,6 +26,7 @@ describe('CollectionsFacade', () => {
       updateCardFromCollection: jest.fn().mockResolvedValue(undefined),
       moveCard: jest.fn().mockResolvedValue(undefined),
       syncNow: jest.fn().mockResolvedValue(undefined),
+      loadCards: jest.fn().mockResolvedValue(undefined),
     };
     TestBed.configureTestingModule({ providers: [CollectionsFacade, { provide: CollectionsApi, useValue: api }] });
     facade = TestBed.inject(CollectionsFacade);

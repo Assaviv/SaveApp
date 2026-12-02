@@ -1,4 +1,5 @@
-import { APP_INITIALIZER, ApplicationConfig } from '@angular/core';
+import { APP_INITIALIZER, ApplicationConfig, computed } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, withEnabledBlockingInitialNavigation } from '@angular/router';
@@ -29,7 +30,7 @@ export const appConfig: ApplicationConfig = {
       provide: DATA_ACCESS_CONFIG,
       useFactory: (authService: AuthService) => ({
         apiBaseUrl: environment.apiBaseUrl,
-        canSync: () => authService.hasAccess,
+        syncEnabled$: toObservable(computed(() => authService.hasAccess)),
       }),
       deps: [AuthService],
     },

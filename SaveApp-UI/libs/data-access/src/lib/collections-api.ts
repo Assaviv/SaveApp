@@ -14,6 +14,8 @@ export abstract class CollectionsApi {
   /** Moves a card to `rank` in the target (same collection = reorder). Without a rank the local store picks one at the end; the server always receives one. */
   abstract moveCard(fromCollectionId: string, toCollectionId: string, cardId: string, rank?: string): Promise<void>;
   abstract syncNow(): Promise<void>;
+  /** Downloads a collection's cards the first time it is opened; a no-op once loaded or while loading. */
+  abstract loadCards(collectionId: string): Promise<void>;
   abstract cardSynced$(cardId: string): Observable<boolean>;
 }
 

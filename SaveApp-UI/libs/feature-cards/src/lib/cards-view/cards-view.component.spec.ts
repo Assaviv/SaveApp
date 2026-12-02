@@ -1,3 +1,4 @@
+import { SimpleChange } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { Card, CardType } from '@save-app/models';
@@ -6,20 +7,28 @@ import { CardsViewComponent } from './cards-view.component';
 
 describe('CardsViewComponent', () => {
   let component: CardsViewComponent;
-  let facade: { updateCard: jest.Mock; deleteCard: jest.Mock; reorderCards: jest.Mock; moveCard: jest.Mock };
+  let facade: { updateCard: jest.Mock; deleteCard: jest.Mock; reorderCards: jest.Mock; moveCard: jest.Mock; loadCards: jest.Mock };
   const cards: Card[] = [
     { id: 'a', key: 'A', cardType: CardType.SUBJECT },
     { id: 'b', key: 'B', cardType: CardType.SUBJECT },
   ];
 
   beforeEach(() => {
-    facade = { updateCard: jest.fn(), deleteCard: jest.fn(), reorderCards: jest.fn(), moveCard: jest.fn().mockResolvedValue(undefined) };
+    facade = { updateCard: jest.fn(), deleteCard: jest.fn(), reorderCards: jest.fn(), moveCard: jest.fn().mockResolvedValue(undefined), loadCards: jest.fn().mockResolvedValue(undefined) };
     TestBed.configureTestingModule({ imports: [CardsViewComponent], providers: [
       { provide: CollectionsFacade, useValue: facade },
     ] });
     component = TestBed.createComponent(CardsViewComponent).componentInstance;
     component.collectionId = 'collection-1';
     component.cards = cards;
+  });
+
+  it('loads the cards of a collection when it is opened', () => {
+    component.ngOnChanges({ collectionId: new SimpleChange(null, 'collection-1', true) });
+    component.collectionId = null;
+    component.ngOnChanges({ collectionId: new SimpleChange('collection-1', null, false) });
+    expect(facade.loadCards).toHaveBeenCalledTimes(1);
+    expect(facade.loadCards).toHaveBeenCalledWith('collection-1');
   });
 
   it('forwards updates and removals for its collection', () => {

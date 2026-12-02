@@ -25,8 +25,10 @@ public sealed class EfCollectionsRepository(
         .AsNoTracking()
         .Include(c => c.Cards.OrderBy(card => card.Rank).ThenBy(card => EF.Functions.Collate(card.Id, "C")));
 
+    // Metadata only: a collection's cards load when the user opens it (GetCollectionAsync).
     public Task<List<Collection>> GetCollectionsAsync() =>
-        CollectionsWithCards
+        db.Collections
+            .AsNoTracking()
             .OrderBy(c => EF.Property<long>(c, "Ordinal"))
             .ToListAsync();
 

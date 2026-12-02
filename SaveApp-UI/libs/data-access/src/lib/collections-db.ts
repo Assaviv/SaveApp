@@ -4,6 +4,9 @@ import { firstValueFrom, Observable } from 'rxjs';
 import { Card, DBCollection } from '@save-app/models';
 import { DATA_ACCESS_CONFIG } from './config';
 
+/** A collection without its cards, as `GET api/Collections` sends it. */
+export type CollectionMetadata = Omit<DBCollection, 'cards'>;
+
 /** The HTTP client for the collections API. `DexieCollectionsDB` syncs through it; components use `CollectionsFacade`. */
 @Injectable({
   providedIn: 'root',
@@ -12,8 +15,14 @@ export class CollectionsDB {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(DATA_ACCESS_CONFIG).apiBaseUrl.replace(/\/$/, '') + '/Collections';
 
-  retrieveCollections(): Observable<DBCollection[]> {
-    return this.http.get<DBCollection[]>(this.url());
+  /** Metadata only; `collection(id)` loads a collection's cards. */
+  retrieveCollections(): Observable<CollectionMetadata[]> {
+    return this.http.get<CollectionMetadata[]>(this.url());
+  }
+
+  /** One collection with all its cards, in display order. */
+  collection(id: string): Observable<DBCollection> {
+    return this.http.get<DBCollection>(this.url(id));
   }
 
   async insert(collection: DBCollection): Promise<void> {
