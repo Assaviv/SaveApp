@@ -6,9 +6,6 @@ export interface DataAccessConfig {
 }
 export const DATA_ACCESS_CONFIG = new InjectionToken<DataAccessConfig>('DATA_ACCESS_CONFIG');
 
-/** Which class backs `CollectionsApi`: Dexie local-first, or HTTP only. */
-export type CollectionsStore = 'dexie' | 'remote';
-
 export interface SyncConfig {
   dbName: string;
   /** Background sync interval. 0 turns the poll off. */
@@ -30,9 +27,7 @@ export const DEFAULT_SYNC_CONFIG: SyncConfig = {
 };
 
 /** Options for `provideDataAccess`, normally taken straight from `environment.dataAccess`. */
-export interface DataAccessOptions extends Partial<SyncConfig> {
-  store?: CollectionsStore;
-}
+export type DataAccessOptions = Partial<SyncConfig>;
 
 export const SYNC_CONFIG = new InjectionToken<SyncConfig>('SYNC_CONFIG', {
   providedIn: 'root',

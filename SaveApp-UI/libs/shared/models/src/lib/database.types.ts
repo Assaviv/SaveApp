@@ -12,4 +12,6 @@ export type DBCollection = {
   emoji: string;
   cards: Card[];
   kind?: CollectionKind;
+  /** Server row version, sent by the backend. */
+  version?: number;
 };

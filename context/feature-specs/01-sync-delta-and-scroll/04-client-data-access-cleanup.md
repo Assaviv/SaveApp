@@ -33,7 +33,7 @@ Prepare `libs/data-access` for loading collections on open and delta sync withou
 - `fake-indexeddb` (devDependency).
 
 ## Check When Done
-- [ ] `npx nx test data-access` and `npx nx lint data-access` pass.
-- [ ] `npx nx build save-app-web` and `npx nx build save-app-mobile` pass.
+- [x] `npx nx test data-access` and `npx nx lint data-access` pass.
+- [x] `npx nx build save-app-web` and `npx nx build save-app-mobile` pass.
 - [ ] On web and Android, create, edit, move and delete a card, an offline edit syncs later, and an offline share lands in the inbox.
-- [ ] `SaveApp-UI/README.md` and CLAUDE.md no longer mention the `'remote'` store.
+- [x] `SaveApp-UI/README.md` and CLAUDE.md no longer mention the `'remote'` store.
