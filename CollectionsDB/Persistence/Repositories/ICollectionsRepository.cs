@@ -18,9 +18,6 @@ public interface ICollectionsRepository
     public Task AdoptCardsAndDeleteAsync(string fromId, string toId);
     public Task<Collection?> GetCollectionAsync(string collectionId);
 
-    /// <summary>Up to <paramref name="limit"/> cards after the keyset (afterRank, afterId), in display order. Both null = first page.</summary>
-    public Task<(List<Card> Cards, bool HasMore)> GetCardsPageAsync(string collectionId, string? afterRank, string? afterId, int limit);
-
     public Task UpdateCollectionAsync(string collectionId, Collection updatedCollection);
     public Task<bool> UpdateCardAsync(string collectionId, Card card);
 

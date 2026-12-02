@@ -33,30 +33,6 @@ public sealed class EfCollectionsRepository(
     public Task<Collection?> GetCollectionAsync(string id) =>
         CollectionsWithCards.FirstOrDefaultAsync(c => c.Id == id);
 
-    // Keyset (Rank, Id COLLATE "C") > (afterRank, afterId), same order as CollectionsWithCards.
-    public async Task<(List<Card> Cards, bool HasMore)> GetCardsPageAsync(string collectionId, string? afterRank, string? afterId, int limit)
-    {
-        var query = db.Cards.AsNoTracking().Where(c => c.CollectionId == collectionId);
-        if (afterRank is not null && afterId is not null)
-        {
-            query = query.Where(c => string.Compare(c.Rank, afterRank) > 0
-                || (c.Rank == afterRank && string.Compare(EF.Functions.Collate(c.Id, "C"), afterId) > 0));
-        }
-
-        var cards = await query
-            .OrderBy(c => c.Rank)
-            .ThenBy(c => EF.Functions.Collate(c.Id, "C"))
-            .Take(limit + 1)
-            .ToListAsync();
-
-        var hasMore = cards.Count > limit;
-        if (hasMore)
-        {
-            cards.RemoveAt(limit);
-        }
-        return (cards, hasMore);
-    }
-
     public Task<bool> CollectionExistsAsync(string id) =>
         db.Collections.AnyAsync(c => c.Id == id);
 

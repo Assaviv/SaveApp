@@ -84,24 +84,6 @@ public class CollectionsController : ControllerBase
         return NoContent();
     }
 
-    // One page of a collection's cards in display order (Rank, Id). Pass the last card's rank + id to get the next page.
-    [HttpGet("{id:length(36)}/Cards")]
-    public async Task<ActionResult<CardsPageResponse>> GetCardsPage(string id, string? afterRank, string? afterId, int limit = 50)
-    {
-        if ((afterRank is null) != (afterId is null))
-        {
-            return BadRequest("afterRank and afterId must be given together");
-        }
-
-        var page = await _collectionsService.GetCardsPageAsync(id, afterRank, afterId, Math.Clamp(limit, 1, 200));
-        if (page is not { } p)
-        {
-            return NotFound();
-        }
-
-        return new CardsPageResponse(p.Cards.Select(CollectionMapper.ToResponse).ToList(), p.HasMore);
-    }
-
     [HttpPost("{id:length(36)}/Cards")]
     public async Task<IActionResult> InsertCardIntoCollection(string id, CardRequest request)
     {

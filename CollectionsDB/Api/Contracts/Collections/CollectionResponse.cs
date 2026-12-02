@@ -9,4 +9,5 @@ public sealed record CollectionResponse(
     string Description,
     string Emoji,
     string Kind,
-    List<CardResponse> Cards);
+    List<CardResponse> Cards,
+    long Version);
