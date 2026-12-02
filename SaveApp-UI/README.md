@@ -97,8 +97,9 @@ flowchart LR
     C[Components] --> F[CollectionsFacade]
     F --> API{{"CollectionsApi"}}
     API --> DX["DexieCollectionsDB<br/>tables: collections, cards, outbox, meta"]
-    DX -->|"sync: upload outbox, then fetch + merge"| REM["CollectionsDB<br/>HttpClient"]
-    REM --> GW["/api/Collections"]
+    DX -->|"sync: upload outbox, then merge collection metadata"| REM["CollectionsDB<br/>HttpClient"]
+    DX -->|"loadCards(id) on first open"| REM
+    REM --> GW["GET /api/Collections (metadata)<br/>GET /api/Collections/{id} (cards)"]
 ```
 
 - `CollectionsApi` is always `DexieCollectionsDB`. `CollectionsDB` is only the HTTP client it syncs through (`REMOTE_COLLECTIONS_API`), not a store of its own. The sync options come from `environment.dataAccess` (`dbName`, `pollIntervalMs`, `unsyncedDebounceMs`, `syncOnOnline`, `syncOnVisible`), passed as `provideDataAccess(config, environment.dataAccess)`.
@@ -106,7 +107,7 @@ flowchart LR
 
   | Table | Key / indexes | Row |
   |---|---|---|
-  | `collections` | `id`, `position` | collection without `cards`, plus `position` (server order), `version` (server row version, 0 if none) and `cardsLoaded` (all its cards are stored locally; the full sync always sets it) |
+  | `collections` | `id`, `position` | collection without `cards`, plus `position` (server order), `version` (server row version, 0 if none) and `cardsLoaded` (all its cards are stored locally: true for collections created here or loaded on open) |
   | `cards` | `id`, `collectionId`, `[collectionId+rank]` | `{ id, collectionId, rank, version, card: Card }` (`rank` copied from `card.rank` for the index, `version` from `card.version`) |
   | `outbox` | `++sequence` | queued change |
   | `meta` | `key` | `{ key, value }` (not used yet; will hold the delta-sync watermark) |
@@ -115,7 +116,26 @@ flowchart LR
   DI tokens let you swap its dependencies: `COLLECTIONS_DEXIE` (the database), `INDEXED_DB` (the IndexedDB implementation, e.g. fake-indexeddb) and `SYNC_TRIGGERS` (the observable that starts background syncs).
 - Each change is written to IndexedDB **and** added to the `outbox` in one transaction, so the UI updates immediately.
 - A sync runs at startup, after every change, every `pollIntervalMs` (5 minutes), when the device comes back online, and when the tab becomes visible. It only runs while `canSync()` is true (the user is authenticated or auth is disabled).
-- Sync uploads outbox entries in order and stops at the first failure. Each server call has a 30 s rxjs `timeout` (`SYNC_REQUEST_TIMEOUT_MS` in `sync-utils.ts`), so a request that never settles can't wedge `syncInProgress`. Failures are logged as `[sync] …` in the console. Because a timed-out change may already be applied, the server's creates are idempotent. It then fetches the server copy and merges: **the server wins, except for collections that still have pending local changes**.
+- Sync uploads outbox entries in order and stops at the first failure. Each server call has a 30 s rxjs `timeout` (`SYNC_REQUEST_TIMEOUT_MS` in `sync-utils.ts`), so a request that never settles can't wedge `syncInProgress`. Failures are logged as `[sync] …` in the console. Because a timed-out change may already be applied, the server's creates are idempotent. It then fetches the collection **metadata** and merges it: **the server wins, except for collections that still have pending local changes**. New collections start with `cardsLoaded = false`, existing ones keep their cards and flag, collections gone from the server are dropped with their cards.
+- **Load on open.** Opening a collection (`CardsViewComponent` on web and mobile) calls `facade.loadCards(id)`. It does nothing if the collection is loaded or a load is running. It sets `cardsLoaded = true` before `GET /api/Collections/{id}`, so a sync during the request can store newer cards, and sets it back to `false` if the request fails, so the next open retries. `applyCollectionCards` (`apply-changes.ts`) stores the response, except cards the outbox still references and cards whose local `version` is the same or newer, and never deletes local cards (deletions will arrive through delta sync). The inbox is loaded after every sync pass, for the share drain and the sidebar drop targets. A card created in or moved into an unloaded collection goes after the local last rank, which is a guess the server's next version corrects. Until delta sync, edits from other devices to an already-loaded collection don't show up here.
+  ```mermaid
+  sequenceDiagram
+      participant V as CardsView
+      participant D as DexieCollectionsDB
+      participant S as Server
+      V->>D: loadCards(id)
+      alt cardsLoaded or loading
+          D-->>V: no-op
+      else
+          D->>D: cardsLoaded = true
+          D->>S: GET /api/Collections/{id}
+          alt ok
+              D->>D: applyCollectionCards (skip locked / same-or-newer version)
+          else failure
+              D->>D: cardsLoaded = false
+          end
+      end
+  ```
 - `moveCard` updates both collections locally in one transaction and queues a single `moveCard` change. Both collections count as locally changed until it syncs.
 - **Drag to another collection (web).** In `save-app-web` a card can be dragged from the open list onto a collection tile in the sidebar. Tiles are not CDK drop lists: they carry `data-card-drop-target="<collectionId>"`, and `CardsViewComponent` finds the tile under the pointer on every `cdkDragMoved` (only the release point counts, so leaving a tile cancels the move). On drop it calls `facade.moveCard(from, tileId, cardId)`; `vacuum-drop.ts` plays the "vacuum" animation instead of CDK's return animation. While a card hovers a tile, the card leans toward it and the tile swings open on a dark void. The drag preview stays inside the list (`cdkDragPreviewContainer="parent"`) so it keeps the list's inherited styles. The open collection's own tile is ignored. Mobile turns drag off (`enableDragDrop=false`).
 - **Ordering.** A reorder is a move within the same collection: `reorderCards` gives the dragged card a rank between its new neighbours (`rankBetween`) and queues one `moveCard` change with that `rank`, so only that card is rewritten and shows as unsynced. If the neighbours tie or have no rank, it re-ranks the list and sends a move only for cards whose rank changes. New cards and cards moved into another collection get "after the last rank". The Dexie schema stays at version 1 (no production data): clear the site data on a device that ran the old `position` schema.

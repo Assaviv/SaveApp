@@ -29,7 +29,7 @@ A new device downloads collection metadata only. The first time the user opens a
 - Sub-features 02 and 04. No new packages.
 
 ## Check When Done
-- [ ] `apply-changes.spec.ts` (fake-indexeddb) covers:
+- [x] `apply-changes.spec.ts` (fake-indexeddb) covers:
   - all cards are stored
   - a card stored by a sync during the load is kept, not deleted
   - a locked card is not overwritten or deleted
@@ -41,4 +41,4 @@ A new device downloads collection metadata only. The first time the user opens a
   - opening it again makes none
 - [ ] The same works on Android, and an offline share lands in the inbox.
 - [ ] Drag-reorder and moving a card to a sidebar collection (including one that isn't loaded yet) still work.
-- [ ] READMEs, the Mermaid diagrams and CLAUDE.md (data-access section) are updated.
+- [x] READMEs, the Mermaid diagrams and CLAUDE.md (data-access section) are updated.

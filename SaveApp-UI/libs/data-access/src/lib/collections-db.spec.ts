@@ -30,6 +30,14 @@ describe('CollectionsDB', () => {
     http.expectOne('/api/Collections').flush([collection]);
   });
 
+  it('loads one collection with its cards', (done) => {
+    database.collection('collection/1').subscribe((result) => {
+      expect(result).toEqual(collection);
+      done();
+    });
+    http.expectOne('/api/Collections/collection%2F1').flush(collection);
+  });
+
   it('inserts a collection', async () => {
     const result = database.insert(collection);
     http.expectOne({ method: 'POST', url: '/api/Collections' }).flush(null);

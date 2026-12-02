@@ -1,4 +1,4 @@
-import { Component, forwardRef, inject, Input } from '@angular/core';
+import { Component, forwardRef, inject, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { Card } from '@save-app/models';
 import { CollectionsFacade } from '@save-app/data-access';
@@ -16,7 +16,7 @@ import { CARD_DROP_HOVER_CLASS, CARD_DROP_TARGET_ATTR, collapse, dropTargetAt, l
   styleUrl: './cards-view.component.scss',
   providers: [{ provide: CardActions, useExisting: forwardRef(() => CardsViewComponent) }],
 })
-export class CardsViewComponent implements CardActions {
+export class CardsViewComponent implements CardActions, OnChanges {
   @Input() collectionId: string | null = null;
   @Input() cards: Card[] = [];
   @Input() enableDragDrop = true;
@@ -24,6 +24,11 @@ export class CardsViewComponent implements CardActions {
   private readonly facade = inject(CollectionsFacade);
   /** The collection tile under the pointer while dragging. Only the pointer decides the target. */
   private dropTarget: HTMLElement | null = null;
+
+  /** Opening a collection (web and mobile) downloads its cards the first time; later opens do nothing. */
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['collectionId'] && this.collectionId) void this.facade.loadCards(this.collectionId);
+  }
 
   update(card: Card): void {
     if (this.collectionId) void this.facade.updateCard(this.collectionId, card);

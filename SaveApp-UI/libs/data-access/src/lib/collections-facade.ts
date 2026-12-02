@@ -108,6 +108,11 @@ export class CollectionsFacade {
     return this.api.syncNow();
   }
 
+  /** Call when a collection is opened: its cards download the first time, later calls do nothing. */
+  loadCards(collectionId: string): Promise<void> {
+    return this.api.loadCards(collectionId);
+  }
+
   toCollection(c: DBCollection): Collection {
     return {
       id: c.id,
