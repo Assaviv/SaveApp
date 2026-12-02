@@ -45,7 +45,8 @@ public static class CollectionMapper
         collection.Description,
         collection.Emoji,
         collection.Kind.ToString(),
-        collection.Cards.Select(ToResponse).ToList());
+        collection.Cards.Select(ToResponse).ToList(),
+        collection.Version);
 
     public static CardResponse ToResponse(this Card card) => new(
         card.Id,
@@ -55,5 +56,6 @@ public static class CollectionMapper
         (CardTypeContract)card.CardType,
         card.IsFavorite,
         card.IsArchived,
-        card.Rank);
+        card.Rank,
+        card.Version);
 }

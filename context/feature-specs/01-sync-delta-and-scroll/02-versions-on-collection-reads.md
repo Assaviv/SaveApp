@@ -20,8 +20,8 @@ There is no paging inside a collection. Collections are small (tens to hundreds 
 - Sub-feature 01, for `version`.
 
 ## Check When Done
-- [ ] With `X-Profile: {"id":"dev","name":"dev"}`, `GET api/Collections/{id}` returns every card in UI order, and the collection and each card carry `version`. Editing a card raises that card's version in the next read.
-- [ ] Two cards with the same rank come back ordered by `Id`.
-- [ ] Another user's collection ID returns 404.
+- [x] With `X-Profile: {"id":"dev","name":"dev"}`, `GET api/Collections/{id}` returns every card in UI order, and the collection and each card carry `version`. Editing a card raises that card's version in the next read.
+- [x] Two cards with the same rank come back ordered by `Id`.
+- [x] Another user's collection ID returns 404.
 - [ ] RAG search still streams its `cards` event, with each card's real `version`.
-- [ ] `CollectionsDB/README.md` and CLAUDE.md API notes mention that collection reads carry `version` and that `GET {id}` is the collection load.
+- [x] `CollectionsDB/README.md` and CLAUDE.md API notes mention that collection reads carry `version` and that `GET {id}` is the collection load.
