@@ -45,7 +45,7 @@ The per-user counter lock only makes commits happen in version order. A reader c
 - Don't remove `GET api/Collections` (that's 06).
 - Don't touch the client (that's 06).
 - Don't add tombstone purging or `purged_before` (that's 07).
-- Don't return cards on reset. Cards come from paging (02).
+- Don't return cards on reset. Cards come from loading the collection on open (05).
 
 ## Dependencies
 - Sub-feature 01.
