@@ -347,8 +347,9 @@ export class DexieCollectionsDB implements CollectionsApi {
     let hasMore = true;
     while (hasMore) {
       const page = await firstValueFrom(this.remote.changes(await readWatermark(this.db)).pipe(timeout(SYNC_REQUEST_TIMEOUT_MS)));
-      await this.db.transaction('rw', collections, cards, outbox, meta, async () =>
+      const unloaded = await this.db.transaction('rw', collections, cards, outbox, meta, async () =>
         applyDelta(this.db, page, lockedRows(await outbox.toArray())));
+      unloaded.forEach((id) => this.pendingLoads.add(id)); // a reset emptied them; reload after this pass
       hasMore = page.hasMore;
     }
   }

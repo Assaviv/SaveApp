@@ -123,7 +123,7 @@ flowchart LR
   - Cards: stored whatever their collection, loaded or not, under the `collectionId` they have now (so moves just work). An unloaded collection holds only recently changed cards until it is opened.
   - Deletions: a card tombstone removes the card, a collection tombstone removes the collection and its local cards.
   - A row is skipped when its local `version` is the same or newer, or when the outbox locks it **by row id** (cards it references; collections it creates or deletes). The watermark still advances: the queued write comes back later with a newer version.
-  - **Reset** (`reset: true`, the answer to `since=0`): every collection and card except locked rows is wiped (the outbox stays), all collections are written in response order with `cardsLoaded = false`, and cards load on open.
+  - **Reset** (`reset: true`, the answer to `since=0`): every collection and card except locked rows is wiped (the outbox stays), all collections are written in response order with `cardsLoaded = false`, and cards load on open. Collections that were loaded before the reset (e.g. the one on screen) are re-loaded right after that pass.
   ```mermaid
   sequenceDiagram
       participant D as DexieCollectionsDB

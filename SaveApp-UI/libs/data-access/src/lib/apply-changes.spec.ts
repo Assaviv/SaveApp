@@ -193,6 +193,12 @@ describe('applyDelta', () => {
     expect(await db.cards.toCollection().primaryKeys()).toEqual(['queued']);
     expect(await readWatermark(db)).toBe(50);
   });
+
+  it('reset returns the collections that were loaded before, not the unloaded ones', async () => {
+    const reload = await applyDelta(db, page({ version: 50, reset: true, collections: [meta('unloaded', 2), meta('loaded', 1)] }), noLocks);
+    expect(reload).toEqual(['loaded']);
+    expect(await applyDelta(db, page({ version: 51 }), noLocks)).toEqual([]);
+  });
 });
 
 describe('DexieCollectionsDB sync', () => {
@@ -302,6 +308,21 @@ describe('DexieCollectionsDB sync', () => {
     expect(remote.collection).not.toHaveBeenCalledWith('c1');
     expect((await db.cards.get('s'))?.collectionId).toBe('inbox');
     expect(await db.collections.get('c1')).toMatchObject({ cardsLoaded: false });
+  });
+
+  it('after a reset, reloads the collections that were loaded (the open one gets its cards back without reopening)', async () => {
+    await db.collections.update('c1', { cardsLoaded: true });
+    await db.collections.put({ id: 'c2', title: 'C2', description: '', emoji: '', position: 1, version: 1, cardsLoaded: false });
+    await db.cards.put(row('c1', card('a', 'a0', 1)));
+    await db.meta.clear();
+    remote.changes.mockReturnValueOnce(of(page({ version: 7, reset: true, collections: [meta('c1', 1), meta('c2', 1)] })));
+    remote.collection.mockReturnValue(of({ id: 'c1', cards: [card('a', 'a0', 1), card('b', 'a1', 2)] }));
+    await store.syncNow();
+    await settle();
+    expect(remote.collection).toHaveBeenCalledWith('c1');
+    expect(remote.collection).not.toHaveBeenCalledWith('c2');
+    expect(await loaded()).toBe(true);
+    expect((await db.cards.toCollection().primaryKeys()).sort()).toEqual(['a', 'b']);
   });
 
   describe('while sync is inactive', () => {

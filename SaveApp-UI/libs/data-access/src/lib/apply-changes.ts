@@ -59,18 +59,20 @@ export async function readWatermark(db: CollectionsDexie): Promise<number> {
  * A row is skipped when it is locked or its local copy has the same or a newer version; the watermark
  * still advances (the queued write comes back later with a newer version). Changed cards are stored
  * whatever their collection, loaded or not: opening it later loads the rest, and the version check
- * keeps the newer copy.
+ * keeps the newer copy. Returns the collections a reset unloaded that were loaded before: reload them.
  */
-export async function applyDelta(db: CollectionsDexie, page: ChangesResponse, locked: LockedRows): Promise<void> {
-  await db.transaction('rw', db.collections, db.cards, db.meta, async () => {
+export async function applyDelta(db: CollectionsDexie, page: ChangesResponse, locked: LockedRows): Promise<string[]> {
+  return db.transaction('rw', db.collections, db.cards, db.meta, async () => {
+    let unloaded: string[] = [];
     if (page.reset) {
-      await applyReset(db, page.collections, locked);
+      unloaded = await applyReset(db, page.collections, locked);
     } else {
       await upsertCollections(db, page.collections, locked);
       await upsertCards(db, page.cards, locked);
       await applyDeletions(db, page.deleted, locked);
     }
     await db.meta.put({ key: WATERMARK, value: page.version });
+    return unloaded;
   });
 }
 
@@ -112,8 +114,12 @@ async function applyDeletions(db: CollectionsDexie, deleted: DeletedRow[], locke
   }
 }
 
-/** Starts over from the server's collection list (in its order). Locked rows stay; cards load on open. */
-async function applyReset(db: CollectionsDexie, incoming: CollectionMetadata[], locked: LockedRows): Promise<void> {
+/**
+ * Starts over from the server's collection list (in its order). Locked rows stay; cards load on open.
+ * Returns the server collections that were loaded before, so an open one doesn't stay empty.
+ */
+async function applyReset(db: CollectionsDexie, incoming: CollectionMetadata[], locked: LockedRows): Promise<string[]> {
+  const wasLoaded = new Set(await db.collections.filter((c) => c.cardsLoaded).primaryKeys());
   const kept = (await db.collections.bulkGet([...locked.collections])).filter((c): c is NonNullable<typeof c> => !!c);
   await db.collections.clear();
   await db.cards.filter((c) => !locked.cards.has(c.id)).delete();
@@ -121,4 +127,5 @@ async function applyReset(db: CollectionsDexie, incoming: CollectionMetadata[], 
     .filter((c) => !locked.collections.has(c.id))
     .map((c, position) => ({ ...c, version: c.version ?? 0, position, cardsLoaded: false }));
   await db.collections.bulkPut([...fromServer, ...kept.map((c, i) => ({ ...c, position: fromServer.length + i }))]);
+  return fromServer.filter((c) => wasLoaded.has(c.id)).map((c) => c.id);
 }

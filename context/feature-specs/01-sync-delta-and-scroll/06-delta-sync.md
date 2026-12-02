@@ -14,7 +14,7 @@ A sync pass downloads only what changed since the client's watermark. This repla
    - Skip rows whose local version is newer or equal.
    - **Lock by row ID** (the IDs in the outbox), not by collection. Skip locked rows, but still advance the watermark: the outbox write produces a newer version that arrives later.
    - Write the new watermark in the same transaction.
-5. Reset (`reset: true`): wipe collections and cards except locked rows, keep the outbox, write all collections with `cardsLoaded = false`, and store the watermark.
+5. Reset (`reset: true`): wipe collections and cards except locked rows, keep the outbox, write all collections with `cardsLoaded = false`, and store the watermark. Collections that were loaded before the reset are re-loaded right after that pass, so the open one does not stay empty.
 6. The sync pass becomes: upload the outbox, then loop `changes(watermark)` while `hasMore`. This replaces `mergeRemoteCollections` and the metadata GET. The pass is still driven by `active$` (`SYNC_ACTIVE`): it runs only while active, and pending loads follow it.
 
 ## Scope Limits
