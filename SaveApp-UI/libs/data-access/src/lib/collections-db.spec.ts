@@ -22,12 +22,18 @@ describe('CollectionsDB', () => {
 
   afterEach(() => http.verify());
 
-  it('retrieves collections from the collections endpoint', (done) => {
-    database.retrieveCollections().subscribe((result) => {
-      expect(result).toEqual([collection]);
+  it('pulls changes since a version from the sync endpoint', (done) => {
+    const page = { version: 7, hasMore: false, reset: false, collections: [], cards: [], deleted: [] };
+    database.changes(3, 2).subscribe((result) => {
+      expect(result).toEqual(page);
       done();
     });
-    http.expectOne('/api/Collections').flush([collection]);
+    http.expectOne('/api/Sync/changes?since=3&limit=2').flush(page);
+  });
+
+  it('sends no limit unless one is given', () => {
+    database.changes(0).subscribe();
+    http.expectOne('/api/Sync/changes?since=0').flush({});
   });
 
   it('loads one collection with its cards', (done) => {

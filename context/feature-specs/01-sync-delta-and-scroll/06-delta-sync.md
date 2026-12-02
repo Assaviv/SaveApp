@@ -26,7 +26,7 @@ A sync pass downloads only what changed since the client's watermark. This repla
 - Sub-features 03 and 05.
 
 ## Check When Done
-- [ ] `apply-changes.spec.ts` covers:
+- [x] `apply-changes.spec.ts` covers:
   - a card into a loaded collection is stored
   - a card into an unloaded collection is stored; opening that collection later loads the rest without losing the newer copy
   - a card moved to another collection is stored under the new collection
@@ -36,6 +36,6 @@ A sync pass downloads only what changed since the client's watermark. This repla
   - reset keeps the outbox
   - an older version never overwrites a newer one
 - [ ] Two browsers on one account: an edit in A appears in B on the next pull, and B's response holds only that row.
-- [ ] An idle poll returns no rows, a tiny response.
+- [x] An idle poll returns no rows, a tiny response. (Checked with curl: `since=<current>` → `{"version":2,"hasMore":false,"reset":false,"collections":[],"cards":[],"deleted":[]}`.)
 - [ ] Offline edits sync, and an Android offline share lands in the inbox after resume.
-- [ ] READMEs (with the sync sequence diagram) and CLAUDE.md are updated.
+- [x] READMEs (with the sync sequence diagram) and CLAUDE.md are updated.

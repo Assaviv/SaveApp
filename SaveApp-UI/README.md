@@ -97,9 +97,9 @@ flowchart LR
     C[Components] --> F[CollectionsFacade]
     F --> API{{"CollectionsApi"}}
     API --> DX["DexieCollectionsDB<br/>tables: collections, cards, outbox, meta"]
-    DX -->|"sync: upload outbox, then merge collection metadata"| REM["CollectionsDB<br/>HttpClient"]
+    DX -->|"sync: upload outbox, then pull changes since the watermark"| REM["CollectionsDB<br/>HttpClient"]
     DX -->|"loadCards(id) on first open"| REM
-    REM --> GW["GET /api/Collections (metadata)<br/>GET /api/Collections/{id} (cards)"]
+    REM --> GW["GET /api/Sync/changes?since=V (delta)<br/>GET /api/Collections/{id} (cards)"]
 ```
 
 - `CollectionsApi` is always `DexieCollectionsDB`. `CollectionsDB` is only the HTTP client it syncs through (`REMOTE_COLLECTIONS_API`), not a store of its own. The sync options come from `environment.dataAccess` (`dbName`, `pollIntervalMs`, `unsyncedDebounceMs`, `syncOnVisible`), passed as `provideDataAccess(config, environment.dataAccess)`.
@@ -110,15 +110,34 @@ flowchart LR
   | `collections` | `id`, `position` | collection without `cards`, plus `position` (server order), `version` (server row version, 0 if none) and `cardsLoaded` (all its cards are stored locally: true for collections created here or loaded on open) |
   | `cards` | `id`, `collectionId`, `[collectionId+rank]` | `{ id, collectionId, rank, version, card: Card }` (`rank` copied from `card.rank` for the index, `version` from `card.version`) |
   | `outbox` | `++sequence` | queued change |
-  | `meta` | `key` | `{ key, value }` (not used yet; will hold the delta-sync watermark) |
+  | `meta` | `key` | `{ key, value }`; `{ key: 'watermark', value: number }` = every server change up to that version is stored locally (absent = 0 = next pull is a reset) |
 
   The old hand-written IndexedDB store (cards embedded in their collection) was removed, with no migration. Its data lived under the same `dbName`, so clear the browser database on devices that ran it.
   DI tokens let you swap its dependencies: `COLLECTIONS_DEXIE` (the database), `INDEXED_DB` (the IndexedDB implementation, e.g. fake-indexeddb), `SYNC_TRIGGERS` (the observable that starts background syncs) and `SYNC_ACTIVE` (whether sync may send requests).
 - Each change is written to IndexedDB **and** added to the `outbox` in one transaction, so the UI updates immediately.
 - **`SYNC_ACTIVE`** (`sync-active.ts`) gates every request: it is true while `syncEnabled$` is (the apps pass `toObservable(computed(() => authService.hasAccess))`: signed in or auth off) and the device is online. While it is false nothing is sent: changes wait in the outbox and `loadCards` only remembers the collection. When it turns true, a sync pass runs, then the pending loads.
 - While active, a sync runs after every change, every `pollIntervalMs` (5 minutes), and when the tab becomes visible.
-- Sync uploads outbox entries in order and stops at the first failure. Each server call has a 30 s rxjs `timeout` (`SYNC_REQUEST_TIMEOUT_MS` in `sync-utils.ts`), so a request that never settles can't wedge `syncInProgress`. Failures are logged as `[sync] …` in the console. Because a timed-out change may already be applied, the server's creates are idempotent. It then fetches the collection **metadata** and merges it: **the server wins, except for collections that still have pending local changes**. New collections start with `cardsLoaded = false`, existing ones keep their cards and flag, collections gone from the server are dropped with their cards.
-- **Load on open.** Opening a collection (`CardsViewComponent` on web and mobile) calls `facade.loadCards(id)`. It does nothing if the collection is loaded or a load is running. It sets `cardsLoaded = true` before `GET /api/Collections/{id}`, so a sync during the request can store newer cards, and sets it back to `false` if the request fails, so the next open retries. `applyCollectionCards` (`apply-changes.ts`) stores the response, except cards the outbox still references and cards whose local `version` is the same or newer, and never deletes local cards (deletions will arrive through delta sync). The inbox is loaded after every sync pass, for the share drain and the sidebar drop targets. A card created in or moved into an unloaded collection goes after the local last rank, which is a guess the server's next version corrects. Until delta sync, edits from other devices to an already-loaded collection don't show up here.
+- Sync uploads outbox entries in order and stops at the first failure. Each server call has a 30 s rxjs `timeout` (`SYNC_REQUEST_TIMEOUT_MS` in `sync-utils.ts`), so a request that never settles can't wedge `syncInProgress`. Failures are logged as `[sync] …` in the console. Because a timed-out change may already be applied, the server's creates are idempotent.
+- **Delta sync.** After the upload, the pass calls `GET /api/Sync/changes?since=<watermark>` and repeats with the returned `version` while `hasMore`. `applyDelta` (`apply-changes.ts`) stores each page and its `version` as the new watermark in one transaction:
+  - Collections: metadata upsert; known ones keep `position` and `cardsLoaded`, new ones go at the end with `cardsLoaded = false`.
+  - Cards: stored whatever their collection, loaded or not, under the `collectionId` they have now (so moves just work). An unloaded collection holds only recently changed cards until it is opened.
+  - Deletions: a card tombstone removes the card, a collection tombstone removes the collection and its local cards.
+  - A row is skipped when its local `version` is the same or newer, or when the outbox locks it **by row id** (cards it references; collections it creates or deletes). The watermark still advances: the queued write comes back later with a newer version.
+  - **Reset** (`reset: true`, the answer to `since=0`): every collection and card except locked rows is wiped (the outbox stays), all collections are written in response order with `cardsLoaded = false`, and cards load on open.
+  ```mermaid
+  sequenceDiagram
+      participant D as DexieCollectionsDB
+      participant S as Server
+      Note over D: SYNC_ACTIVE is true (poll, visible, change, syncNow)
+      D->>S: upload outbox (in order, stop at first failure)
+      loop while hasMore
+          D->>S: GET /api/Sync/changes?since=watermark
+          S-->>D: { version, hasMore, reset, collections, cards, deleted }
+          D->>D: applyDelta + meta.watermark = version (one transaction)
+      end
+      D->>S: pending loads + inbox: GET /api/Collections/{id} (if not loaded)
+  ```
+- **Load on open.** Opening a collection (`CardsViewComponent` on web and mobile) calls `facade.loadCards(id)`. It does nothing if the collection is loaded or a load is running. It sets `cardsLoaded = true` before `GET /api/Collections/{id}`, so a sync during the request can store newer cards, and sets it back to `false` if the request fails, so the next open (or the next successful sync pass) retries. `applyCollectionCards` (`apply-changes.ts`) stores the response, except cards the outbox still references and cards whose local `version` is the same or newer, and never deletes local cards (deletions arrive through delta sync). The inbox is loaded after every sync pass, for the share drain and the sidebar drop targets. A card created in or moved into an unloaded collection goes after the local last rank, which is a guess the server's next version corrects. After the first load, delta sync keeps the collection current.
   ```mermaid
   sequenceDiagram
       participant V as CardsView

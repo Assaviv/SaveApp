@@ -1,6 +1,6 @@
 namespace CollectionsDB.Api.Contracts.Collections;
 
-/// <summary>A collection without its cards, for responses that send cards separately (sync, collection list).</summary>
+/// <summary>A collection without its cards, for responses that send cards separately (sync).</summary>
 public sealed record CollectionMetadataResponse(
     string Id,
     string UserId,

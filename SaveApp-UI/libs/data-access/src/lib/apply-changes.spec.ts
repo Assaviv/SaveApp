@@ -3,8 +3,9 @@ import { deserialize, serialize } from 'node:v8';
 import { Card, CardType, DBCollection } from '@save-app/models';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
-import { applyCollectionCards, lockedCardIds } from './apply-changes';
+import { applyCollectionCards, applyDelta, lockedCardIds, lockedRows, readWatermark } from './apply-changes';
 import { REMOTE_COLLECTIONS_API } from './collections-api';
+import type { ChangesResponse, CollectionMetadata } from './collections-db';
 import { DATA_ACCESS_CONFIG } from './config';
 import { COLLECTIONS_DEXIE, CollectionsDexie, DexieCollectionsDB, SYNC_TRIGGERS } from './dexie-collections-db';
 import { SYNC_ACTIVE } from './sync-active';
@@ -15,6 +16,13 @@ globalThis.structuredClone ??= <T>(value: T): T => deserialize(serialize(value))
 const card = (id: string, rank: string, version: number, key = id): Card => ({ id, key, cardType: CardType.SUBJECT, rank, version });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 const row = (collectionId: string, c: Card) => ({ id: c.id, collectionId, rank: c.rank ?? '', version: c.version ?? 0, card: c });
+const meta = (id: string, version: number, title = id): CollectionMetadata => ({ id, title, description: '', emoji: '', version });
+const collectionRow = (id: string, position: number, version: number, cardsLoaded: boolean) =>
+  ({ ...meta(id, version), version, position, cardsLoaded });
+const page = (changes: Partial<ChangesResponse>): ChangesResponse =>
+  ({ version: 0, hasMore: false, reset: false, collections: [], cards: [], deleted: [], ...changes });
+const noLocks = { cards: new Set<string>(), collections: new Set<string>() };
+const changed = (collectionId: string, c: Card) => ({ ...c, collectionId });
 
 describe('applyCollectionCards', () => {
   let db: CollectionsDexie;
@@ -65,22 +73,132 @@ describe('applyCollectionCards', () => {
   });
 });
 
-describe('lockedCardIds', () => {
+describe('lockedCardIds / lockedRows', () => {
+  const collection: DBCollection = { id: 'c', title: '', description: '', emoji: '', cards: [card('x', 'a0', 0)] };
+  const outbox = [
+    { kind: 'createCard' as const, collectionId: 'c', card: card('a', 'a0', 0) },
+    { kind: 'moveCard' as const, collectionId: 'c', fromCollectionId: 'd', cardId: 'b' },
+    { kind: 'insertCollection' as const, collectionId: 'c', collection },
+    { kind: 'deleteCollection' as const, collectionId: 'e' },
+  ];
+
   it('collects every card id the outbox references', () => {
-    const collection: DBCollection = { id: 'c', title: '', description: '', emoji: '', cards: [card('x', 'a0', 0)] };
-    expect(lockedCardIds([
-      { kind: 'createCard', collectionId: 'c', card: card('a', 'a0', 0) },
-      { kind: 'moveCard', collectionId: 'c', fromCollectionId: 'd', cardId: 'b' },
-      { kind: 'insertCollection', collectionId: 'c', collection },
-      { kind: 'deleteCollection', collectionId: 'c' },
-    ])).toEqual(new Set(['a', 'b', 'x']));
+    expect(lockedCardIds(outbox)).toEqual(new Set(['a', 'b', 'x']));
+  });
+
+  it('locks collection rows only for collection changes', () => {
+    expect(lockedRows(outbox)).toEqual({ cards: new Set(['a', 'b', 'x']), collections: new Set(['c', 'e']) });
   });
 });
 
-describe('DexieCollectionsDB.loadCards', () => {
+describe('applyDelta', () => {
+  let db: CollectionsDexie;
+
+  beforeEach(async () => {
+    db = new CollectionsDexie('test', { indexedDB: new IDBFactory(), IDBKeyRange });
+    await db.collections.bulkPut([collectionRow('loaded', 0, 1, true), collectionRow('unloaded', 1, 2, false)]);
+  });
+
+  afterEach(() => db.close());
+
+  it('stores a card into a loaded collection and writes the watermark', async () => {
+    await applyDelta(db, page({ version: 10, cards: [changed('loaded', card('a', 'a0', 10))] }), noLocks);
+    expect(await db.cards.get('a')).toMatchObject({ collectionId: 'loaded', rank: 'a0', version: 10 });
+    expect((await db.cards.get('a'))?.card).not.toHaveProperty('collectionId');
+    expect(await readWatermark(db)).toBe(10);
+  });
+
+  it('stores a card into an unloaded collection; loading it later keeps the newer copy', async () => {
+    await applyDelta(db, page({ version: 10, cards: [changed('unloaded', card('a', 'a0', 10, 'newer'))] }), noLocks);
+    expect((await db.cards.get('a'))?.collectionId).toBe('unloaded');
+    expect((await db.collections.get('unloaded'))?.cardsLoaded).toBe(false);
+
+    await applyCollectionCards(db, 'unloaded', [card('a', 'a0', 4, 'older'), card('b', 'a1', 3)], new Set());
+    expect((await db.cards.get('a'))?.card.key).toBe('newer');
+    expect((await db.cards.get('b'))?.collectionId).toBe('unloaded');
+  });
+
+  it('stores a moved card under its new collection', async () => {
+    await db.cards.put(row('loaded', card('a', 'a0', 3)));
+    await applyDelta(db, page({ version: 11, cards: [changed('unloaded', card('a', 'b5', 11))] }), noLocks);
+    expect(await db.cards.get('a')).toMatchObject({ collectionId: 'unloaded', rank: 'b5', version: 11 });
+  });
+
+  it('skips a locked row and still advances the watermark', async () => {
+    await db.cards.put(row('loaded', card('a', 'a0', 3, 'local edit')));
+    await db.collections.put(collectionRow('mine', 2, 0, true)); // created locally, still queued
+    await applyDelta(db, page({
+      version: 12,
+      collections: [meta('mine', 9, 'server')],
+      cards: [changed('loaded', card('a', 'a0', 12, 'server'))],
+      deleted: [{ kind: 'card', id: 'a', collectionId: 'loaded', version: 13 }],
+    }), { cards: new Set(['a']), collections: new Set(['mine']) });
+    expect((await db.cards.get('a'))?.card.key).toBe('local edit');
+    expect(await db.collections.get('mine')).toMatchObject({ title: 'mine', version: 0 });
+    expect(await readWatermark(db)).toBe(12);
+  });
+
+  it('upserts collection metadata: known ones keep cardsLoaded and position, new ones go at the end unloaded', async () => {
+    await applyDelta(db, page({ version: 20, collections: [meta('new', 19), meta('loaded', 20, 'Renamed')] }), noLocks);
+    expect(await db.collections.get('loaded')).toMatchObject({ title: 'Renamed', version: 20, position: 0, cardsLoaded: true });
+    expect(await db.collections.get('new')).toMatchObject({ position: 2, cardsLoaded: false });
+  });
+
+  it('removes a deleted card', async () => {
+    await db.cards.put(row('loaded', card('a', 'a0', 3)));
+    await applyDelta(db, page({ version: 14, deleted: [{ kind: 'card', id: 'a', collectionId: 'loaded', version: 14 }] }), noLocks);
+    expect(await db.cards.get('a')).toBeUndefined();
+  });
+
+  it('drops the cards of a deleted collection', async () => {
+    await db.cards.bulkPut([row('loaded', card('a', 'a0', 3)), row('loaded', card('b', 'a1', 4)), row('unloaded', card('c', 'a0', 5))]);
+    await applyDelta(db, page({ version: 15, deleted: [{ kind: 'collection', id: 'loaded', version: 15 }] }), noLocks);
+    expect(await db.collections.get('loaded')).toBeUndefined();
+    expect(await db.cards.toCollection().primaryKeys()).toEqual(['c']);
+  });
+
+  it('skips a card whose collection is not stored locally', async () => {
+    await applyDelta(db, page({ version: 16, cards: [changed('gone', card('a', 'a0', 16))] }), noLocks);
+    expect(await db.cards.count()).toBe(0);
+  });
+
+  it('never overwrites a newer or equal version with an older one', async () => {
+    await db.cards.bulkPut([row('loaded', card('a', 'a0', 30, 'newer')), row('loaded', card('b', 'a1', 25, 'same')), row('loaded', card('c', 'a2', 40))]);
+    await applyDelta(db, page({
+      version: 26,
+      collections: [meta('loaded', 1, 'older')],
+      cards: [changed('loaded', card('a', 'a0', 21, 'older')), changed('loaded', card('b', 'a1', 25, 'server'))],
+      deleted: [{ kind: 'card', id: 'c', collectionId: 'loaded', version: 22 }, { kind: 'collection', id: 'unloaded', version: 2 }],
+    }), noLocks);
+    expect((await db.cards.get('a'))?.card.key).toBe('newer');
+    expect((await db.cards.get('b'))?.card.key).toBe('same');
+    expect(await db.cards.get('c')).toBeDefined();
+    expect((await db.collections.get('loaded'))?.title).toBe('loaded');
+    expect(await db.collections.get('unloaded')).toBeDefined();
+  });
+
+  it('reset: wipes everything but locked rows, keeps the outbox, writes every collection unloaded in response order', async () => {
+    await db.collections.put(collectionRow('mine', 2, 0, true));
+    await db.cards.bulkPut([row('loaded', card('a', 'a0', 3)), row('mine', card('queued', 'a0', 0))]);
+    await db.outbox.add({ kind: 'insertCollection', collectionId: 'mine' });
+    await db.outbox.add({ kind: 'createCard', collectionId: 'mine', card: card('queued', 'a0', 0) });
+    const locked = lockedRows(await db.outbox.toArray());
+
+    await applyDelta(db, page({ version: 50, reset: true, collections: [meta('s2', 40), meta('loaded', 30), meta('s1', 20)] }), locked);
+
+    expect(await db.outbox.count()).toBe(2);
+    expect((await db.collections.orderBy('position').toArray()).map((c) => [c.id, c.cardsLoaded])).toEqual([
+      ['s2', false], ['loaded', false], ['s1', false], ['mine', true],
+    ]);
+    expect(await db.cards.toCollection().primaryKeys()).toEqual(['queued']);
+    expect(await readWatermark(db)).toBe(50);
+  });
+});
+
+describe('DexieCollectionsDB sync', () => {
   let db: CollectionsDexie;
   let store: DexieCollectionsDB;
-  let remote: { collection: jest.Mock; retrieveCollections: jest.Mock };
+  let remote: { collection: jest.Mock; changes: jest.Mock };
   let active: BehaviorSubject<boolean>;
   let triggers: Subject<void>;
   const loaded = async () => (await db.collections.get('c1'))?.cardsLoaded;
@@ -88,8 +206,8 @@ describe('DexieCollectionsDB.loadCards', () => {
   beforeEach(async () => {
     db = new CollectionsDexie('test', { indexedDB: new IDBFactory(), IDBKeyRange });
     await db.collections.put({ id: 'c1', title: 'C1', description: '', emoji: '', position: 0, version: 1, cardsLoaded: false });
-    const c1 = { id: 'c1', title: 'C1', description: '', emoji: '', version: 1 };
-    remote = { collection: jest.fn(), retrieveCollections: jest.fn(() => of([c1])) };
+    await db.meta.put({ key: 'watermark', value: 1 });
+    remote = { collection: jest.fn(), changes: jest.fn(() => of(page({ version: 1 }))) };
     active = new BehaviorSubject(true);
     triggers = new Subject<void>();
     TestBed.configureTestingModule({
@@ -128,37 +246,62 @@ describe('DexieCollectionsDB.loadCards', () => {
     expect(remote.collection).toHaveBeenCalledTimes(1);
   });
 
-  it('sets cardsLoaded back to false when the load fails', async () => {
+  it('sets cardsLoaded back to false when the load fails, and retries it after the next sync pass', async () => {
     jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await store.syncNow(); // the first call starts sync and its first pass
+    await settle();
     remote.collection.mockReturnValue(throwError(() => new Error('offline')));
     await store.loadCards('c1');
     expect(await loaded()).toBe(false);
-  });
 
-  it('merges metadata only: kept collections keep their cards and flag, new ones start unloaded, gone ones drop', async () => {
-    await db.collections.update('c1', { cardsLoaded: true });
-    await db.collections.put({ id: 'gone', title: 'Gone', description: '', emoji: '', position: 1, version: 1, cardsLoaded: true });
-    await db.cards.bulkPut([row('c1', card('a', 'a0', 1)), row('gone', card('g', 'a0', 1))]);
-    remote.retrieveCollections.mockReturnValue(of([
-      { id: 'c1', title: 'Renamed', description: '', emoji: '', version: 2 },
-      { id: 'new', title: 'New', description: '', emoji: '', version: 1 },
-    ]));
+    remote.collection.mockReturnValue(of({ id: 'c1', cards: [card('a', 'a0', 1)] }));
     await store.syncNow();
-    await settle(); // the first syncNow starts the pass in the background
-    expect(await db.collections.get('c1')).toMatchObject({ title: 'Renamed', cardsLoaded: true });
-    expect(await db.collections.get('new')).toMatchObject({ cardsLoaded: false });
-    expect(await db.collections.get('gone')).toBeUndefined();
-    expect(await db.cards.toCollection().primaryKeys()).toEqual(['a']);
-    expect(remote.collection).not.toHaveBeenCalled();
+    await settle();
+    expect(remote.collection).toHaveBeenCalledTimes(2);
+    expect(await loaded()).toBe(true);
   });
 
-  it('loads the inbox after a sync', async () => {
-    remote.retrieveCollections.mockReturnValue(of([{ id: 'inbox', title: 'Inbox', description: '', emoji: '', kind: 'INBOX', version: 1 }]));
+  it('keeps a card that a delta stores while the collection load is in flight', async () => {
+    const response = new Subject<DBCollection>();
+    remote.collection.mockReturnValue(response);
+    const load = store.loadCards('c1');
+    await settle();
+    remote.changes.mockReturnValue(of(page({ version: 9, cards: [changed('c1', card('a', 'a0', 9, 'from delta'))] })));
+    await store.syncNow();
+    await settle();
+    response.next({ id: 'c1', title: 'C1', description: '', emoji: '', cards: [card('a', 'a0', 5, 'older load'), card('b', 'a1', 4)] });
+    response.complete();
+    await load;
+    expect((await db.cards.get('a'))?.card.key).toBe('from delta');
+    expect((await db.cards.get('b'))?.collectionId).toBe('c1');
+  });
+
+  it('pulls every page while hasMore, sending each returned version as the next since', async () => {
+    await store.syncNow(); // the first call starts sync and its first pass
+    await settle();
+    remote.changes.mockClear();
+    remote.changes
+      .mockReturnValueOnce(of(page({ version: 3, hasMore: true, cards: [changed('c1', card('a', 'a0', 3))] })))
+      .mockReturnValueOnce(of(page({ version: 5, hasMore: true, cards: [changed('c1', card('b', 'a1', 5))] })))
+      .mockReturnValueOnce(of(page({ version: 6, cards: [changed('c1', card('c', 'a2', 6))] })));
+    await store.syncNow();
+    await settle();
+    expect(remote.changes.mock.calls.map(([since]) => since)).toEqual([1, 3, 5]);
+    expect((await db.cards.toCollection().primaryKeys()).sort()).toEqual(['a', 'b', 'c']);
+    expect(await readWatermark(db)).toBe(6);
+  });
+
+  it('a new device starts with since=0 and loads the inbox after the reset', async () => {
+    await db.meta.clear();
+    remote.changes.mockReturnValue(of(page({ version: 7, reset: true, collections: [{ ...meta('inbox', 1), kind: 'INBOX' }, meta('c1', 2)] })));
     remote.collection.mockReturnValue(of({ id: 'inbox', cards: [card('s', 'a0', 1)] }));
     await store.syncNow();
     await settle();
+    expect(remote.changes).toHaveBeenCalledWith(0);
     expect(remote.collection).toHaveBeenCalledWith('inbox');
+    expect(remote.collection).not.toHaveBeenCalledWith('c1');
     expect((await db.cards.get('s'))?.collectionId).toBe('inbox');
+    expect(await db.collections.get('c1')).toMatchObject({ cardsLoaded: false });
   });
 
   describe('while sync is inactive', () => {
@@ -168,7 +311,7 @@ describe('DexieCollectionsDB.loadCards', () => {
       await store.syncNow();
       await store.loadCards('c1');
       await settle();
-      expect(remote.retrieveCollections).not.toHaveBeenCalled();
+      expect(remote.changes).not.toHaveBeenCalled();
       expect(remote.collection).not.toHaveBeenCalled();
       expect(await loaded()).toBe(false);
     });
@@ -178,9 +321,9 @@ describe('DexieCollectionsDB.loadCards', () => {
       await store.loadCards('c1');
       active.next(true);
       await settle();
-      expect(remote.retrieveCollections).toHaveBeenCalledTimes(1);
+      expect(remote.changes).toHaveBeenCalledTimes(1);
       expect(remote.collection).toHaveBeenCalledWith('c1');
-      expect(remote.retrieveCollections.mock.invocationCallOrder[0]).toBeLessThan(remote.collection.mock.invocationCallOrder[0]);
+      expect(remote.changes.mock.invocationCallOrder[0]).toBeLessThan(remote.collection.mock.invocationCallOrder[0]);
       expect(await loaded()).toBe(true);
       expect(await db.cards.count()).toBe(1);
     });
@@ -189,13 +332,13 @@ describe('DexieCollectionsDB.loadCards', () => {
   it('going inactive stops the poll', async () => {
     await store.syncNow();
     await settle();
-    const passes = remote.retrieveCollections.mock.calls.length;
+    const passes = remote.changes.mock.calls.length;
     triggers.next();
     await settle();
-    expect(remote.retrieveCollections).toHaveBeenCalledTimes(passes + 1);
+    expect(remote.changes).toHaveBeenCalledTimes(passes + 1);
     active.next(false);
     triggers.next();
     await settle();
-    expect(remote.retrieveCollections).toHaveBeenCalledTimes(passes + 1);
+    expect(remote.changes).toHaveBeenCalledTimes(passes + 1);
   });
 });
