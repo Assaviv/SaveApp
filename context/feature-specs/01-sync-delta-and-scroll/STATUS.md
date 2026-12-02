@@ -5,7 +5,7 @@
 | 01 | [Version counter + tombstones](01-version-counter-and-tombstones.md) | Backend DB | – | ✅ Done | [#37](https://github.com/Assaviv/SaveApp/pull/37) |
 | 02 | [Versions on collection reads](02-versions-on-collection-reads.md) | Backend API | 01 | ✅ Done | [#38](https://github.com/Assaviv/SaveApp/pull/38) |
 | 03 | [Changes endpoint](03-changes-endpoint.md) | Backend API | 01 | ✅ Done | [#39](https://github.com/Assaviv/SaveApp/pull/39) |
-| 04 | [Client data-access cleanup](04-client-data-access-cleanup.md) | Client | – | 🟨 In review | |
+| 04 | [Client data-access cleanup](04-client-data-access-cleanup.md) | Client | – | 🟨 In review | [#40](https://github.com/Assaviv/SaveApp/pull/40) |
 | 05 | [Load a collection on open](05-load-collection-on-open.md) | Client + API | 02, 04 | ⬜ Not started | |
 | 06 | [Delta sync](06-delta-sync.md) | Client + API | 03, 05 | ⬜ Not started | |
 | 07 | [Tombstone vacuum](07-tombstone-vacuum.md) | Backend | 06 | ⏸ Deferred | |
