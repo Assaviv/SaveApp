@@ -8,13 +8,13 @@ A sync pass downloads only what changed since the client's watermark. This repla
 2. Backend: delete `GET api/Collections` and `GetCollectionsAsync`.
 3. Store the watermark in Dexie as `meta { key: 'watermark', value }`, defaulting to 0.
 4. Add `applyDelta(db, response, locked)` to `apply-changes.ts`:
-   - Collections: upsert the metadata, keeping the paging state.
-   - Card into collection C: store it if `C.cardsComplete`, or if `(rank, id) ≤ C.cardsAfter`. Otherwise delete any local copy (it moved past the loaded part, and paging brings it back).
+   - Collections: upsert the metadata and keep `cardsLoaded`. A new collection from another device starts with `cardsLoaded = false` and goes at the end of the local list (`shortcut: no server ordinal in the response, upgrade if devices disagree on order`).
+   - Card into collection C: store it if `C.cardsLoaded` is true. That includes a load that is still in flight (see 05). Otherwise delete any local copy, because the card moved to a collection this device hasn't loaded, and opening that collection brings it back.
    - Deleted card: remove it. Deleted collection: remove it and its local cards.
    - Skip rows whose local version is newer or equal.
    - **Lock by row ID** (the IDs in the outbox), not by collection. Skip locked rows, but still advance the watermark: the outbox write produces a newer version that arrives later.
    - Write the new watermark in the same transaction.
-5. Reset (`reset: true`): wipe collections and cards except locked rows, keep the outbox, write all collections with `cardsComplete = false`, and store the watermark.
+5. Reset (`reset: true`): wipe collections and cards except locked rows, keep the outbox, write all collections with `cardsLoaded = false`, and store the watermark.
 6. The sync pass becomes: upload the outbox, then loop `changes(watermark)` while `hasMore`. This replaces `mergeRemoteCollections` and the metadata GET.
 
 ## Scope Limits
@@ -27,8 +27,9 @@ A sync pass downloads only what changed since the client's watermark. This repla
 
 ## Check When Done
 - [ ] `apply-changes.spec.ts` covers:
-  - a card in the loaded part is stored
-  - a card past the loaded part is dropped
+  - a card into a loaded collection is stored
+  - a card into an unloaded collection is dropped, and its local copy deleted (moved away)
+  - a card into a collection whose load is in flight is stored, and the older load response doesn't overwrite it
   - a locked row is skipped and the watermark still advances
   - a collection tombstone drops its cards
   - reset keeps the outbox
