@@ -15,6 +15,9 @@ public sealed record Changes(
 
 public interface ISyncService
 {
-    /// <summary><paramref name="since"/> = 0 is a reset: the current version and all collections, no cards.</summary>
+    /// <summary>
+    /// <paramref name="since"/> = 0 is a reset: the current version and all collections, no cards. So is a
+    /// <paramref name="since"/> below the user's purged tombstones (the client would miss deletions).
+    /// </summary>
     Task<Changes> GetChangesAsync(long since, int limit);
 }

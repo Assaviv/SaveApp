@@ -17,4 +17,7 @@ public class Tombstone
     public string? CollectionId { get; set; }
 
     public long Version { get; set; }
+
+    // Set by the database; the purge job deletes tombstones older than the retention period.
+    public DateTime DeletedAt { get; set; }
 }

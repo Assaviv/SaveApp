@@ -11,7 +11,7 @@ public sealed class SyncService(ISyncRepository repository, ICollectionsService 
         await collectionsService.EnsureInboxAsync();
 
         var rows = await repository.GetChangesAsync(since, limit);
-        if (since == 0)
+        if (rows.Reset)
         {
             return new Changes(rows.CurrentVersion, false, true, rows.Collections, [], []);
         }

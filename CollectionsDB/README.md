@@ -79,6 +79,7 @@ erDiagram
     user_versions {
         string user_id PK "raw SQL, not an EF entity"
         long version "last version handed out"
+        long purged_before "highest tombstone version purged, default 0"
     }
     tombstones {
         long id PK "bigserial"
@@ -87,6 +88,7 @@ erDiagram
         string entity_id
         string collection_id "cards only"
         long version
+        timestamptz deleted_at "default now(), drives the purge"
     }
 ```
 
@@ -97,11 +99,12 @@ erDiagram
 - **Embeddings** are kept in a separate table, so ordinary reads don't load the vectors. The embedded text is `"{Key}: {Value}"`. If embedding fails, the error is logged and the card is still saved without a vector. Each row carries its owner's `UserId`, so search reads only that user's rows through the `UserId` index and ranks them exactly by cosine distance (no vector index).
 - **Sync versions.** Every insert or update of a collection or card gets the next value of its owner's counter (`user_versions`) in `version`, and every delete (cascades included) writes a `tombstones` row with its own version. So "what changed since V" is `version > V` on the three tables. Taking the counter row lock serializes one user's writes until commit, so commit order equals version order. `version` is read-only for EF (read back with `RETURNING`).
 - **Gotcha: the triggers are invisible to EF.** `user_versions`, `next_user_version()`, the `BEFORE INSERT OR UPDATE` trigger (`stamp_version`) and the `AFTER DELETE` triggers (`write_card_tombstone`, `write_collection_tombstone`) are raw SQL at the end of the `InitialCreate` migration. EF doesn't know about them, so they also fire for `ExecuteUpdate/ExecuteDelete` and raw SQL. Regenerating `InitialCreate` drops them, so re-append the SQL block, and give any new versioned table the same triggers.
+- **Tombstone purge.** `TombstonePurgeService` (a `BackgroundService`, shortly after startup and then every `Sync:TombstonePurgeInterval`, default 1 day) deletes tombstones whose `deleted_at` is older than `Sync:TombstoneRetentionDays` (default 90) in one set-based raw SQL statement for all users, and raises each affected user's `user_versions.purged_before` to the highest version it deleted. It is a system job with no current user, so it bypasses the query filters on purpose.
 - Migrations are in `Persistence/Migrations` and run automatically at startup.
 
 ## Sync
 
-`GET /api/Sync/changes?since=V&limit=500` returns what changed for the user after version `V`: collections (`CollectionMetadataResponse`, no `cards` field), cards (a flat list, each with its `collectionId`) and deletions (`tombstones`), each with its `version`. The three tables share one counter, so the rows merge into one list in version order, cut at `limit`. `since=0` is a reset: the current counter and every collection, no cards: those load per collection on first open (`GET api/Collections/{id}`). This is the only way a client lists collections (`GET api/Collections` was removed); its sync pass pulls these pages after uploading its outbox.
+`GET /api/Sync/changes?since=V&limit=500` returns what changed for the user after version `V`: collections (`CollectionMetadataResponse`, no `cards` field), cards (a flat list, each with its `collectionId`) and deletions (`tombstones`), each with its `version`. The three tables share one counter, so the rows merge into one list in version order, cut at `limit`. `since=0` is a reset: the current counter and every collection, no cards: those load per collection on first open (`GET api/Collections/{id}`). This is the only way a client lists collections (`GET api/Collections` was removed); its sync pass pulls these pages after uploading its outbox. A `since` below the user's `purged_before` gets the same reset answer, since some of the deletions it would need are gone.
 
 ```mermaid
 sequenceDiagram
@@ -111,7 +114,12 @@ sequenceDiagram
     Client->>Sync: GET /api/Sync/changes?since=V&limit=500
     Sync->>DB: EnsureInbox
     Sync->>DB: BEGIN ISOLATION LEVEL REPEATABLE READ
-    Sync->>DB: counter, then collections / cards / tombstones where version > V (limit + 1 each)
+    Sync->>DB: counter + purged_before
+    alt V = 0 or V < purged_before
+        Sync->>DB: every collection (reset: true)
+    else
+        Sync->>DB: collections / cards / tombstones where version > V (limit + 1 each)
+    end
     Sync->>DB: ROLLBACK (read-only)
     Sync-->>Client: { version, hasMore, reset, collections, cards, deleted }
     Note over Client: store version, call again with since=version while hasMore

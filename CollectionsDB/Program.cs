@@ -12,6 +12,7 @@ using Microsoft.OpenApi;
 using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 using CollectionsDB.Services.Llm;
+using CollectionsDB.Services.Sync;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults(); // OpenTelemetry (ASP.NET Core, HttpClient, Npgsql, runtime) + health checks
@@ -44,6 +45,7 @@ builder.Services.AddScoped<ISyncService, SyncService>();
 builder.Services.AddHttpClient<EmbeddingService>();
 builder.Services.AddHttpClient<OllamaCardAnswerService>(c => c.Timeout = TimeSpan.FromMinutes(2));
 builder.Services.AddHostedService<LlmWarmupService>();
+builder.Services.AddHostedService<TombstonePurgeService>();
 
 var app = builder.Build();
 
