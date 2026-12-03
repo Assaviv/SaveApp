@@ -53,10 +53,10 @@ describe('CollectionsDB', () => {
     http.expectOne('/api/Collections/collection%2F1').flush(collection);
   });
 
-  it('inserts a collection with the empty cards list the server requires', async () => {
+  it('inserts a collection as metadata only, without cards', async () => {
     const result = database.insert(metadata);
     const request = http.expectOne({ method: 'POST', url: '/api/Collections' });
-    expect(request.request.body).toEqual({ ...metadata, cards: [] });
+    expect(request.request.body).toEqual(metadata);
     request.flush(null);
     await expect(result).resolves.toBeUndefined();
   });

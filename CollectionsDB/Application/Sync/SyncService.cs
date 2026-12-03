@@ -7,8 +7,12 @@ public sealed class SyncService(ISyncRepository repository, ICollectionsService 
 {
     public async Task<Changes> GetChangesAsync(long since, int limit)
     {
+        // Only on a full reset: every device starts with since=0, so the inbox exists before any delta.
         // Before the snapshot starts, so a new user's inbox is in it.
-        await collectionsService.EnsureInboxAsync();
+        if (since == 0)
+        {
+            await collectionsService.EnsureInboxAsync();
+        }
 
         var rows = await repository.GetChangesAsync(since, limit);
         if (rows.Reset)

@@ -144,6 +144,12 @@ describe('applyDelta', () => {
     expect(await db.collections.get('new')).toMatchObject({ position: 2, cardsLoaded: false });
   });
 
+  it('sets position from the server ordinal, so every device has the same order', async () => {
+    await applyDelta(db, page({ version: 21, collections: [{ ...meta('new', 21), ordinal: 7 }, { ...meta('loaded', 21, 'Renamed'), ordinal: 3 }] }), noLocks);
+    expect(await db.collections.get('new')).toMatchObject({ position: 7, cardsLoaded: false });
+    expect(await db.collections.get('loaded')).toMatchObject({ title: 'Renamed', position: 3, cardsLoaded: true });
+  });
+
   it('removes a deleted card', async () => {
     await db.cards.put(row('loaded', card('a', 'a0', 3)));
     await applyDelta(db, page({ version: 14, deleted: [{ kind: 'card', id: 'a', collectionId: 'loaded', version: 14 }] }), noLocks);
@@ -192,6 +198,18 @@ describe('applyDelta', () => {
     ]);
     expect(await db.cards.toCollection().primaryKeys()).toEqual(['queued']);
     expect(await readWatermark(db)).toBe(50);
+  });
+
+  it('reset: positions come from the server ordinals, locked rows go after them', async () => {
+    await db.collections.put(collectionRow('mine', 0, 0, true));
+    await db.outbox.add({ kind: 'insertCollection', collectionId: 'mine' });
+    const locked = lockedRows(await db.outbox.toArray());
+
+    await applyDelta(db, page({ version: 50, reset: true, collections: [{ ...meta('a', 40), ordinal: 5 }, { ...meta('b', 30), ordinal: 9 }] }), locked);
+
+    expect((await db.collections.orderBy('position').toArray()).map((c) => [c.id, c.position])).toEqual([
+      ['a', 5], ['b', 9], ['mine', 10],
+    ]);
   });
 
   it('reset returns the collections that were loaded before, not the unloaded ones', async () => {

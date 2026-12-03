@@ -38,13 +38,13 @@ Remove the leftovers of the old "whole tree" API before the feature goes to prod
 - Sub-feature 08 (it changes `CollectionMetadata` and `CollectionsDB.insert`). Start from the feature branch after #44 merges.
 
 ## Check When Done
-- [ ] Against a throwaway Postgres, with header `X-Profile: {"id":"dev","name":"dev"}`:
+- [x] Against a throwaway Postgres, with header `X-Profile: {"id":"dev","name":"dev"}`:
   - `PUT api/Collections/{id}` with `{ title, description, emoji }` on a collection with 2 cards renames it, and both cards remain. It returns 404 for an unknown ID. A body that also has `cards` is ignored or rejected, and never deletes anything.
   - `POST api/Collections` without `cards` returns 201, and posting it again is a no-op that also returns 201.
   - `GET api/Sync/changes?since=0` and the deltas include `ordinal` and no `userId`. `GET api/Collections/{id}` has no `userId`.
   - A normal delta runs no inbox query (check the Npgsql spans in Aspire, or the EF log).
   - `\d tombstones` shows the `deleted_at` index, and the migration applies on a fresh DB.
-- [ ] Client: `data-access` specs pass, including one that a delta sets `position` from `ordinal`. Both apps build.
+- [x] Client: `data-access` specs pass, including one that a delta sets `position` from `ordinal`. Both apps build.
 - [ ] Two browsers (Chrome + Firefox): create a collection in each, and after sync both show the same order.
-- [ ] grep finds no `InboxId.Legacy`, `AdoptCardsAndDeleteAsync`, `inbox000` or `no server ordinal` outside migrations.
-- [ ] `CollectionsDB/README.md`, `SaveApp-UI/README.md` (if it mentions order or create) and CLAUDE.md (API notes, the inbox line) are updated.
+- [x] grep finds no `InboxId.Legacy`, `AdoptCardsAndDeleteAsync`, `inbox000` or `no server ordinal` outside migrations.
+- [x] `CollectionsDB/README.md`, `SaveApp-UI/README.md` (if it mentions order or create) and CLAUDE.md (API notes, the inbox line) are updated.

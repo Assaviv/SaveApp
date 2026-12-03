@@ -48,8 +48,7 @@ export class CollectionsDB {
   }
 
   async insert(collection: CollectionMetadata): Promise<void> {
-    // The server's CreateCollectionRequest requires `cards`; a new collection is always empty.
-    await firstValueFrom(this.http.post<void>(this.url(), { ...collection, cards: [] }));
+    await firstValueFrom(this.http.post<void>(this.url(), collection));
   }
 
   async deleteCollectionById(id: string): Promise<void> {

@@ -52,8 +52,8 @@ public sealed class CollectionsDBContext : DbContext
                 .IsUnique()
                 .HasFilter("\"Kind\" = 'INBOX'");
 
-            // Insertion order of collections (replaces the old "ordinal" column).
-            e.Property<long>("Ordinal").ValueGeneratedOnAdd().UseIdentityByDefaultColumn();
+            // Insertion order of collections, sent to clients so every device shows the same order.
+            e.Property(c => c.Ordinal).ValueGeneratedOnAdd().UseIdentityByDefaultColumn();
 
             MapVersion(e.Property(c => c.Version));
             // Also serves plain UserId lookups, so there is no separate UserId index.
@@ -125,6 +125,8 @@ public sealed class CollectionsDBContext : DbContext
             e.Property(t => t.DeletedAt).HasColumnName("deleted_at").HasDefaultValueSql("now()").ValueGeneratedOnAdd();
             e.Property<string>(UserIdProperty).IsRequired();
             e.HasIndex(UserIdProperty, nameof(Tombstone.Version));
+            // The daily purge deletes by age.
+            e.HasIndex(t => t.DeletedAt);
             e.HasQueryFilter(t => EF.Property<string>(t, UserIdProperty) == CurrentUserId);
         });
     }

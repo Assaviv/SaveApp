@@ -184,6 +184,8 @@ namespace CollectionsDB.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DeletedAt");
+
                     b.HasIndex("UserId", "Version");
 
                     b.ToTable("tombstones", null, t =>

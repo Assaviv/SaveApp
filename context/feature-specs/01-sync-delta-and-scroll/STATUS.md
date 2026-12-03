@@ -9,7 +9,8 @@
 | 05 | [Load a collection on open](05-load-collection-on-open.md) | Client + API | 02, 04 | ✅ Done | [#41](https://github.com/Assaviv/SaveApp/pull/41) |
 | 06 | [Delta sync](06-delta-sync.md) | Client + API | 03, 05 | ✅ Done | [#42](https://github.com/Assaviv/SaveApp/pull/42) |
 | 07 | [Tombstone vacuum](07-tombstone-vacuum.md) | Backend | 06 | ✅ Done | [#43](https://github.com/Assaviv/SaveApp/pull/43) |
-| 08 | [Split client models](08-split-client-models.md) | Client | 06 | 🟨 In review | [#44](https://github.com/Assaviv/SaveApp/pull/44) |
+| 08 | [Split client models](08-split-client-models.md) | Client | 06 | ✅ Done | [#44](https://github.com/Assaviv/SaveApp/pull/44) |
+| 09 | [Production cleanup](09-production-cleanup.md) | Backend + Client | 08 | 🟨 In review | [#45](https://github.com/Assaviv/SaveApp/pull/45) |
 
 Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred
 
