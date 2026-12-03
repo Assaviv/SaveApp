@@ -1,11 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { deserialize, serialize } from 'node:v8';
-import { Card, CardType, DBCollection } from '@save-app/models';
+import { Card, CardType, CollectionMetadata } from '@save-app/models';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { applyCollectionCards, applyDelta, lockedCardIds, lockedRows, readWatermark } from './apply-changes';
 import { REMOTE_COLLECTIONS_API } from './collections-api';
-import type { ChangesResponse, CollectionMetadata } from './collections-db';
+import type { ChangesResponse } from './collections-db';
 import { DATA_ACCESS_CONFIG } from './config';
 import { COLLECTIONS_DEXIE, CollectionsDexie, DexieCollectionsDB, SYNC_TRIGGERS } from './dexie-collections-db';
 import { SYNC_ACTIVE } from './sync-active';
@@ -74,7 +74,7 @@ describe('applyCollectionCards', () => {
 });
 
 describe('lockedCardIds / lockedRows', () => {
-  const collection: DBCollection = { id: 'c', title: '', description: '', emoji: '', cards: [card('x', 'a0', 0)] };
+  const collection: CollectionMetadata = { id: 'c', title: '', description: '', emoji: '' };
   const outbox = [
     { kind: 'createCard' as const, collectionId: 'c', card: card('a', 'a0', 0) },
     { kind: 'moveCard' as const, collectionId: 'c', fromCollectionId: 'd', cardId: 'b' },
@@ -83,11 +83,11 @@ describe('lockedCardIds / lockedRows', () => {
   ];
 
   it('collects every card id the outbox references', () => {
-    expect(lockedCardIds(outbox)).toEqual(new Set(['a', 'b', 'x']));
+    expect(lockedCardIds(outbox)).toEqual(new Set(['a', 'b']));
   });
 
   it('locks collection rows only for collection changes', () => {
-    expect(lockedRows(outbox)).toEqual({ cards: new Set(['a', 'b', 'x']), collections: new Set(['c', 'e']) });
+    expect(lockedRows(outbox)).toEqual({ cards: new Set(['a', 'b']), collections: new Set(['c', 'e']) });
   });
 });
 
@@ -240,7 +240,7 @@ describe('DexieCollectionsDB sync', () => {
   });
 
   it('sets cardsLoaded before the request and ignores a second call while it runs', async () => {
-    const response = new Subject<DBCollection>();
+    const response = new Subject<CollectionMetadata & { cards: Card[] }>();
     remote.collection.mockReturnValue(response);
     const first = store.loadCards('c1');
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -268,7 +268,7 @@ describe('DexieCollectionsDB sync', () => {
   });
 
   it('keeps a card that a delta stores while the collection load is in flight', async () => {
-    const response = new Subject<DBCollection>();
+    const response = new Subject<CollectionMetadata & { cards: Card[] }>();
     remote.collection.mockReturnValue(response);
     const load = store.loadCards('c1');
     await settle();

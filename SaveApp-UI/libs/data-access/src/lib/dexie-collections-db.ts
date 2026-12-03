@@ -3,12 +3,11 @@ import { DestroyRef, inject, Injectable, InjectionToken } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import Dexie, { DexieOptions, liveQuery, Table } from 'dexie';
 import { debounce, distinctUntilChanged, EMPTY, filter, firstValueFrom, from, fromEvent, map, merge, Observable, of, shareReplay, startWith, switchMap, tap, timeout, timer } from 'rxjs';
-import { Card, DBCollection } from '@save-app/models';
+import { Card, CollectionMetadata } from '@save-app/models';
 import { applyCollectionCards, applyDelta, lockedCardIds, lockedRows, readWatermark } from './apply-changes';
 import { CollectionsApi, REMOTE_COLLECTIONS_API } from './collections-api';
-import type { CollectionMetadata } from './collections-db';
 import { SYNC_CONFIG } from './config';
-import { isValidRank, rankBetween, withRanks } from './rank';
+import { isValidRank, rankBetween } from './rank';
 import { SYNC_ACTIVE } from './sync-active';
 import { describeError, SYNC_REQUEST_TIMEOUT_MS } from './sync-utils';
 
@@ -22,7 +21,7 @@ export interface QueuedChange {
   collectionId: string;
   /** moveCard only: the collection the card left. */
   fromCollectionId?: string;
-  collection?: DBCollection;
+  collection?: CollectionMetadata;
   card?: Card;
   cardId?: string;
   /** moveCard only: the card's rank in the target. A move within one collection is a reorder. */
@@ -30,18 +29,16 @@ export interface QueuedChange {
 }
 
 /** `version` is the server's row version (0 until the server sends one). `cardsLoaded`: every card of the collection is stored locally. */
-type CollectionRow = Omit<DBCollection, 'cards' | 'version'> & { position: number; version: number; cardsLoaded: boolean };
+type CollectionRow = Omit<CollectionMetadata, 'version'> & { position: number; version: number; cardsLoaded: boolean };
 /** `rank` is copied out of `card` so `[collectionId+rank]` can index it; `collectionId` never leaks into the `Card`. */
 interface CardRow { id: string; collectionId: string; rank: string; version: number; card: Card }
 /** The IndexedDB globals Dexie runs on. */
 export type IndexedDbImpl = Required<Pick<DexieOptions, 'indexedDB' | 'IDBKeyRange'>>;
 
-const toCollectionRow = ({ cards: _cards, ...collection }: CollectionMetadata & { cards?: Card[] }, position: number, cardsLoaded: boolean): CollectionRow =>
+const toCollectionRow = (collection: CollectionMetadata, position: number, cardsLoaded: boolean): CollectionRow =>
   ({ ...collection, position, version: collection.version ?? 0, cardsLoaded });
 const toCardRow = (collectionId: string, card: Card & { rank: string }): CardRow =>
   ({ id: card.id, collectionId, rank: card.rank, version: card.version ?? 0, card });
-const toCardRows = (collectionId: string, cards: Card[] = []): CardRow[] =>
-  withRanks(cards).map((card) => toCardRow(collectionId, card as Card & { rank: string }));
 
 export class CollectionsDexie extends Dexie {
   collections!: Table<CollectionRow, string>;
@@ -107,8 +104,10 @@ export class DexieCollectionsDB implements CollectionsApi {
 
   private readonly outbox$ = from(liveQuery(() => this.db.outbox.toArray())).pipe(shareReplay({ bufferSize: 1, refCount: true }));
 
-  private readonly collections$ = from(liveQuery(() => this.readCollections())).pipe(
-    startWith([] as DBCollection[]),
+  // Reads only the collections table, so card writes don't re-run it.
+  private readonly collectionList$ = from(liveQuery(() => this.db.collections.orderBy('position').toArray())).pipe(
+    map((rows) => rows.map(({ position: _position, cardsLoaded: _cardsLoaded, ...c }): CollectionMetadata => c)),
+    startWith([] as CollectionMetadata[]),
     shareReplay({ bufferSize: 1, refCount: true }),
   );
 
@@ -119,9 +118,19 @@ export class DexieCollectionsDB implements CollectionsApi {
     distinctUntilChanged(),
   );
 
-  retrieveCollections(): Observable<DBCollection[]> {
+  collections$(): Observable<CollectionMetadata[]> {
     this.startBackgroundSync();
-    return this.collections$;
+    return this.collectionList$;
+  }
+
+  cards$(collectionId: string): Observable<Card[]> {
+    this.startBackgroundSync();
+    // Index order is (collectionId, rank), then the primary key (id) on ties: the same as the server.
+    // Reads only this collection's range, so writes to other collections don't re-run it.
+    return from(liveQuery(() => this.db.cards
+      .where('[collectionId+rank]')
+      .between([collectionId, Dexie.minKey], [collectionId, Dexie.maxKey])
+      .toArray())).pipe(map((rows) => rows.map((row) => row.card)));
   }
 
   cardSynced$(cardId: string): Observable<boolean> {
@@ -134,12 +143,10 @@ export class DexieCollectionsDB implements CollectionsApi {
     );
   }
 
-  insert(collection: DBCollection): Promise<void> {
-    const local = { ...collection, cards: withRanks(collection.cards ?? []) };
-    return this.mutate({ kind: 'insertCollection', collectionId: local.id, collection: local }, async () => {
-      // Created here, so every card is already local.
-      await this.db.collections.put(toCollectionRow(local, await this.nextCollectionPosition(), true));
-      await this.db.cards.bulkPut(toCardRows(local.id, local.cards));
+  insert(collection: CollectionMetadata): Promise<void> {
+    return this.mutate({ kind: 'insertCollection', collectionId: collection.id, collection }, async () => {
+      // Created here and empty, so every card is already local.
+      await this.db.collections.put(toCollectionRow(collection, await this.nextCollectionPosition(), true));
     });
   }
 
@@ -240,21 +247,6 @@ export class DexieCollectionsDB implements CollectionsApi {
       if ((await apply()) !== false) await outbox.add(change);
     });
     void this.syncWithServer();
-  }
-
-  private async readCollections(): Promise<DBCollection[]> {
-    const { collections, cards } = this.db;
-    const [collectionRows, cardRows] = await this.db.transaction('r', collections, cards, () =>
-      // Index order is (collectionId, rank), then the primary key (id) on ties: the same as the server.
-      Promise.all([collections.orderBy('position').toArray(), cards.orderBy('[collectionId+rank]').toArray()]),
-    );
-    const cardsByCollection = new Map<string, Card[]>();
-    for (const { collectionId, card } of cardRows) {
-      const list = cardsByCollection.get(collectionId);
-      if (list) list.push(card);
-      else cardsByCollection.set(collectionId, [card]);
-    }
-    return collectionRows.map(({ position: _position, cardsLoaded: _cardsLoaded, ...c }) => ({ ...c, cards: cardsByCollection.get(c.id) ?? [] }));
   }
 
   private async exists(collectionId: string): Promise<boolean> {
@@ -358,16 +350,16 @@ export class DexieCollectionsDB implements CollectionsApi {
 /**
  * Sync indicator only (used by `cardSynced$`): does this queued change still have to reach the server
  * before the card on screen matches it? Not a general "does this change touch the card" check.
- * `deleteCollection` is false because its cards are already removed locally, so none is left to mark.
+ * `insertCollection` creates an empty collection; `deleteCollection` already removed its cards locally, so none is left to mark.
  * No `default`: a new `ChangeKind` fails to compile until it's handled here.
  */
 function keepsCardUnsynced(change: QueuedChange, cardId: string): boolean {
   switch (change.kind) {
-    case 'insertCollection': return (change.collection?.cards ?? []).some((card) => card.id === cardId);
     case 'createCard':
     case 'updateCard': return change.card?.id === cardId;
     case 'deleteCard':
     case 'moveCard': return change.cardId === cardId;
+    case 'insertCollection': // created empty
     case 'deleteCollection': return false;
   }
 }

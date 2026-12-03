@@ -1,11 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom, Observable } from 'rxjs';
-import { Card, DBCollection } from '@save-app/models';
+import { Card, CollectionMetadata } from '@save-app/models';
 import { DATA_ACCESS_CONFIG } from './config';
-
-/** A collection without its cards, as `GET api/Sync/changes` sends it. */
-export type CollectionMetadata = Omit<DBCollection, 'cards'>;
 
 /** A card in a changes page: flat, with the collection it is in now. */
 export type ChangedCard = Card & { collectionId: string };
@@ -46,12 +43,13 @@ export class CollectionsDB {
   }
 
   /** One collection with all its cards, in display order. */
-  collection(id: string): Observable<DBCollection> {
-    return this.http.get<DBCollection>(this.url(id));
+  collection(id: string): Observable<CollectionMetadata & { cards: Card[] }> {
+    return this.http.get<CollectionMetadata & { cards: Card[] }>(this.url(id));
   }
 
-  async insert(collection: DBCollection): Promise<void> {
-    await firstValueFrom(this.http.post<void>(this.url(), collection));
+  async insert(collection: CollectionMetadata): Promise<void> {
+    // The server's CreateCollectionRequest requires `cards`; a new collection is always empty.
+    await firstValueFrom(this.http.post<void>(this.url(), { ...collection, cards: [] }));
   }
 
   async deleteCollectionById(id: string): Promise<void> {

@@ -1,12 +1,12 @@
-import { Card } from '@save-app/models';
-import type { ChangedCard, ChangesResponse, CollectionMetadata, DeletedRow } from './collections-db';
+import { Card, CollectionMetadata } from '@save-app/models';
+import type { ChangedCard, ChangesResponse, DeletedRow } from './collections-db';
 import type { CollectionsDexie, QueuedChange } from './dexie-collections-db';
 import { withRanks } from './rank';
 
 /** Cards a queued change still has to upload. Server data must not overwrite them. */
 export function lockedCardIds(outbox: QueuedChange[]): Set<string> {
   return new Set(
-    outbox.flatMap((c) => [c.card?.id, c.cardId, ...(c.collection?.cards ?? []).map((card) => card.id)]).filter((id): id is string => !!id),
+    outbox.flatMap((c) => [c.card?.id, c.cardId]).filter((id): id is string => !!id),
   );
 }
 
