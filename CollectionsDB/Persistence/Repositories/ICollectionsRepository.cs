@@ -8,17 +8,15 @@ public interface ICollectionsRepository
     public Task CreateCollectionAsync(Collection newCollection);
     public Task CreateCardAsync(string collectionId, Card newCard);
 
-    public Task<List<Collection>> GetCollectionsAsync();
     public Task<bool> CollectionExistsAsync(string collectionId);
 
     /// <summary>Creates the inbox; returns false if it already existed (e.g. a concurrent request won).</summary>
     public Task<bool> TryCreateInboxAsync(Collection inbox);
 
-    /// <summary>Moves every card of <paramref name="fromId"/> to the end of <paramref name="toId"/> and deletes the source.</summary>
-    public Task AdoptCardsAndDeleteAsync(string fromId, string toId);
     public Task<Collection?> GetCollectionAsync(string collectionId);
 
-    public Task UpdateCollectionAsync(string collectionId, Collection updatedCollection);
+    /// <summary>Updates the metadata only (never cards). Returns false when the collection doesn't exist.</summary>
+    public Task<bool> UpdateCollectionAsync(string collectionId, string title, string description, string emoji);
     public Task<bool> UpdateCardAsync(string collectionId, Card card);
 
     public Task RemoveCollectionAsync(string collectionId);

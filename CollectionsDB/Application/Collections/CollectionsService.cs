@@ -14,15 +14,6 @@ public sealed class CollectionsService(
 {
     private string InboxIdOfCurrentUser => InboxId.For(currentUser.UserId);
 
-    public async Task<List<Collection>> GetCollectionsAsync()
-    {
-        await EnsureInboxAsync();
-        var collections = await repository.GetCollectionsAsync();
-
-        // The inbox is pinned first; the rest keep their insertion order.
-        return collections.OrderBy(c => c.Kind == CollectionKind.INBOX ? 0 : 1).ToList();
-    }
-
     public Task<Collection?> GetCollectionAsync(string id) => repository.GetCollectionAsync(id);
 
     public Task CreateCollectionAsync(Collection collection)
@@ -43,27 +34,19 @@ public sealed class CollectionsService(
             Emoji = "📥",
         };
 
-        if (await repository.CollectionExistsAsync(id) || !await repository.TryCreateInboxAsync(inbox))
+        if (!await repository.CollectionExistsAsync(id) && await repository.TryCreateInboxAsync(inbox))
         {
-            return inbox;
+            logger.LogInformation("Created inbox {InboxId}", id);
         }
 
-        // First inbox for this user: adopt the cards of the old shared inbox if this user owned it.
-        // The tenant filter makes the legacy row invisible to everyone else.
-        await repository.AdoptCardsAndDeleteAsync(InboxId.Legacy, id);
-        logger.LogInformation("Created inbox {InboxId}", id);
         return inbox;
     }
 
     public Task<bool> MoveCardAsync(string cardId, string targetCollectionId, string rank) =>
         repository.MoveCardAsync(cardId, targetCollectionId, rank);
 
-    public Task UpdateCollectionAsync(string id, Collection collection)
-    {
-        collection.Id = id;
-        ApplyKind(collection);
-        return repository.UpdateCollectionAsync(id, collection);
-    }
+    public Task<bool> UpdateCollectionAsync(string id, string title, string description, string emoji) =>
+        repository.UpdateCollectionAsync(id, title, description, emoji);
 
     public async Task<bool> RemoveCollectionAsync(string id)
     {

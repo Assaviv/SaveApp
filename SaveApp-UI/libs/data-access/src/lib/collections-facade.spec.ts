@@ -1,24 +1,25 @@
 import { TestBed } from '@angular/core/testing';
-import { Card, CardDraft, CardType, CollectionType, DBCollection } from '@save-app/models';
+import { Card, CardDraft, CardType, CollectionMetadata, CollectionType } from '@save-app/models';
 import { BehaviorSubject, firstValueFrom, of } from 'rxjs';
 import { CollectionsApi } from './collections-api';
 import { CollectionsFacade } from './collections-facade';
 
 describe('CollectionsFacade', () => {
   let facade: CollectionsFacade;
-  let collections: BehaviorSubject<DBCollection[]>;
+  let collections: BehaviorSubject<CollectionMetadata[]>;
   let api: jest.Mocked<CollectionsApi>;
   const first: Card = { id: 'a', key: 'A', cardType: CardType.SUBJECT, rank: 'a0' };
   const second: Card = { id: 'b', key: 'B', cardType: CardType.SUBJECT, rank: 'a1' };
 
   beforeEach(() => {
-    collections = new BehaviorSubject<DBCollection[]>([
-      { id: 'one', title: 'One', description: 'Description', emoji: '📚', cards: [first, second] },
+    collections = new BehaviorSubject<CollectionMetadata[]>([
+      { id: 'one', title: 'One', description: 'Description', emoji: '📚' },
     ]);
     api = {
       hasUnsyncedChanges$: of(false),
       cardSynced$: jest.fn((_cardId: string) => of(true)),
-      retrieveCollections: jest.fn(() => collections.asObservable()),
+      collections$: jest.fn(() => collections.asObservable()),
+      cards$: jest.fn((id: string) => of(id === 'one' ? [first, second] : [])),
       insert: jest.fn().mockResolvedValue(undefined),
       deleteCollectionById: jest.fn().mockResolvedValue(undefined),
       createCardByCollectionId: jest.fn().mockResolvedValue(undefined),
@@ -26,6 +27,7 @@ describe('CollectionsFacade', () => {
       updateCardFromCollection: jest.fn().mockResolvedValue(undefined),
       moveCard: jest.fn().mockResolvedValue(undefined),
       syncNow: jest.fn().mockResolvedValue(undefined),
+      loadCards: jest.fn().mockResolvedValue(undefined),
     };
     TestBed.configureTestingModule({ providers: [CollectionsFacade, { provide: CollectionsApi, useValue: api }] });
     facade = TestBed.inject(CollectionsFacade);
@@ -37,9 +39,9 @@ describe('CollectionsFacade', () => {
     ]);
   });
 
-  it('emits cards for a requested collection and an empty array when absent', async () => {
+  it('reads a collection\'s cards from the api\'s per-collection stream', async () => {
     await expect(firstValueFrom(facade.cards$('one'))).resolves.toEqual([first, second]);
-    await expect(firstValueFrom(facade.cards$('missing'))).resolves.toEqual([]);
+    expect(api.cards$).toHaveBeenCalledWith('one');
   });
 
   it('creates a card with a generated id and delegates it', async () => {
@@ -107,7 +109,7 @@ describe('CollectionsFacade', () => {
     expect(api.syncNow).toHaveBeenCalled();
   });
 
-  it('inserts collection drafts with an id and empty cards', async () => {
+  it('inserts collection drafts as metadata with an id', async () => {
     // Ensure crypto and randomUUID exist in the test environment before spying
     if (!global.crypto) {
       global.crypto = {} as any;
@@ -122,12 +124,12 @@ describe('CollectionsFacade', () => {
       .resolves.toBe('new-collection-id-0-0');
 
     expect(api.insert).toHaveBeenCalledWith({
-      id: 'new-collection-id-0-0', title: 'New', description: 'About', emoji: '✨', cards: [],
+      id: 'new-collection-id-0-0', title: 'New', description: 'About', emoji: '✨',
     });
     randomUUID.mockRestore();
   });
   it('pins the inbox first and exposes it', async () => {
-    const inbox: DBCollection = { id: 'inbox', title: 'Inbox', description: '', emoji: '📥', cards: [], kind: 'INBOX' };
+    const inbox: CollectionMetadata = { id: 'inbox', title: 'Inbox', description: '', emoji: '📥', kind: 'INBOX' };
     collections.next([collections.value[0], inbox]);
 
     const list = await firstValueFrom(facade.collectionList$);
@@ -137,7 +139,7 @@ describe('CollectionsFacade', () => {
   });
 
   it('never deletes the inbox', async () => {
-    collections.next([{ id: 'inbox', title: 'Inbox', description: '', emoji: '📥', cards: [], kind: 'INBOX' }]);
+    collections.next([{ id: 'inbox', title: 'Inbox', description: '', emoji: '📥', kind: 'INBOX' }]);
 
     await facade.deleteCollection('inbox');
 

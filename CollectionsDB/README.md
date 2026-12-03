@@ -45,15 +45,19 @@ Layers: **Api** (controllers, DTO contracts, `CollectionMapper`), then **Applica
 erDiagram
     collections ||--o{ cards : contains
     cards ||--o| card_embeddings : "has (cascade)"
+    user_versions ||--o{ collections : "stamps version"
+    user_versions ||--o{ cards : "stamps version"
+    user_versions ||--o{ tombstones : "stamps version"
 
     collections {
         string Id PK "client-generated GUID (36 chars)"
-        string UserId "owner, indexed"
+        string UserId "owner, index with version"
         string Title
         string Description
         string Emoji
         string Kind "NORMAL|INBOX, one INBOX per user (partial unique index)"
-        long Ordinal "identity, insertion order"
+        long Ordinal "identity, insertion order, sent to clients"
+        long version "per-user counter, set by trigger, index with UserId"
     }
     cards {
         string Id PK "GUID"
@@ -65,20 +69,65 @@ erDiagram
         bool IsFavorite
         bool IsArchived
         string Rank "fractional index, COLLATE C, index with CollectionId"
+        long version "per-user counter, set by trigger, index with UserId"
     }
     card_embeddings {
         string CardId PK,FK
         string UserId "shadow property, denormalized owner, indexed"
         vector Embedding "vector(768)"
     }
+    user_versions {
+        string user_id PK "raw SQL, not an EF entity"
+        long version "last version handed out"
+        long purged_before "highest tombstone version purged, default 0"
+    }
+    tombstones {
+        long id PK "bigserial"
+        string UserId "owner, index with version"
+        string kind "card|collection (CHECK)"
+        string entity_id
+        string collection_id "cards only"
+        long version
+        timestamptz deleted_at "default now(), drives the purge"
+    }
 ```
 
-- **Multi-tenancy.** Global query filters on all three tables restrict every query to `ICurrentUser.UserId`. `SaveChanges` stamps the owner on new rows. Repositories never filter by user.
+- **Multi-tenancy.** Global query filters on all four tables (`collections`, `cards`, `card_embeddings`, `tombstones`) restrict every query to `ICurrentUser.UserId`. `SaveChanges` stamps the owner on new rows. Repositories never filter by user.
 - **Background work.** `CurrentUser` also implements `IUserContext`. Code without an HTTP request (future Kafka consumers) creates a DI scope and calls `Set(userId)`, so the same query filters apply.
-- **Inbox.** Each user has one inbox (`Kind = INBOX`). Its ID is a deterministic UUIDv5 of the user ID (`Domain/Collections/InboxId.cs`). `EnsureInboxAsync` creates it on `GET /api/Collections` and `POST inbox`. The first time it runs, it adopts the cards of the old shared inbox `inbox000…` if this user owned it. The inbox is returned first and can't be deleted (DELETE is a no-op returning 204, so the client outbox doesn't get stuck). The `Kind` value sent by the client is ignored.
+- **Inbox.** Each user has one inbox (`Kind = INBOX`). Its ID is a deterministic UUIDv5 of the user ID (`Domain/Collections/InboxId.cs`). `EnsureInboxAsync` creates it lazily on a sync reset (`GET api/Sync/changes?since=0`); every device starts with one, so a delta never needs the check. The inbox is returned first and can't be deleted (DELETE is a no-op returning 204, so the client outbox doesn't get stuck). The `Kind` value sent by the client is ignored.
 - **Card order.** Cards sort by `(Rank, Id)` with byte order (`COLLATE "C"`). Ranks are fractional-index keys, always picked by the client and stored as sent; the server never generates one. Content updates never change them, only create and move.
 - **Embeddings** are kept in a separate table, so ordinary reads don't load the vectors. The embedded text is `"{Key}: {Value}"`. If embedding fails, the error is logged and the card is still saved without a vector. Each row carries its owner's `UserId`, so search reads only that user's rows through the `UserId` index and ranks them exactly by cosine distance (no vector index).
+- **Sync versions.** Every insert or update of a collection or card gets the next value of its owner's counter (`user_versions`) in `version`, and every delete (cascades included) writes a `tombstones` row with its own version. So "what changed since V" is `version > V` on the three tables. Taking the counter row lock serializes one user's writes until commit, so commit order equals version order. `version` is read-only for EF (read back with `RETURNING`).
+- **Gotcha: the triggers are invisible to EF.** `user_versions`, `next_user_version()`, the `BEFORE INSERT OR UPDATE` trigger (`stamp_version`) and the `AFTER DELETE` triggers (`write_card_tombstone`, `write_collection_tombstone`) are raw SQL at the end of the `InitialCreate` migration. EF doesn't know about them, so they also fire for `ExecuteUpdate/ExecuteDelete` and raw SQL. Regenerating `InitialCreate` drops them, so re-append the SQL block, and give any new versioned table the same triggers.
+- **Tombstone purge.** `TombstonePurgeService` (a `BackgroundService`, shortly after startup and then every `Sync:TombstonePurgeInterval`, default 1 day) deletes tombstones whose `deleted_at` (indexed) is older than `Sync:TombstoneRetentionDays` (default 90) in one set-based raw SQL statement for all users, and raises each affected user's `user_versions.purged_before` to the highest version it deleted. It is a system job with no current user, so it bypasses the query filters on purpose.
 - Migrations are in `Persistence/Migrations` and run automatically at startup.
+
+## Sync
+
+`GET /api/Sync/changes?since=V&limit=500` returns what changed for the user after version `V`: collections (`CollectionMetadataResponse`, no `cards` field), cards (a flat list, each with its `collectionId`) and deletions (`tombstones`), each with its `version`. The three tables share one counter, so the rows merge into one list in version order, cut at `limit`. Collections carry their `ordinal` (server insertion order), so every device shows them in the same order. `since=0` is a reset: the current counter and every collection (ordered by `ordinal`), no cards: those load per collection on first open (`GET api/Collections/{id}`). This is the only way a client lists collections (`GET api/Collections` was removed); its sync pass pulls these pages after uploading its outbox. A `since` below the user's `purged_before` gets the same reset answer, since some of the deletions it would need are gone.
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Sync as SyncController
+    participant DB as Postgres
+    Client->>Sync: GET /api/Sync/changes?since=V&limit=500
+    opt V = 0
+        Sync->>DB: EnsureInbox
+    end
+    Sync->>DB: BEGIN ISOLATION LEVEL REPEATABLE READ
+    Sync->>DB: counter + purged_before
+    alt V = 0 or V < purged_before
+        Sync->>DB: every collection (reset: true)
+    else
+        Sync->>DB: collections / cards / tombstones where version > V (limit + 1 each)
+    end
+    Sync->>DB: ROLLBACK (read-only)
+    Sync-->>Client: { version, hasMore, reset, collections, cards, deleted }
+    Note over Client: store version, call again with since=version while hasMore
+```
+
+All reads run in one `REPEATABLE READ` snapshot: separate `READ COMMITTED` statements could miss a row that commits between them, and the returned `version` would then skip it for good.
 
 ## RAG flow
 
@@ -101,11 +150,13 @@ sequenceDiagram
 
 ## API
 
+Collection and card responses carry `version`; collection responses also carry `ordinal`. No response exposes `UserId`.
+
 | Method | Route | Notes |
 |---|---|---|
-| GET | `/api/Collections` | The current user's collections with their cards. The inbox comes first, and each collection has a `kind`. |
-| GET / PUT / DELETE | `/api/Collections/{id}` | `id` must be 36 characters. PUT creates the collection if it is missing (upsert). |
-| POST | `/api/Collections` | Create a collection. The client supplies the `id`. Idempotent: an existing `id` is a no-op, so outbox replays never fail. |
+| GET | `/api/Sync/changes?since=V&limit=500` | Delta sync (see [Sync](#sync)). There is no collection list endpoint: clients get collection metadata (each with its `kind`) from `since=0` and from later deltas. |
+| GET / PUT / DELETE | `/api/Collections/{id}` | `id` must be 36 characters. GET returns all of the collection's cards in `(Rank, Id)` order; a client uses it to load a collection the first time it is opened (no paging). PUT takes `{ title, description, emoji }` and updates only those fields (never cards; a `cards` field in the body is ignored); 404 if the collection doesn't exist. |
+| POST | `/api/Collections` | Create a collection from `{ id, title, description, emoji }` (metadata only; cards go through `…/Cards`). The client supplies the `id`. Idempotent: an existing `id` is a no-op (201, the body echoes the request with `version`/`ordinal` 0), so outbox replays never fail. |
 | POST / PUT / DELETE | `/api/Collections/{id}/Cards` | DELETE takes the body `{ cardId }`. POST is idempotent on the card `id` and stores the client's `rank`. PUT updates content only and keeps the card's `Rank`. |
 | POST | `/api/Collections/{targetId}/Cards/{cardId}/move` | Body `{ rank }` (required). Moves a card to `rank` in the target. Same collection + rank = reorder. The card keeps its ID and embedding. Idempotent. 404 if the card or the target isn't visible to the user. |
 | GET | `/health` | Liveness check used by the AppHost. |

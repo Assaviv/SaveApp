@@ -19,13 +19,7 @@ public class CollectionsController : ControllerBase
         _collectionsService = collectionsService;
     }
 
-    [HttpGet]
-    public async Task<ActionResult<List<CollectionResponse>>> Get()
-    {
-        var collections = await _collectionsService.GetCollectionsAsync();
-        return Ok(collections.Select(CollectionMapper.ToResponse).ToList());
-    }
-
+    // There is no list endpoint: clients get collection metadata from GET api/Sync/changes.
     [HttpGet("{id:length(36)}")]
     public async Task<ActionResult<CollectionResponse>> Get(string id)
     {
@@ -50,22 +44,10 @@ public class CollectionsController : ControllerBase
     }
 
     [HttpPut("{id:length(36)}")]
-    public async Task<IActionResult> Update(string id, UpdateCollectionRequest request)
-    {
-        var collection = await _collectionsService.GetCollectionAsync(id);
-
-        if (collection is null)
-        {
-            return NotFound();
-        }
-
-        var updatedCollection = request.ToDomain();
-        updatedCollection.Id = collection.Id;
-
-        await _collectionsService.UpdateCollectionAsync(id, updatedCollection);
-
-        return NoContent();
-    }
+    public async Task<IActionResult> Update(string id, UpdateCollectionRequest request) =>
+        await _collectionsService.UpdateCollectionAsync(id, request.Title, request.Description, request.Emoji)
+            ? NoContent()
+            : NotFound();
 
     [HttpDelete("{id:length(36)}")]
     public async Task<IActionResult> Delete(string id)

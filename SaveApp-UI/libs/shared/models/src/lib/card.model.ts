@@ -16,6 +16,8 @@ export interface Card {
   isFavorite?: boolean;
   /** Fractional-index rank: cards sort by rank (code unit order), then id. Changed only by create and move. */
   rank?: string;
+  /** Server row version, sent by the backend. */
+  version?: number;
 }
 
 export type CardDraft = Omit<Card, 'id'>;

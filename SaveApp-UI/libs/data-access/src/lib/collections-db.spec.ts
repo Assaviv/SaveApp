@@ -1,14 +1,15 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Card, CardType, DBCollection } from '@save-app/models';
+import { Card, CardType, CollectionMetadata } from '@save-app/models';
 import { DATA_ACCESS_CONFIG } from './config';
 import { CollectionsDB } from './collections-db';
 
 describe('CollectionsDB', () => {
   let database: CollectionsDB;
   let http: HttpTestingController;
-  const collection: DBCollection = { id: 'collection/1', title: 'Books', description: '', emoji: '📚', cards: [] };
+  const metadata: CollectionMetadata = { id: 'collection/1', title: 'Books', description: '', emoji: '📚' };
+  const collection = { ...metadata, cards: [] as Card[] };
   const card: Card = { id: 'card 1', key: 'Title', value: 'Dune', cardType: CardType.SUBJECT };
 
   beforeEach(() => {
@@ -22,17 +23,41 @@ describe('CollectionsDB', () => {
 
   afterEach(() => http.verify());
 
-  it('retrieves collections from the collections endpoint', (done) => {
-    database.retrieveCollections().subscribe((result) => {
-      expect(result).toEqual([collection]);
+  it('pulls changes since a version from the sync endpoint', (done) => {
+    const page = { version: 7, hasMore: false, reset: false, collections: [], cards: [], deleted: [] };
+    database.changes(3, 2).subscribe((result) => {
+      expect(result).toEqual(page);
       done();
     });
-    http.expectOne('/api/Collections').flush([collection]);
+    http.expectOne('/api/Sync/changes?since=3&limit=2').flush(page);
   });
 
-  it('inserts a collection', async () => {
-    const result = database.insert(collection);
-    http.expectOne({ method: 'POST', url: '/api/Collections' }).flush(null);
+  it('sends no limit unless one is given', () => {
+    database.changes(0).subscribe();
+    http.expectOne('/api/Sync/changes?since=0').flush({});
+  });
+
+  it('loads one collection with its cards', (done) => {
+    database.collection('collection/1').subscribe((result) => {
+      expect(result).toEqual(collection);
+      done();
+    });
+    http.expectOne('/api/Collections/collection%2F1').flush(collection);
+  });
+
+  it('loads one collection with its cards', (done) => {
+    database.collection('collection/1').subscribe((result) => {
+      expect(result).toEqual(collection);
+      done();
+    });
+    http.expectOne('/api/Collections/collection%2F1').flush(collection);
+  });
+
+  it('inserts a collection as metadata only, without cards', async () => {
+    const result = database.insert(metadata);
+    const request = http.expectOne({ method: 'POST', url: '/api/Collections' });
+    expect(request.request.body).toEqual(metadata);
+    request.flush(null);
     await expect(result).resolves.toBeUndefined();
   });
 

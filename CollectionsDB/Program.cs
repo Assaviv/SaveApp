@@ -1,6 +1,7 @@
 using CollectionsDB.Api.Users;
 using CollectionsDB.Application.Collections;
 using CollectionsDB.Application.Rag;
+using CollectionsDB.Application.Sync;
 using CollectionsDB.Application.Users;
 using CollectionsDB.Configuration;
 using CollectionsDB.Persistence;
@@ -11,6 +12,7 @@ using Microsoft.OpenApi;
 using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 using CollectionsDB.Services.Llm;
+using CollectionsDB.Services.Sync;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults(); // OpenTelemetry (ASP.NET Core, HttpClient, Npgsql, runtime) + health checks
@@ -37,10 +39,13 @@ builder.Services.AddDbContext<CollectionsDBContext>((sp, options) =>
 builder.Services.AddScoped<ICollectionsRepository, EfCollectionsRepository>();
 builder.Services.AddScoped<ICollectionsService, CollectionsService>();
 builder.Services.AddScoped<IRagService, RagService>();
+builder.Services.AddScoped<ISyncRepository, EfSyncRepository>();
+builder.Services.AddScoped<ISyncService, SyncService>();
 
 builder.Services.AddHttpClient<EmbeddingService>();
 builder.Services.AddHttpClient<OllamaCardAnswerService>(c => c.Timeout = TimeSpan.FromMinutes(2));
 builder.Services.AddHostedService<LlmWarmupService>();
+builder.Services.AddHostedService<TombstonePurgeService>();
 
 var app = builder.Build();
 

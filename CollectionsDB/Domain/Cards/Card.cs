@@ -34,6 +34,9 @@ public class Card
     // stores it as sent. Content updates never change it, only create and move do.
     public string Rank { get; set; } = "";
 
+    // Per-user change counter, set by a Postgres trigger on every write. Read-only for the app.
+    public long Version { get; set; }
+
     // Input only: the controller sets it, the service saves it into
     // card_embeddings. Not a column on cards and never sent to the client.
     [JsonIgnore]
