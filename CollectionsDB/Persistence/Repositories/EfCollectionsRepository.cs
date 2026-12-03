@@ -47,24 +47,7 @@ public sealed class EfCollectionsRepository(
         }
     }
 
-    public async Task AdoptCardsAndDeleteAsync(string fromId, string toId)
-    {
-        if (!await db.Collections.AnyAsync(c => c.Id == fromId))
-        {
-            return;
-        }
-
-        await using var transaction = await db.Database.BeginTransactionAsync();
-
-        // The target is a brand-new (empty) inbox, so the cards keep their ranks.
-        await db.Cards
-            .Where(c => c.CollectionId == fromId)
-            .ExecuteUpdateAsync(s => s.SetProperty(c => c.CollectionId, toId));
-
-        await db.Collections.Where(c => c.Id == fromId).ExecuteDeleteAsync();
-        await transaction.CommitAsync();
-    }
-
+    // Metadata only. Idempotent: an existing ID is a no-op.
     public async Task CreateCollectionAsync(Collection newCollection)
     {
         if (await db.Collections.AnyAsync(c => c.Id == newCollection.Id))
@@ -73,61 +56,17 @@ public sealed class EfCollectionsRepository(
         }
 
         db.Collections.Add(newCollection);
-
-        foreach (var card in newCollection.Cards)
-        {
-            UpsertEmbedding(card);
-        }
-
         await db.SaveChangesAsync();
     }
 
-    // Upsert: updates the collection and syncs its cards (add / update / remove).
-    public async Task UpdateCollectionAsync(string id, Collection updatedCollection)
-    {
-        var existing = await db.Collections
-            .Include(c => c.Cards)
-            .FirstOrDefaultAsync(c => c.Id == id);
-
-        if (existing is null)
-        {
-            updatedCollection.Id = id;
-            await CreateCollectionAsync(updatedCollection);
-            return;
-        }
-
-        existing.Title = updatedCollection.Title;
-        existing.Description = updatedCollection.Description;
-        existing.Emoji = updatedCollection.Emoji;
-
-        var incomingIds = updatedCollection.Cards.Select(c => c.Id).ToHashSet();
-
-        // Embeddings of removed cards are deleted by the FK cascade.
-        foreach (var removed in existing.Cards.Where(c => !incomingIds.Contains(c.Id)).ToList())
-        {
-            db.Cards.Remove(removed);
-        }
-
-        foreach (var incoming in updatedCollection.Cards)
-        {
-            incoming.CollectionId = id;
-
-            var current = existing.Cards.FirstOrDefault(c => c.Id == incoming.Id);
-            if (current is null)
-            {
-                existing.Cards.Add(incoming);
-            }
-            else
-            {
-                db.Entry(current).CurrentValues.SetValues(incoming);
-            }
-
-            // Only touches card_embeddings when the caller supplied an embedding.
-            UpsertEmbedding(incoming);
-        }
-
-        await db.SaveChangesAsync();
-    }
+    // Metadata only, never cards. The version trigger bumps the row, so delta sync carries the change.
+    public async Task<bool> UpdateCollectionAsync(string id, string title, string description, string emoji) =>
+        await db.Collections
+            .Where(c => c.Id == id)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(c => c.Title, title)
+                .SetProperty(c => c.Description, description)
+                .SetProperty(c => c.Emoji, emoji)) > 0;
 
     public async Task RemoveCollectionAsync(string id) =>
         await db.Collections.Where(c => c.Id == id).ExecuteDeleteAsync(); // cards + embeddings cascade

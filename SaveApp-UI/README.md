@@ -110,12 +110,12 @@ flowchart LR
 
   | Table | Key / indexes | Row |
   |---|---|---|
-  | `collections` | `id`, `position` | collection without `cards`, plus `position` (server order), `version` (server row version, 0 if none) and `cardsLoaded` (all its cards are stored locally: true for collections created here or loaded on open) |
+  | `collections` | `id`, `position` | collection without `cards`, plus `position` (the server's `ordinal`, or max + 1 for a local insert until the server answers), `version` (server row version, 0 if none) and `cardsLoaded` (all its cards are stored locally: true for collections created here or loaded on open) |
   | `cards` | `id`, `collectionId`, `[collectionId+rank]` | `{ id, collectionId, rank, version, card: Card }` (`rank` copied from `card.rank` for the index, `version` from `card.version`) |
   | `outbox` | `++sequence` | queued change |
   | `meta` | `key` | `{ key, value }`; `{ key: 'watermark', value: number }` = every server change up to that version is stored locally (absent = 0 = next pull is a reset) |
 
-  **Two live queries, not one tree.** `collections$()` reads only the `collections` table (ordered by `position`, without `position` / `cardsLoaded`), and `cards$(id)` reads only that collection's `[collectionId+rank]` range, mapped to `row.card` (`(rank, id)` order). Dexie re-runs a `liveQuery` only when a table range it read changes, so a card edit in B doesn't re-run A's cards or the sidebar, and renaming a collection doesn't re-run any card list. Both streams start the background sync. `insert` takes metadata only: a new collection is always empty (the HTTP client adds the `cards: []` the server's create request requires).
+  **Two live queries, not one tree.** `collections$()` reads only the `collections` table (ordered by `position`, without `position` / `cardsLoaded`), and `cards$(id)` reads only that collection's `[collectionId+rank]` range, mapped to `row.card` (`(rank, id)` order). Dexie re-runs a `liveQuery` only when a table range it read changes, so a card edit in B doesn't re-run A's cards or the sidebar, and renaming a collection doesn't re-run any card list. Both streams start the background sync. `insert` takes metadata only: a new collection is always empty, and the server's create request has no `cards`.
 
   The old hand-written IndexedDB store (cards embedded in their collection) was removed, with no migration. Its data lived under the same `dbName`, so clear the browser database on devices that ran it.
   DI tokens let you swap its dependencies: `COLLECTIONS_DEXIE` (the database), `INDEXED_DB` (the IndexedDB implementation, e.g. fake-indexeddb), `SYNC_TRIGGERS` (the observable that starts background syncs) and `SYNC_ACTIVE` (whether sync may send requests).
@@ -124,11 +124,11 @@ flowchart LR
 - While active, a sync runs after every change, every `pollIntervalMs` (5 minutes), and when the tab becomes visible.
 - Sync uploads outbox entries in order and stops at the first failure. Each server call has a 30 s rxjs `timeout` (`SYNC_REQUEST_TIMEOUT_MS` in `sync-utils.ts`), so a request that never settles can't wedge `syncInProgress`. Failures are logged as `[sync] …` in the console. Because a timed-out change may already be applied, the server's creates are idempotent.
 - **Delta sync.** After the upload, the pass calls `GET /api/Sync/changes?since=<watermark>` and repeats with the returned `version` while `hasMore`. `applyDelta` (`apply-changes.ts`) stores each page and its `version` as the new watermark in one transaction:
-  - Collections: metadata upsert; known ones keep `position` and `cardsLoaded`, new ones go at the end with `cardsLoaded = false`.
+  - Collections: metadata upsert; `position` is set from the server's `ordinal`, so every device has the same order. Known ones keep `cardsLoaded`, new ones get `cardsLoaded = false`.
   - Cards: stored whatever their collection, loaded or not, under the `collectionId` they have now (so moves just work). An unloaded collection holds only recently changed cards until it is opened.
   - Deletions: a card tombstone removes the card, a collection tombstone removes the collection and its local cards.
   - A row is skipped when its local `version` is the same or newer, or when the outbox locks it **by row id** (cards it references; collections it creates or deletes). The watermark still advances: the queued write comes back later with a newer version.
-  - **Reset** (`reset: true`, the answer to `since=0`): every collection and card except locked rows is wiped (the outbox stays), all collections are written in response order with `cardsLoaded = false`, and cards load on open. Collections that were loaded before the reset (e.g. the one on screen) are re-loaded right after that pass.
+  - **Reset** (`reset: true`, the answer to `since=0`): every collection and card except locked rows is wiped (the outbox stays), all collections are written with `position` = `ordinal` and `cardsLoaded = false` (locked local ones go after them), and cards load on open. Collections that were loaded before the reset (e.g. the one on screen) are re-loaded right after that pass.
   ```mermaid
   sequenceDiagram
       participant D as DexieCollectionsDB

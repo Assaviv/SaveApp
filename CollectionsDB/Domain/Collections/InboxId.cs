@@ -10,10 +10,6 @@ namespace CollectionsDB.Domain.Collections;
 /// </summary>
 public static class InboxId
 {
-    // Id of the old shared inbox (before inboxes were per user). Its cards are
-    // adopted by the owner's new inbox the first time EnsureInbox runs.
-    public const string Legacy = "inbox0000000000000000000000000000000";
-
     // Fixed namespace for SaveApp inbox ids (random, never change it).
     private static readonly Guid Namespace = new("6f1c2b7e-3d4a-4f6b-9a8e-2c5d7e9f1a3b");
 

@@ -14,4 +14,6 @@ export type CollectionMetadata = {
   kind?: CollectionKind;
   /** Server row version, sent by the backend. */
   version?: number;
+  /** Server insertion order, the same on every device. Local rows sort by it (`position`). */
+  ordinal?: number;
 };

@@ -128,6 +128,11 @@ namespace CollectionsDB.Persistence.Migrations
                 columns: new[] { "UserId", "version" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_tombstones_deleted_at",
+                table: "tombstones",
+                column: "deleted_at");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_tombstones_UserId_version",
                 table: "tombstones",
                 columns: new[] { "UserId", "version" });

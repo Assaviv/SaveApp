@@ -25,7 +25,7 @@ public sealed class EfSyncRepository(CollectionsDBContext db, ICurrentUser curre
         // Below purged_before some deletions are gone, so a delta could miss them: answer with a reset instead.
         if (since == 0 || since < counter.PurgedBefore)
         {
-            var all = await db.Collections.AsNoTracking().OrderBy(c => EF.Property<long>(c, "Ordinal")).ToListAsync();
+            var all = await db.Collections.AsNoTracking().OrderBy(c => c.Ordinal).ToListAsync();
             return new ChangeRows(currentVersion, true, all, [], []);
         }
 

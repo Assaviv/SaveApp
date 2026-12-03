@@ -85,8 +85,9 @@ async function upsertCollections(db: CollectionsDexie, incoming: CollectionMetad
     incoming
       .map((c, i) => ({ c, local: local[i] }))
       .filter(({ c, local }) => !locked.collections.has(c.id) && isNewer(c.version, local))
-      // shortcut: no server ordinal in the response, upgrade if devices disagree on order
-      .map(({ c, local }) => ({ ...c, version: c.version ?? 0, position: local?.position ?? end++, cardsLoaded: local?.cardsLoaded ?? false })),
+      .map(({ c, local }) => ({
+        ...c, version: c.version ?? 0, position: c.ordinal ?? local?.position ?? end++, cardsLoaded: local?.cardsLoaded ?? false,
+      })),
   );
 }
 
@@ -115,7 +116,8 @@ async function applyDeletions(db: CollectionsDexie, deleted: DeletedRow[], locke
 }
 
 /**
- * Starts over from the server's collection list (in its order). Locked rows stay; cards load on open.
+ * Starts over from the server's collection list (sorted by ordinal). Locked rows stay, after the server's;
+ * cards load on open.
  * Returns the server collections that were loaded before, so an open one doesn't stay empty.
  */
 async function applyReset(db: CollectionsDexie, incoming: CollectionMetadata[], locked: LockedRows): Promise<string[]> {
@@ -125,7 +127,8 @@ async function applyReset(db: CollectionsDexie, incoming: CollectionMetadata[], 
   await db.cards.filter((c) => !locked.cards.has(c.id)).delete();
   const fromServer = incoming
     .filter((c) => !locked.collections.has(c.id))
-    .map((c, position) => ({ ...c, version: c.version ?? 0, position, cardsLoaded: false }));
-  await db.collections.bulkPut([...fromServer, ...kept.map((c, i) => ({ ...c, position: fromServer.length + i }))]);
+    .map((c, i) => ({ ...c, version: c.version ?? 0, position: c.ordinal ?? i, cardsLoaded: false }));
+  const end = fromServer.reduce((max, c) => Math.max(max, c.position), -1) + 1;
+  await db.collections.bulkPut([...fromServer, ...kept.map((c, i) => ({ ...c, position: end + i }))]);
   return fromServer.filter((c) => wasLoaded.has(c.id)).map((c) => c.id);
 }

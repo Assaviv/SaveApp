@@ -12,18 +12,7 @@ public static class CollectionMapper
         Id = request.Id,
         Title = request.Title,
         Description = request.Description,
-        Emoji = request.Emoji,
-        Cards = request.Cards.Select(ToDomain).ToList()
-    };
-
-    public static Collection ToDomain(this UpdateCollectionRequest request) => new()
-    {
-        Id = request.Id,
-        UserId = request.UserId,
-        Title = request.Title,
-        Description = request.Description,
-        Emoji = request.Emoji,
-        Cards = request.Cards.Select(ToDomain).ToList()
+        Emoji = request.Emoji
     };
 
     public static Card ToDomain(this CardRequest request) => new()
@@ -40,22 +29,22 @@ public static class CollectionMapper
 
     public static CollectionResponse ToResponse(this Collection collection) => new(
         collection.Id,
-        collection.UserId,
         collection.Title,
         collection.Description,
         collection.Emoji,
         collection.Kind.ToString(),
         collection.Cards.Select(ToResponse).ToList(),
-        collection.Version);
+        collection.Version,
+        collection.Ordinal);
 
     public static CollectionMetadataResponse ToMetadataResponse(this Collection collection) => new(
         collection.Id,
-        collection.UserId,
         collection.Title,
         collection.Description,
         collection.Emoji,
         collection.Kind.ToString(),
-        collection.Version);
+        collection.Version,
+        collection.Ordinal);
 
     public static CardResponse ToResponse(this Card card) => new(
         card.Id,
