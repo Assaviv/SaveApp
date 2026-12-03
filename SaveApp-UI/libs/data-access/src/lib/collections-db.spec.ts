@@ -1,14 +1,15 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Card, CardType, DBCollection } from '@save-app/models';
+import { Card, CardType, CollectionMetadata } from '@save-app/models';
 import { DATA_ACCESS_CONFIG } from './config';
 import { CollectionsDB } from './collections-db';
 
 describe('CollectionsDB', () => {
   let database: CollectionsDB;
   let http: HttpTestingController;
-  const collection: DBCollection = { id: 'collection/1', title: 'Books', description: '', emoji: '📚', cards: [] };
+  const metadata: CollectionMetadata = { id: 'collection/1', title: 'Books', description: '', emoji: '📚' };
+  const collection = { ...metadata, cards: [] as Card[] };
   const card: Card = { id: 'card 1', key: 'Title', value: 'Dune', cardType: CardType.SUBJECT };
 
   beforeEach(() => {
@@ -52,9 +53,11 @@ describe('CollectionsDB', () => {
     http.expectOne('/api/Collections/collection%2F1').flush(collection);
   });
 
-  it('inserts a collection', async () => {
-    const result = database.insert(collection);
-    http.expectOne({ method: 'POST', url: '/api/Collections' }).flush(null);
+  it('inserts a collection with the empty cards list the server requires', async () => {
+    const result = database.insert(metadata);
+    const request = http.expectOne({ method: 'POST', url: '/api/Collections' });
+    expect(request.request.body).toEqual({ ...metadata, cards: [] });
+    request.flush(null);
     await expect(result).resolves.toBeUndefined();
   });
 

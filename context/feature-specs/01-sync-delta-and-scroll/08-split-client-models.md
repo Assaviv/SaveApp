@@ -42,12 +42,12 @@ cards [collectionId+rank] range ─ liveQuery ─► cards$(collectionId) : Card
 - Sub-feature 06 (it edits the same files). No new packages.
 
 ## Check When Done
-- [ ] Specs (fake-indexeddb):
+- [x] Specs (fake-indexeddb):
   - editing a card in collection B doesn't emit from `cards$(A)` or from `collections$()`
   - `cards$(A)` emits A's cards in `(rank, id)` order, and again after a change in A
   - renaming or adding a collection emits from `collections$()` but not from any `cards$`
   - the facade still pins the inbox first and refuses to delete it
-- [ ] `npx jest -c libs/data-access/jest.config.ts --runInBand` and the `feature-cards` / `feature-collections` specs pass. `nx lint data-access` has no new errors, and both apps type-check and build.
-- [ ] No `DBCollection` or `readCollections` is left in `apps/` or `libs/`.
+- [x] `npx jest -c libs/data-access/jest.config.ts --runInBand` and the `feature-cards` / `feature-collections` specs pass. `nx lint data-access` has no new errors, and both apps type-check and build.
+- [x] No `DBCollection` or `readCollections` is left in `apps/` or `libs/`.
 - [ ] Web and Android: the sidebar, opening a collection, reorder, moving a card to a sidebar collection, the inbox and the share all work as before.
-- [ ] `SaveApp-UI/README.md` (the data-access section and its diagram) and CLAUDE.md (the data-access paragraph) are updated.
+- [x] `SaveApp-UI/README.md` (the data-access section and its diagram) and CLAUDE.md (the data-access paragraph) are updated.

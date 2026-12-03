@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { distinctUntilChanged, firstValueFrom, map, Observable, shareReplay, switchMap } from 'rxjs';
-import { Card, CardDraft, Collection, CollectionType, DBCollection } from '@save-app/models';
+import { Card, CardDraft, Collection, CollectionMetadata, CollectionType } from '@save-app/models';
 import { CollectionsApi } from './collections-api';
 import { isValidRank, rankBetween, ranksBetween } from './rank';
 
@@ -8,14 +8,14 @@ import { isValidRank, rankBetween, ranksBetween } from './rank';
 export class CollectionsFacade {
   private readonly api = inject(CollectionsApi);
 
-  readonly collections$: Observable<DBCollection[]> = this.api
-    .retrieveCollections()
+  readonly collections$: Observable<CollectionMetadata[]> = this.api
+    .collections$()
     .pipe(
       map(pinInboxFirst),
       shareReplay({ bufferSize: 1, refCount: false }),
     );
 
-  readonly inbox$: Observable<DBCollection | null> = this.collections$.pipe(
+  readonly inbox$: Observable<CollectionMetadata | null> = this.collections$.pipe(
     map((all) => all.find(isInbox) ?? null),
   );
 
@@ -25,10 +25,7 @@ export class CollectionsFacade {
   );
 
   cards$(collectionId: string): Observable<Card[]> {
-    return this.collections$.pipe(
-      map((all) => all.find((c) => c.id === collectionId)?.cards ?? []),
-      distinctUntilChanged(),
-    );
+    return this.api.cards$(collectionId);
   }
 
   cardSynced$(cardId: string): Observable<boolean> {
@@ -92,7 +89,6 @@ export class CollectionsFacade {
       title: draft.title,
       description: draft.description,
       emoji: draft.emoji,
-      cards: [],
     });
     return id;
   }
@@ -113,7 +109,7 @@ export class CollectionsFacade {
     return this.api.loadCards(collectionId);
   }
 
-  toCollection(c: DBCollection): Collection {
+  toCollection(c: CollectionMetadata): Collection {
     return {
       id: c.id,
       title: c.title,
@@ -134,12 +130,12 @@ export class CollectionsFacade {
   }
 }
 
-function isInbox(c: Pick<DBCollection, 'kind'>): boolean {
+function isInbox(c: Pick<CollectionMetadata, 'kind'>): boolean {
   return c.kind === 'INBOX';
 }
 
 /** Keeps the inbox pinned at the top; the rest stay in their original order. */
-function pinInboxFirst(all: DBCollection[]): DBCollection[] {
+function pinInboxFirst(all: CollectionMetadata[]): CollectionMetadata[] {
   const inbox = all.find(isInbox);
   return inbox ? [inbox, ...all.filter((c) => c !== inbox)] : all;
 }
