@@ -19,14 +19,7 @@ public class CollectionsController : ControllerBase
         _collectionsService = collectionsService;
     }
 
-    // Metadata only, no cards. GET {id} loads one collection's cards.
-    [HttpGet]
-    public async Task<ActionResult<List<CollectionMetadataResponse>>> Get()
-    {
-        var collections = await _collectionsService.GetCollectionsAsync();
-        return Ok(collections.Select(CollectionMapper.ToMetadataResponse).ToList());
-    }
-
+    // There is no list endpoint: clients get collection metadata from GET api/Sync/changes.
     [HttpGet("{id:length(36)}")]
     public async Task<ActionResult<CollectionResponse>> Get(string id)
     {

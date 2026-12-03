@@ -1,11 +1,33 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom, Observable } from 'rxjs';
 import { Card, DBCollection } from '@save-app/models';
 import { DATA_ACCESS_CONFIG } from './config';
 
-/** A collection without its cards, as `GET api/Collections` sends it. */
+/** A collection without its cards, as `GET api/Sync/changes` sends it. */
 export type CollectionMetadata = Omit<DBCollection, 'cards'>;
+
+/** A card in a changes page: flat, with the collection it is in now. */
+export type ChangedCard = Card & { collectionId: string };
+
+/** A deleted row. `collectionId` is set for cards only. */
+export interface DeletedRow {
+  kind: 'card' | 'collection';
+  id: string;
+  collectionId?: string | null;
+  version: number;
+}
+
+/** One page of `GET api/Sync/changes`. Send `version` as the next `since` and repeat while `hasMore`. */
+export interface ChangesResponse {
+  version: number;
+  hasMore: boolean;
+  /** Answer to `since=0`: every collection (metadata), no cards or deletions. */
+  reset: boolean;
+  collections: CollectionMetadata[];
+  cards: ChangedCard[];
+  deleted: DeletedRow[];
+}
 
 /** The HTTP client for the collections API. `DexieCollectionsDB` syncs through it; components use `CollectionsFacade`. */
 @Injectable({
@@ -13,11 +35,14 @@ export type CollectionMetadata = Omit<DBCollection, 'cards'>;
 })
 export class CollectionsDB {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = inject(DATA_ACCESS_CONFIG).apiBaseUrl.replace(/\/$/, '') + '/Collections';
+  private readonly apiUrl = inject(DATA_ACCESS_CONFIG).apiBaseUrl.replace(/\/$/, '');
+  private readonly baseUrl = this.apiUrl + '/Collections';
 
-  /** Metadata only; `collection(id)` loads a collection's cards. */
-  retrieveCollections(): Observable<CollectionMetadata[]> {
-    return this.http.get<CollectionMetadata[]>(this.url());
+  /** What changed after version `since`; `since=0` is a reset. The server clamps `limit` (default 500). */
+  changes(since: number, limit?: number): Observable<ChangesResponse> {
+    let params = new HttpParams().set('since', since);
+    if (limit !== undefined) params = params.set('limit', limit);
+    return this.http.get<ChangesResponse>(this.apiUrl + '/Sync/changes', { params });
   }
 
   /** One collection with all its cards, in display order. */

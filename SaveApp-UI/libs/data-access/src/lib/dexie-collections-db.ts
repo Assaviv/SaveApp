@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import Dexie, { DexieOptions, liveQuery, Table } from 'dexie';
 import { debounce, distinctUntilChanged, EMPTY, filter, firstValueFrom, from, fromEvent, map, merge, Observable, of, shareReplay, startWith, switchMap, tap, timeout, timer } from 'rxjs';
 import { Card, DBCollection } from '@save-app/models';
-import { applyCollectionCards, lockedCardIds } from './apply-changes';
+import { applyCollectionCards, applyDelta, lockedCardIds, lockedRows, readWatermark } from './apply-changes';
 import { CollectionsApi, REMOTE_COLLECTIONS_API } from './collections-api';
 import type { CollectionMetadata } from './collections-db';
 import { SYNC_CONFIG } from './config';
@@ -217,7 +217,8 @@ export class DexieCollectionsDB implements CollectionsApi {
           applyCollectionCards(this.db, collectionId, remote.cards ?? [], lockedCardIds(await outbox.toArray())));
       } catch (e) {
         await this.db.collections.update(collectionId, { cardsLoaded: false });
-        console.warn(`[sync] loading collection ${collectionId} failed; the next open retries`, describeError(e));
+        this.pendingLoads.add(collectionId); // retried after the next successful sync pass
+        console.warn(`[sync] loading collection ${collectionId} failed; retried after the next sync or open`, describeError(e));
       }
     } finally {
       this.loading.delete(collectionId);
@@ -295,9 +296,10 @@ export class DexieCollectionsDB implements CollectionsApi {
     this.syncInProgress = true;
     try {
       await this.uploadPendingChanges();
-      await this.mergeRemoteCollections(
-        await firstValueFrom(this.remote.retrieveCollections().pipe(timeout(SYNC_REQUEST_TIMEOUT_MS))),
-      );
+      await this.pullChanges();
+      // The inbox loads right away (share drain, drop targets); a no-op once loaded.
+      const inbox = await this.db.collections.filter((c) => c.kind === 'INBOX').first();
+      if (inbox) this.pendingLoads.add(inbox.id);
       for (const id of this.pendingLoads) {
         this.pendingLoads.delete(id);
         void this.loadCards(id);
@@ -339,28 +341,17 @@ export class DexieCollectionsDB implements CollectionsApi {
     }
   }
 
-  /**
-   * Collection metadata only; cards load on open (`loadCards`). The server wins, except for collections
-   * that still have queued changes: those keep their local state. Kept collections keep their cards and
-   * `cardsLoaded`; new ones start unloaded. The inbox loads right away (share drain, drop targets).
-   */
-  private async mergeRemoteCollections(remote: CollectionMetadata[]): Promise<void> {
-    const { collections, cards, outbox } = this.db;
-    await this.db.transaction('rw', collections, cards, outbox, async () => {
-      const locked = new Set(
-        (await outbox.toArray()).flatMap((c) => (c.fromCollectionId ? [c.collectionId, c.fromCollectionId] : [c.collectionId])),
-      );
-      const onServer = new Set(remote.map((c) => c.id));
-      const gone = (await collections.toCollection().primaryKeys()).filter((id) => !locked.has(id) && !onServer.has(id));
-      await collections.bulkDelete(gone);
-      await cards.where('collectionId').anyOf(gone).delete();
-
-      const incoming = remote.map((c, position) => ({ c, position })).filter(({ c }) => !locked.has(c.id));
-      const existing = await collections.bulkGet(incoming.map(({ c }) => c.id));
-      await collections.bulkPut(incoming.map(({ c, position }, i) => toCollectionRow(c, position, existing[i]?.cardsLoaded ?? false)));
-    });
-    const inbox = remote.find((c) => c.kind === 'INBOX');
-    if (inbox) void this.loadCards(inbox.id);
+  /** Pulls every page of changes since the watermark; `applyDelta` stores each page with its new watermark. */
+  private async pullChanges(): Promise<void> {
+    const { collections, cards, outbox, meta } = this.db;
+    let hasMore = true;
+    while (hasMore) {
+      const page = await firstValueFrom(this.remote.changes(await readWatermark(this.db)).pipe(timeout(SYNC_REQUEST_TIMEOUT_MS)));
+      const unloaded = await this.db.transaction('rw', collections, cards, outbox, meta, async () =>
+        applyDelta(this.db, page, lockedRows(await outbox.toArray())));
+      unloaded.forEach((id) => this.pendingLoads.add(id)); // a reset emptied them; reload after this pass
+      hasMore = page.hasMore;
+    }
   }
 }
 

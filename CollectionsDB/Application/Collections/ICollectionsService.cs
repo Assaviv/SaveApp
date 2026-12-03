@@ -5,7 +5,6 @@ namespace CollectionsDB.Application.Collections;
 
 public interface ICollectionsService
 {
-    Task<List<Collection>> GetCollectionsAsync();
     Task<Collection?> GetCollectionAsync(string id);
     Task CreateCollectionAsync(Collection collection);
     Task<Collection> EnsureInboxAsync();

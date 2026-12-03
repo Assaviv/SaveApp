@@ -14,15 +14,6 @@ public sealed class CollectionsService(
 {
     private string InboxIdOfCurrentUser => InboxId.For(currentUser.UserId);
 
-    public async Task<List<Collection>> GetCollectionsAsync()
-    {
-        await EnsureInboxAsync();
-        var collections = await repository.GetCollectionsAsync();
-
-        // The inbox is pinned first; the rest keep their insertion order.
-        return collections.OrderBy(c => c.Kind == CollectionKind.INBOX ? 0 : 1).ToList();
-    }
-
     public Task<Collection?> GetCollectionAsync(string id) => repository.GetCollectionAsync(id);
 
     public Task CreateCollectionAsync(Collection collection)

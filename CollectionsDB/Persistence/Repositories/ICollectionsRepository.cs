@@ -8,7 +8,6 @@ public interface ICollectionsRepository
     public Task CreateCollectionAsync(Collection newCollection);
     public Task CreateCardAsync(string collectionId, Card newCard);
 
-    public Task<List<Collection>> GetCollectionsAsync();
     public Task<bool> CollectionExistsAsync(string collectionId);
 
     /// <summary>Creates the inbox; returns false if it already existed (e.g. a concurrent request won).</summary>

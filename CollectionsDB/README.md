@@ -101,7 +101,7 @@ erDiagram
 
 ## Sync
 
-`GET /api/Sync/changes?since=V&limit=500` returns what changed for the user after version `V`: collections (`CollectionMetadataResponse`, no `cards` field), cards (a flat list, each with its `collectionId`) and deletions (`tombstones`), each with its `version`. The three tables share one counter, so the rows merge into one list in version order, cut at `limit`. `since=0` is a reset: the current counter and every collection, no cards: those load per collection on first open (`GET api/Collections/{id}`).
+`GET /api/Sync/changes?since=V&limit=500` returns what changed for the user after version `V`: collections (`CollectionMetadataResponse`, no `cards` field), cards (a flat list, each with its `collectionId`) and deletions (`tombstones`), each with its `version`. The three tables share one counter, so the rows merge into one list in version order, cut at `limit`. `since=0` is a reset: the current counter and every collection, no cards: those load per collection on first open (`GET api/Collections/{id}`). This is the only way a client lists collections (`GET api/Collections` was removed); its sync pass pulls these pages after uploading its outbox.
 
 ```mermaid
 sequenceDiagram
@@ -144,7 +144,7 @@ Collection and card responses carry `version`.
 
 | Method | Route | Notes |
 |---|---|---|
-| GET | `/api/Collections` | The current user's collections as metadata only (`CollectionMetadataResponse`, no `cards` field). The inbox comes first, and each collection has a `kind`. A client loads a collection's cards with `GET {id}` when it is first opened. |
+| GET | `/api/Sync/changes?since=V&limit=500` | Delta sync (see [Sync](#sync)). There is no collection list endpoint: clients get collection metadata (each with its `kind`) from `since=0` and from later deltas. |
 | GET / PUT / DELETE | `/api/Collections/{id}` | `id` must be 36 characters. GET returns all of the collection's cards in `(Rank, Id)` order; a client uses it to load a collection the first time it is opened (no paging). PUT creates the collection if it is missing (upsert). |
 | POST | `/api/Collections` | Create a collection. The client supplies the `id`. Idempotent: an existing `id` is a no-op, so outbox replays never fail. |
 | POST / PUT / DELETE | `/api/Collections/{id}/Cards` | DELETE takes the body `{ cardId }`. POST is idempotent on the card `id` and stores the client's `rank`. PUT updates content only and keeps the card's `Rank`. |
