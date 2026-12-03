@@ -122,6 +122,7 @@ public sealed class CollectionsDBContext : DbContext
             e.Property(t => t.EntityId).HasColumnName("entity_id").IsRequired();
             e.Property(t => t.CollectionId).HasColumnName("collection_id");
             e.Property(t => t.Version).HasColumnName("version");
+            e.Property(t => t.DeletedAt).HasColumnName("deleted_at").HasDefaultValueSql("now()").ValueGeneratedOnAdd();
             e.Property<string>(UserIdProperty).IsRequired();
             e.HasIndex(UserIdProperty, nameof(Tombstone.Version));
             e.HasQueryFilter(t => EF.Property<string>(t, UserIdProperty) == CurrentUserId);

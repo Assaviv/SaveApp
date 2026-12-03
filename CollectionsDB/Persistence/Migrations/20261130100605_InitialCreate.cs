@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using Pgvector;
@@ -45,6 +46,7 @@ namespace CollectionsDB.Persistence.Migrations
                     entity_id = table.Column<string>(type: "text", nullable: false),
                     collection_id = table.Column<string>(type: "text", nullable: true),
                     version = table.Column<long>(type: "bigint", nullable: false),
+                    deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()"),
                     UserId = table.Column<string>(type: "text", nullable: false)
                 },
                 constraints: table =>
@@ -133,7 +135,8 @@ namespace CollectionsDB.Persistence.Migrations
             // Invisible to EF: per-user counter, plus triggers that stamp versions and write tombstones.
             // The counter row lock serializes one user's writes until commit, so commit order = version order.
             migrationBuilder.Sql("""
-                CREATE TABLE user_versions (user_id text PRIMARY KEY, version bigint NOT NULL);
+                -- purged_before: highest tombstone version the purge job deleted; a client syncing from below it must reset.
+                CREATE TABLE user_versions (user_id text PRIMARY KEY, version bigint NOT NULL, purged_before bigint NOT NULL DEFAULT 0);
 
                 CREATE FUNCTION next_user_version(uid text) RETURNS bigint LANGUAGE sql AS $$
                     INSERT INTO user_versions (user_id, version) VALUES (uid, 1)

@@ -7,8 +7,8 @@
 | 03 | [Changes endpoint](03-changes-endpoint.md) | Backend API | 01 | ✅ Done | [#39](https://github.com/Assaviv/SaveApp/pull/39) |
 | 04 | [Client data-access cleanup](04-client-data-access-cleanup.md) | Client | – | ✅ Done | [#40](https://github.com/Assaviv/SaveApp/pull/40) |
 | 05 | [Load a collection on open](05-load-collection-on-open.md) | Client + API | 02, 04 | ✅ Done | [#41](https://github.com/Assaviv/SaveApp/pull/41) |
-| 06 | [Delta sync](06-delta-sync.md) | Client + API | 03, 05 | 🟨 In review | [#42](https://github.com/Assaviv/SaveApp/pull/42) |
-| 07 | [Tombstone vacuum](07-tombstone-vacuum.md) | Backend | 06 | ⏸ Deferred | |
+| 06 | [Delta sync](06-delta-sync.md) | Client + API | 03, 05 | ✅ Done | [#42](https://github.com/Assaviv/SaveApp/pull/42) |
+| 07 | [Tombstone vacuum](07-tombstone-vacuum.md) | Backend | 06 | 🟨 In review | [#43](https://github.com/Assaviv/SaveApp/pull/43) |
 | 08 | [Split client models](08-split-client-models.md) | Client | 06 | ⬜ Not started | |
 
 Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred
