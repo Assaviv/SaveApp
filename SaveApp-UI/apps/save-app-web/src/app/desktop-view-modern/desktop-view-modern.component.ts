@@ -8,6 +8,7 @@ import { NavItem, NavTabsComponent, ThemeService } from '@save-app/ui';
 import { CardsViewComponent } from '@save-app/feature-cards';
 import { InputHostComponent } from '@save-app/feature-inputs';
 import { VectorSearchComponent } from '@save-app/feature-chat';
+import { SettingsComponent } from '@save-app/feature-settings';
 import { NavbarComponent } from '../navbar/navbar.component';
 import { CollectionAnalyticsComponent } from '../collection-analytics/collection-analytics.component';
 import { SideBarView } from '../types';
@@ -24,6 +25,7 @@ import { SideBarView } from '../types';
     VectorSearchComponent,
     InputHostComponent,
     NavTabsComponent,
+    SettingsComponent,
   ],
   templateUrl: './desktop-view-modern.component.html',
   styleUrl: './desktop-view-modern.component.scss',

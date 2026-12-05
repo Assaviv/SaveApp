@@ -8,6 +8,7 @@ import { DATA_ACCESS_CONFIG, provideDataAccess } from '@save-app/data-access';
 import { environment } from '../environments/environments';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { authInterceptor, AuthService, KEYCLOAK_CONFIG } from '@save-app/feature-security';
+import { provideSettings } from '@save-app/feature-settings';
 import { ShareInboxService } from './share/share-inbox.service';
 
 export const appConfig: ApplicationConfig = {
@@ -40,5 +41,6 @@ export const appConfig: ApplicationConfig = {
       deps: [AuthService],
     },
     { provide: CardCreator, useExisting: SelectedCollectionCardCreator },
+    provideSettings({ sections: ['account', 'waves', 'appearance'] }),
   ],
 };

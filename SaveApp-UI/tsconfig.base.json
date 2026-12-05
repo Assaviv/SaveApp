@@ -24,6 +24,7 @@
       "@save-app/models": ["./libs/shared/models/src/index.ts"],
       "@save-app/ui": ["./libs/ui/src/index.ts"],
       "@save-app/feature-security": ["./libs/feature-security/src/index.ts"],
+      "@save-app/feature-settings": ["./libs/feature-settings/src/index.ts"],
       "assert": ["./node_modules/assert"],
       "crypto": ["./node_modules/crypto-browserify"],
       "http": ["./node_modules/stream-http"],

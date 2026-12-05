@@ -30,6 +30,13 @@
   border-right: 1px solid var(--app-panel, #996633);
 }
 
+.settings {
+  flex-direction: column;
+  padding: 1rem;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
 .panel-hidden {
   display: none !important;
 }
