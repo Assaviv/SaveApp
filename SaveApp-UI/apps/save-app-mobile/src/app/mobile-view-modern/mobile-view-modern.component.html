@@ -35,16 +35,7 @@
       <ng-template #analyticsLogin><save-app-login-required feature="analytics" /></ng-template>
     </section>
 
-    <save-app-mobile-settings *ngSwitchCase="'settings'" class="panel"
-      [hasAccess]="auth.hasAccess"
-      [username]="auth.username"
-      [wavesEnabled]="wavesEnabled()"
-      [selectedTheme]="theme.bgcolor()"
-      [themes]="themes"
-      (signIn)="login()"
-      (signOut)="logout()"
-      (wavesChanged)="setWavesEnabled($event)"
-      (themeChanged)="setTheme($event)"/>
+    <save-app-settings *ngSwitchCase="'settings'" class="panel" />
 
     </div>
   </section>

@@ -17,6 +17,7 @@ flowchart TD
         FIN[feature-inputs]
         FCHAT["feature-chat<br/>RAG chat (SSE via fetch)"]
         FSEC["feature-security<br/>Keycloak AuthService + interceptor"]
+        FSET["feature-settings<br/>settings panel, per-app sections"]
     end
 
     UI["ui<br/>shared components, ThemeService"]
@@ -29,11 +30,14 @@ flowchart TD
     FCARD --> UI & DA
     FIN --> FCOL & DA
     FCHAT --> FSEC & DA
+    FSET --> FSEC & UI
     UI & DA --> M
     DA -->|"HTTP /api"| GW[SaveAppGateway]
 ```
 
 Both apps use every library. `feature-security` doesn't depend on any other library. Libraries are imported through the `@save-app/*` aliases defined in `tsconfig.base.json`.
+
+**Settings (`feature-settings`).** One `<save-app-settings>` panel for both apps (mobile Settings tab, desktop Settings side panel). Each app picks its sections with `provideSettings({ sections })` in `app.config.ts`; the panel renders them in that order. Sections: `account` (sign in/out), `waves` (mobile only: the desktop has no wave background), `appearance` (theme picker, `ThemeService`). Non-theme preferences live in `SettingsPreferences` (signals backed by localStorage, e.g. `wavesEnabled`). To add a setting: add a `SettingsSection`, a `@case` in the template, and list it in the apps that support it.
 
 ## Data models (`libs/shared/models`)
 

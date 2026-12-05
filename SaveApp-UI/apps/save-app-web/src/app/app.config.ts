@@ -8,6 +8,7 @@ import { environment } from '../environments/environment';
 import { CardCreator, SelectedCollectionCardCreator } from '@save-app/feature-inputs';
 import { DATA_ACCESS_CONFIG, provideDataAccess } from '@save-app/data-access';
 import { authInterceptor, AuthService, KEYCLOAK_CONFIG } from '@save-app/feature-security';
+import { provideSettings } from '@save-app/feature-settings';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -18,6 +19,8 @@ export const appConfig: ApplicationConfig = {
       useValue: environment.auth,
     },
     { provide: CardCreator, useExisting: SelectedCollectionCardCreator },
+    // Desktop has no wave background, so no waves toggle.
+    provideSettings({ sections: ['account', 'appearance'] }),
     {
       provide: APP_INITIALIZER,
       useFactory: (authService: AuthService) => () => authService.init(),

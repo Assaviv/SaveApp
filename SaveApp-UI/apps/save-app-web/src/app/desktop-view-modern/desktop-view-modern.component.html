@@ -25,6 +25,10 @@
     [class.panel-hidden]="activeSidePanel !== 'search'"
   />
 
+  <div *ngIf="activeSidePanel === 'settings'" class="collections settings">
+    <save-app-settings />
+  </div>
+
   <!-- Input container -->
   <save-app-input-host class="input"/>
 
