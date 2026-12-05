@@ -7,9 +7,9 @@ export interface MobileNavItem {
 }
 
 export const MOBILE_NAV_ITEMS: MobileNavItem[] = [
-  { id: 'collections', label: 'Collections', icon: 'icons/data-collection.png' },
-  { id: 'cards', label: 'Cards', icon: 'icons/flash-card.png' },
-  { id: 'search', label: 'Search', icon: 'icons/ai-search.png' },
-  { id: 'analytics', label: 'Analytics', icon: 'icons/data-analytics.png' },
-  { id: 'settings', label: 'Settings', icon: 'icons/gear.png' },
+  { id: 'collections', label: 'Collections', icon: 'icons/data-collection.webp' },
+  { id: 'cards', label: 'Cards', icon: 'icons/flash-card.webp' },
+  { id: 'search', label: 'Search', icon: 'icons/ai-search.webp' },
+  { id: 'analytics', label: 'Analytics', icon: 'icons/data-analytics.webp' },
+  { id: 'settings', label: 'Settings', icon: 'icons/gear.webp' },
 ];

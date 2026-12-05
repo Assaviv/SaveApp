@@ -354,7 +354,7 @@
   background: linear-gradient(135deg, #f4f0e9 50%, #171918 50%);
 }
 
-img[src^='icons/']:not([src$='/bot.png']):not([src$='/data-analytics.png']):not([src$='/data-collection.png']):not([src$='/ai-search.png']):not([src$='/gear.png']),
-img[src*='/icons/']:not([src$='/bot.png']):not([src$='/data-analytics.png']):not([src$='/data-collection.png']):not([src$='/ai-search.png']):not([src$='/gear.png']) {
+img[src^='icons/']:not([src$='/bot.webp']):not([src$='/data-analytics.webp']):not([src$='/data-collection.webp']):not([src$='/ai-search.webp']):not([src$='/gear.webp']),
+img[src*='/icons/']:not([src$='/bot.webp']):not([src$='/data-analytics.webp']):not([src$='/data-collection.webp']):not([src$='/ai-search.webp']):not([src$='/gear.webp']) {
   filter: var(--app-icon-filter, none);
 }

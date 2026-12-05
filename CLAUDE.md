@@ -82,7 +82,7 @@ npx nx test <project> --testFile=<file.spec.ts>
 npx nx lint <project>
 npx nx build save-app-mobile && npx cap sync android   # run cap from apps/save-app-mobile
 ```
-Nx projects: `save-app-web`, `save-app-mobile`, `data-access`, `feature-cards`, `feature-chat`, `feature-collections`, `feature-inputs`, `feature-security`, `feature-settings`, `ui`. `libs/shared/models` (`@save-app/models`) is only a tsconfig path alias with no `project.json`.
+Nx projects: `save-app-web`, `save-app-mobile`, `data-access`, `feature-cards`, `feature-chat`, `feature-collections`, `feature-inputs`, `feature-security`, `feature-settings`, `ui`. `libs/shared/models` (`@save-app/models`) is only a tsconfig path alias with no `project.json`. `libs/shared/assets` holds the WebP images (`bookmark.webp`, `icons/*.webp`) shared by both apps: each app's build copies it to the site root next to its own `public/`. Add images there as `.webp`, not to an app's `public/`.
 
 Formatting: Prettier with `singleQuote: true`.
 

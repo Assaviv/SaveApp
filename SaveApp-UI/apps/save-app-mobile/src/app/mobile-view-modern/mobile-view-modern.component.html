@@ -31,7 +31,7 @@
     <save-app-vector-search *ngSwitchCase="'search'" class="panel search-panel" [class.waves-enabled]="wavesEnabled()" />
 
     <section *ngSwitchCase="'analytics'" class="panel feature-panel">
-      <ng-container *ngIf="auth.hasAccess; else analyticsLogin"><img src="icons/data-analytics.png" alt="" /><h2>Collection analytics</h2><p>Analytics is coming soon.</p></ng-container>
+      <ng-container *ngIf="auth.hasAccess; else analyticsLogin"><img src="icons/data-analytics.webp" alt="" /><h2>Collection analytics</h2><p>Analytics is coming soon.</p></ng-container>
       <ng-template #analyticsLogin><save-app-login-required feature="analytics" /></ng-template>
     </section>
 

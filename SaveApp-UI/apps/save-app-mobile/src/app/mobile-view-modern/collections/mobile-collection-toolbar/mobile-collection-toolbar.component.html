@@ -1,8 +1,8 @@
 <div class="collections-toolbar" role="group" aria-label="Collection tools">
-  <button class="toolbar-button add-button" type="button" aria-label="Create collection" title="Create collection" [attr.aria-expanded]="createFormOpen" (click)="createToggle.emit()"><img src="icons/add.png" alt="" /></button>
-  <label class="search-box"><img src="icons/search.png" alt="" /><input type="search" placeholder="Search collections" aria-label="Search collections" [value]="searchQuery" (input)="searchChange.emit($any($event.target).value)" /></label>
+  <button class="toolbar-button add-button" type="button" aria-label="Create collection" title="Create collection" [attr.aria-expanded]="createFormOpen" (click)="createToggle.emit()"><img src="icons/add.webp" alt="" /></button>
+  <label class="search-box"><img src="icons/search.webp" alt="" /><input type="search" placeholder="Search collections" aria-label="Search collections" [value]="searchQuery" (input)="searchChange.emit($any($event.target).value)" /></label>
   <div class="toolbar-actions">
-    <button class="toolbar-button" type="button" [class.active]="editMode" [attr.aria-pressed]="editMode" aria-label="Edit collections" title="Edit collections" (click)="editToggle.emit()"><img src="icons/edit.png" alt="" /></button>
-    <button class="toolbar-button" type="button" aria-label="Sync collections" title="Sync collections" [disabled]="syncDisabled" (click)="sync.emit()"><img src="icons/sync.png" alt="" /></button>
+    <button class="toolbar-button" type="button" [class.active]="editMode" [attr.aria-pressed]="editMode" aria-label="Edit collections" title="Edit collections" (click)="editToggle.emit()"><img src="icons/edit.webp" alt="" /></button>
+    <button class="toolbar-button" type="button" aria-label="Sync collections" title="Sync collections" [disabled]="syncDisabled" (click)="sync.emit()"><img src="icons/sync.webp" alt="" /></button>
   </div>
 </div>

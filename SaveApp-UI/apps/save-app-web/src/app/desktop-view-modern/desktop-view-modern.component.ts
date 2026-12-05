@@ -37,10 +37,10 @@ export class DesktopViewModernComponent {
 
   activeSidePanel: SideBarView = 'collections';
   readonly navItems: NavItem<SideBarView>[] = [
-    { id: 'collections', label: 'Collections', icon: 'icons/data-collection.png' },
-    { id: 'analytics', label: 'analytics', icon: 'icons/data-analytics.png' },
-    { id: 'search', label: 'Search', icon: 'icons/ai-search.png' },
-    { id: 'settings', label: 'Settings', icon: 'icons/gear.png' },
+    { id: 'collections', label: 'Collections', icon: 'icons/data-collection.webp' },
+    { id: 'analytics', label: 'analytics', icon: 'icons/data-analytics.webp' },
+    { id: 'search', label: 'Search', icon: 'icons/ai-search.webp' },
+    { id: 'settings', label: 'Settings', icon: 'icons/gear.webp' },
   ];
 
   readonly genericCollections = this.facade.collectionList$;
