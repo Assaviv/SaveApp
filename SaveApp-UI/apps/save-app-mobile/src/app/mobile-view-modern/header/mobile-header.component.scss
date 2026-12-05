@@ -4,6 +4,6 @@
 .logo { width:1.2rem; height:1.2rem; flex:0 0 auto; background:var(--app-navbar-text); mask:url('/bookmark.png') center / contain no-repeat; -webkit-mask:url('/bookmark.png') center / contain no-repeat; }
 .top-actions { display:flex; align-items:center; gap:.65rem; }
 .username { max-width:8rem; overflow:hidden; color:var(--app-navbar-text); font-size:.82rem; text-overflow:ellipsis; white-space:nowrap; }
-.sync-status { width:.85rem; height:.85rem; background:var(--app-accent-text); mask:url('/icons/no-cloud.png') center / contain no-repeat; -webkit-mask:url('/icons/no-cloud.png') center / contain no-repeat; }
+.sync-status { width:.85rem; height:.85rem; background:var(--primary,#d97745); mask:url('/icons/no-cloud.png') center / contain no-repeat; -webkit-mask:url('/icons/no-cloud.png') center / contain no-repeat; }
 .account-button { min-width:2.5rem; min-height:2.5rem; border:0; border-radius:50%; background:var(--app-card-surface); color:var(--app-navbar-text); font-size:1.25rem; cursor:pointer; }
 .sign-in { width:auto; padding:0 .8rem; border-radius:999px; background:var(--app-button-background); color:var(--app-button-text); font-size:.88rem; font-weight:650; }
