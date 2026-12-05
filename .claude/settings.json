@@ -22,8 +22,6 @@
       "Edit(**/secrets.json)",
       "Edit(**/secrets/**)",
 
-      "Read(**/node_modules/**)",
-
       "Read(**/.idea/**)",
 
       "Read(**/bin/**)",
