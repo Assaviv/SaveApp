@@ -27,8 +27,8 @@
   flex: 0 0 auto;
   margin-left: 0.75rem;
   background-color: var(--app-navbar-text, black);
-  mask: url('/bookmark.png') center / contain no-repeat;
-  -webkit-mask: url('/bookmark.png') center / contain no-repeat;
+  mask: url('/bookmark.webp') center / contain no-repeat;
+  -webkit-mask: url('/bookmark.webp') center / contain no-repeat;
 }
 
 .right-controls {
@@ -83,8 +83,8 @@
   height: 1rem;
   padding: 0.2rem;
   background-color: var(--primary, #d97745);
-  mask: url('/icons/no-cloud.png') center / contain no-repeat;
-  -webkit-mask: url('/icons/no-cloud.png') center / contain no-repeat;
+  mask: url('/icons/no-cloud.webp') center / contain no-repeat;
+  -webkit-mask: url('/icons/no-cloud.webp') center / contain no-repeat;
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 35%));
 }
 

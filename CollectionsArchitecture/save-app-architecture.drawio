@@ -1,0 +1,710 @@
+<mxfile host="Electron" agent="Claude Code" pages="4">
+  <diagram id="p0" name="High-level architecture">
+    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1600" pageHeight="1300" math="0" shadow="0" adaptiveColors="auto">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c1" parent="1" style="text;html=1;fontSize=22;fontStyle=1;align=left;verticalAlign=middle;" value="Save App (Collections) – High-level architecture" vertex="1">
+          <mxGeometry height="40" width="900" x="20" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontSize=13;" value="User" vertex="1">
+          <mxGeometry height="80" width="40" x="40" y="310" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" parent="1" style="swimlane;html=1;startSize=30;rounded=1;arcSize=4;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=14;swimlaneFillColor=#ffffff;" value="Clients" vertex="1">
+          <mxGeometry height="460" width="260" x="150" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" parent="c3" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;arcSize=10;strokeWidth=2;" value="&lt;b&gt;Web app&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;Angular (desktop browser)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="75" width="200" x="30" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c5" parent="c3" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;arcSize=10;strokeWidth=2;" value="&lt;b&gt;Android app&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;Angular + Capacitor&lt;br&gt;share sheet → inbox&lt;/font&gt;" vertex="1">
+          <mxGeometry height="85" width="200" x="30" y="145" as="geometry" />
+        </mxCell>
+        <mxCell id="c6" parent="c3" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="&lt;b&gt;On-device store&lt;/b&gt;&lt;br&gt;IndexedDB (Dexie)&lt;br&gt;offline cache + outbox&lt;br&gt;+ sync watermark&lt;br&gt;&lt;i&gt;both apps, delta-synced in background&lt;/i&gt;" vertex="1">
+          <mxGeometry height="140" width="200" x="30" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="c7" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=13;arcSize=10;strokeWidth=2;" value="&lt;b&gt;Keycloak&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;identity provider (OIDC)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="80" width="220" x="520" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="c8" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;arcSize=10;strokeWidth=2;" value="&lt;b&gt;API Gateway&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;Spring Cloud Gateway&lt;br&gt;validates JWT, adds user identity&lt;/font&gt;" vertex="1">
+          <mxGeometry height="90" width="220" x="520" y="305" as="geometry" />
+        </mxCell>
+        <mxCell id="c9" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;arcSize=10;strokeWidth=2;" value="&lt;b&gt;Collections Service&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;ASP.NET Core&lt;br&gt;collections, cards, delta sync, RAG search&lt;/font&gt;" vertex="1">
+          <mxGeometry height="90" width="230" x="860" y="305" as="geometry" />
+        </mxCell>
+        <mxCell id="c10" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=12;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="&lt;b&gt;Postgres + pgvector&lt;/b&gt;&lt;br&gt;data + embeddings" vertex="1">
+          <mxGeometry height="100" width="200" x="1230" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="c11" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;arcSize=10;strokeWidth=2;" value="&lt;b&gt;Ollama&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;local LLM + embedding model&lt;/font&gt;" vertex="1">
+          <mxGeometry height="80" width="200" x="1230" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="c12" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;arcSize=10;strokeWidth=2;dashed=1;" value="&lt;b&gt;Aspire AppHost&lt;/b&gt; – starts every service locally &amp;nbsp;·&amp;nbsp; &lt;b&gt;Aspire dashboard&lt;/b&gt; – OpenTelemetry traces, metrics, logs" vertex="1">
+          <mxGeometry height="50" width="1280" x="150" y="640" as="geometry" />
+        </mxCell>
+        <mxCell id="c13" edge="1" parent="1" source="c2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;edgeStyle=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="c3" value="uses">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c14" edge="1" parent="1" source="c3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;edgeStyle=none;strokeColor=#b85450;exitX=1;exitY=0.087;entryX=0;entryY=0.5;" target="c7" value="sign in (OIDC)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c15" edge="1" parent="1" source="c3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;edgeStyle=none;strokeWidth=2;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="c8" value="HTTPS /api&lt;br&gt;+ JWT">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c16" edge="1" parent="1" source="c8" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;edgeStyle=none;strokeColor=#b85450;dashed=1;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" target="c7" value="verify JWT (JWKS)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c17" edge="1" parent="1" source="c8" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;edgeStyle=none;strokeWidth=2;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="c9" value="proxy +&lt;br&gt;X-Profile">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c18" edge="1" parent="1" source="c9" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;strokeWidth=2;exitX=1;exitY=0.25;entryX=0;entryY=0.5;" target="c10" value="data + vector search">
+          <mxGeometry relative="1" x="0.541" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c19" edge="1" parent="1" source="c9" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;strokeWidth=2;exitX=1;exitY=0.75;entryX=0;entryY=0.5;" target="c11" value="embeddings + answers">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="p1" name="Architecture">
+    <mxGraphModel dx="2049" dy="1222" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1300" math="0" shadow="0" adaptiveColors="auto">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c20" parent="1" style="text;html=1;fontSize=22;fontStyle=1;align=left;verticalAlign=middle;" value="Save App (Collections) – System architecture" vertex="1">
+          <mxGeometry height="40" width="900" x="20" as="geometry" />
+        </mxCell>
+        <mxCell id="c21" parent="1" style="swimlane;html=1;startSize=30;rounded=1;arcSize=4;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=14;swimlaneFillColor=#ffffff;" value="SaveApp-UI  (Nx 19 · Angular 18 · Capacitor 8)" vertex="1">
+          <mxGeometry height="420" width="1180" x="20" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="c22" parent="c21" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;save-app-web&lt;/b&gt;&lt;br&gt;Desktop view&lt;br&gt;https :4200&lt;br&gt;env per build config&lt;br&gt;(local / aspire)" vertex="1">
+          <mxGeometry height="95" width="190" x="20" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c23" parent="c21" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;save-app-mobile&lt;/b&gt;&lt;br&gt;mobile-view-modern/*&lt;br&gt;ShareInboxService&lt;br&gt;sign-in → SYNC_ACTIVE → sync&lt;br&gt;env → Tailscale host" vertex="1">
+          <mxGeometry height="95" width="190" x="20" y="155" as="geometry" />
+        </mxCell>
+        <mxCell id="c24" parent="c21" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;Android native&lt;/b&gt; (Java)&lt;br&gt;ShareReceiverActivity&lt;br&gt;→ ShareQueue (SharedPreferences)&lt;br&gt;ShareInbox plugin&lt;br&gt;(getPending / remove)&lt;br&gt;&lt;i&gt;never calls the API&lt;/i&gt;" vertex="1">
+          <mxGeometry height="135" width="190" x="20" y="265" as="geometry" />
+        </mxCell>
+        <mxCell id="c25" parent="c21" style="swimlane;html=1;startSize=30;rounded=1;arcSize=4;fillColor=#f0f6ff;strokeColor=#6c8ebf;fontStyle=1;fontSize=14;swimlaneFillColor=#ffffff;" value="Shared libs  (@save-app/*)" vertex="1">
+          <mxGeometry height="365" width="720" x="230" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="c26" parent="c25" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;data-access&lt;/b&gt;&lt;br&gt;CollectionsFacade (inbox$ pinned, loadCards, moveCard, reorderCards, syncNow)&lt;br&gt;CollectionsApi → &lt;b&gt;DexieCollectionsDB&lt;/b&gt;: snapshot + outbox; sync pass = push outbox, then pull Sync/changes while hasMore&lt;br&gt;&lt;b&gt;apply-changes.ts&lt;/b&gt;: applyDelta, applyCollectionCards&lt;br&gt;&lt;b&gt;sync-active.ts&lt;/b&gt;: SYNC_ACTIVE = signed in (or auth off) &amp;amp;&amp;amp; online&lt;br&gt;CollectionsDB: HTTP client only · rank.ts · sync-utils.ts" vertex="1">
+          <mxGeometry height="130" width="450" x="255" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="c27" parent="c25" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;feature-security&lt;/b&gt;&lt;br&gt;AuthService (keycloak-js)&lt;br&gt;web: check-sso&lt;br&gt;native: com.aviv.saveapp:/auth + Browser, secure storage, offline_access&lt;br&gt;authInterceptor (Bearer)" vertex="1">
+          <mxGeometry height="130" width="225" x="15" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="c28" parent="c25" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;feature-cards&lt;/b&gt;&lt;br&gt;cardToComponentMap&lt;br&gt;(display per CardType)" vertex="1">
+          <mxGeometry height="75" width="165" x="15" y="185" as="geometry" />
+        </mxCell>
+        <mxCell id="c29" parent="c25" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;feature-inputs&lt;/b&gt;&lt;br&gt;inputToComponentMap&lt;br&gt;(input per CardType)" vertex="1">
+          <mxGeometry height="75" width="165" x="195" y="185" as="geometry" />
+        </mxCell>
+        <mxCell id="c30" parent="c25" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;feature-collections&lt;/b&gt;&lt;br&gt;desktop views&lt;br&gt;CollectionSelectionService" vertex="1">
+          <mxGeometry height="75" width="165" x="375" y="185" as="geometry" />
+        </mxCell>
+        <mxCell id="c31" parent="c25" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;feature-chat&lt;/b&gt;&lt;br&gt;vector-search UI&lt;br&gt;fetch() SSE stream&lt;br&gt;(CapacitorWebFetch on mobile)" vertex="1">
+          <mxGeometry height="82" width="150" x="555" y="185" as="geometry" />
+        </mxCell>
+        <mxCell id="c32" parent="c25" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;ui&lt;/b&gt;&lt;br&gt;presentational components&lt;br&gt;ThemeService" vertex="1">
+          <mxGeometry height="70" width="165" x="15" y="275" as="geometry" />
+        </mxCell>
+        <mxCell id="c33" parent="c25" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;shared/models&lt;/b&gt;&lt;br&gt;(tsconfig alias only)&lt;br&gt;Card, CardType, Collection" vertex="1">
+          <mxGeometry height="70" width="165" x="195" y="275" as="geometry" />
+        </mxCell>
+        <mxCell id="c35" parent="c25" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;" value="CardType enum order must match backend CardType / CardTypeContract (sent as a number):&lt;br&gt;SUBJECT, STORY, KEY_VALUE, CHECKBOX, LINK, IMAGE" vertex="1">
+          <mxGeometry height="70" width="330" x="375" y="275" as="geometry" />
+        </mxCell>
+        <mxCell id="c34" parent="c21" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" value="&lt;b&gt;IndexedDB&lt;/b&gt;&lt;br&gt;Dexie DB &#39;CollectionsUI&#39;&lt;br&gt;collections · cards&lt;br&gt;outbox · meta (watermark)" vertex="1">
+          <mxGeometry height="110" width="190" x="970" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c36" parent="c21" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;" value="&lt;b&gt;Known bug&lt;/b&gt;: Dexie DB + outbox are not tied to a user; switching users on a device mixes data." vertex="1">
+          <mxGeometry height="90" width="190" x="970" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="c37" edge="1" parent="c21" source="c26" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;edgeStyle=none;exitX=1;exitY=0.27;entryX=0;entryY=0.5;" target="c34" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c38" edge="1" parent="c21" source="c24" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;dashed=1;" target="c23" value="shared text">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c39" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;Keycloak&lt;/b&gt;  :8443&lt;br&gt;realm &lt;b&gt;save-app&lt;/b&gt;&lt;br&gt;clients: save-app-ui, save-app-mobile&lt;br&gt;import Realms/save-app-realm.json&lt;br&gt;JWKS for token validation&lt;br&gt;KC_TRACING_* via WithKeycloakTelemetry()" vertex="1">
+          <mxGeometry height="130" width="260" x="1260" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="c40" parent="1" style="swimlane;html=1;startSize=30;rounded=1;arcSize=4;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=14;swimlaneFillColor=#ffffff;" value="SaveAppGateway  (Spring Boot 4.1 · Spring Cloud Gateway WebFlux · Java 25)  :8000" vertex="1">
+          <mxGeometry height="140" width="1180" x="20" y="540" as="geometry" />
+        </mxCell>
+        <mxCell id="c41" parent="c40" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;SecurityConfig&lt;/b&gt;&lt;br&gt;OAuth2 resource server&lt;br&gt;JWT vs Keycloak JWKS&lt;br&gt;allowed issuers list" vertex="1">
+          <mxGeometry height="80" width="250" x="20" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c42" parent="c40" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;ProfileHeaderFilter&lt;/b&gt;&lt;br&gt;strip client X-Profile&lt;br&gt;set X-Profile: {id: sub, name}" vertex="1">
+          <mxGeometry height="80" width="250" x="300" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c43" parent="c40" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;Route /api/**&lt;/b&gt; → backend&lt;br&gt;CORS (globalcors + app.cors.allowed-origins)&lt;br&gt;APP_SECURITY_ENABLED=false → removes X-Profile" vertex="1">
+          <mxGeometry height="80" width="330" x="580" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c44" parent="c40" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;AuthProperties&lt;/b&gt;&lt;br&gt;profile &#39;dev&#39; trusts certs/keycloak-dev.pem" vertex="1">
+          <mxGeometry height="80" width="220" x="940" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c45" edge="1" parent="c40" source="c41" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c42" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c46" edge="1" parent="c40" source="c42" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c43" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c47" parent="1" style="swimlane;html=1;startSize=30;rounded=1;arcSize=4;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;fontSize=14;swimlaneFillColor=#ffffff;" value="CollectionsService  (CollectionsDB/ · ASP.NET Core 10 · EF Core + Npgsql + pgvector · OllamaSharp)" vertex="1">
+          <mxGeometry height="450" width="1180" x="20" y="750" as="geometry" />
+        </mxCell>
+        <mxCell id="c48" parent="c47" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;Api/Controllers&lt;/b&gt;&lt;br&gt;&lt;b&gt;CollectionsController&lt;/b&gt; api/Collections&lt;br&gt;GET {id} (all cards) · POST · PUT {id} · DELETE {id}&lt;br&gt;(metadata only, no list endpoint)&lt;br&gt;POST/PUT/DELETE {id}/Cards&lt;br&gt;POST {id}/Cards/{cardId}/move {rank}&lt;br&gt;&lt;b&gt;SyncController&lt;/b&gt; api/Sync&lt;br&gt;GET changes?since=V&amp;amp;limit=500&lt;br&gt;&lt;b&gt;RAGController&lt;/b&gt; api/RAG&lt;br&gt;POST search (bare JSON string) → SSE" vertex="1">
+          <mxGeometry height="185" width="300" x="20" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c49" parent="c47" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;Api/Contracts + Mapping&lt;/b&gt;&lt;br&gt;DTOs ↔ domain (CollectionMapper, SyncMapper)&lt;br&gt;ChangesResponse { version, hasMore, reset, collections, cards, deleted }&lt;br&gt;SearchCardsRequestConverter" vertex="1">
+          <mxGeometry height="85" width="300" x="20" y="245" as="geometry" />
+        </mxCell>
+        <mxCell id="c50" parent="c47" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;Application&lt;/b&gt;&lt;br&gt;&lt;b&gt;CollectionsService&lt;/b&gt;: CRUD, idempotent creates, EnsureInboxAsync, embeds on create/update (failure → saved without embedding)&lt;br&gt;&lt;b&gt;SyncService&lt;/b&gt;: changes since V in one REPEATABLE READ snapshot; since=0 or &amp;lt; purged_before → reset (+ EnsureInboxAsync)&lt;br&gt;&lt;b&gt;RagService&lt;/b&gt;: embed query → nearest 3 (cosine ≤ 0.5) → stream answer&lt;br&gt;&lt;b&gt;ICurrentUser&lt;/b&gt; ← X-Profile (throws if missing)" vertex="1">
+          <mxGeometry height="185" width="380" x="345" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c51" parent="c47" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;Persistence&lt;/b&gt;&lt;br&gt;&lt;b&gt;CollectionsDBContext&lt;/b&gt;: global query filters by UserId on collections / cards / card_embeddings / tombstones; SaveChanges stamps UserId&lt;br&gt;EfCollectionsRepository · EfSyncRepository&lt;br&gt;one InitialCreate migration + raw SQL version / tombstone triggers" vertex="1">
+          <mxGeometry height="100" width="380" x="345" y="245" as="geometry" />
+        </mxCell>
+        <mxCell id="c52" parent="c47" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;Services/Embeddings&lt;/b&gt;&lt;br&gt;EmbeddingService&lt;br&gt;OpenAI-compatible /v1/embeddings&lt;br&gt;prefixes search_document: / search_query:" vertex="1">
+          <mxGeometry height="80" width="410" x="750" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c53" parent="c47" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;Services/Llm&lt;/b&gt;&lt;br&gt;OllamaCardAnswerService: streamed answer, num_ctx=4096, Llm:MaxCardChars=3000, llm.answer span, memory text = untrusted&lt;br&gt;LlmWarmupService: loads answer model at startup" vertex="1">
+          <mxGeometry height="95" width="410" x="750" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="c54" parent="c47" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;SaveApp.ServiceDefaults&lt;/b&gt;&lt;br&gt;AddServiceDefaults(): OpenTelemetry (ASP.NET Core, HttpClient, Npgsql, runtime) + /health" vertex="1">
+          <mxGeometry height="60" width="705" x="20" y="365" as="geometry" />
+        </mxCell>
+        <mxCell id="c55" parent="c47" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;Services/Sync&lt;/b&gt;&lt;br&gt;TombstonePurgeService (daily, Sync:TombstoneRetentionDays=90)&lt;br&gt;deletes old tombstones for all users (raw SQL, system job), raises user_versions.purged_before" vertex="1">
+          <mxGeometry height="80" width="410" x="750" y="250" as="geometry" />
+        </mxCell>
+        <mxCell id="c56" edge="1" parent="c47" source="c48" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c50" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c57" edge="1" parent="c47" source="c50" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c51" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c58" edge="1" parent="c47" source="c50" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c52" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c59" edge="1" parent="c47" source="c50" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c53" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c60" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=12;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="&lt;b&gt;Postgres + pgvector&lt;/b&gt;&lt;br&gt;image postgres-vector:latest&lt;br&gt;collections · cards (jsonb Value, Rank COLLATE &quot;C&quot;)&lt;br&gt;card_embeddings vector(768)&lt;br&gt;tombstones · user_versions&lt;br&gt;version triggers&lt;br&gt;+ pgAdmin" vertex="1">
+          <mxGeometry height="160" width="260" x="1260" y="930" as="geometry" />
+        </mxCell>
+        <mxCell id="c61" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;Ollama&lt;/b&gt; (persistent container + volume, CPU)&lt;br&gt;nomic-embed-text&lt;br&gt;qwen3:4b-instruct-2507-q4_K_M&lt;br&gt;KEEP_ALIVE=-1 · MAX_LOADED_MODELS=2 · NUM_PARALLEL=1" vertex="1">
+          <mxGeometry height="110" width="260" x="1260" y="760" as="geometry" />
+        </mxCell>
+        <mxCell id="c62" parent="1" style="swimlane;html=1;startSize=30;rounded=1;arcSize=4;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;fontSize=14;swimlaneFillColor=#ffffff;" value="SaveApp.AppHost (Aspire 17)" vertex="1">
+          <mxGeometry height="260" width="260" x="1260" y="260" as="geometry" />
+        </mxCell>
+        <mxCell id="c63" parent="c62" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="Starts: postgres, pgAdmin, ollama, collections-service, keycloak, gateway (./gradlew bootRun, profile dev), save-app-web (nx serve -c aspire, no npm install)&lt;br&gt;&lt;br&gt;appsettings App: AuthenticationEnabled, Realm, KeycloakUrl, KeycloakPublicUrl, IsPersistent (data volumes)" vertex="1">
+          <mxGeometry height="150" width="240" x="10" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="c64" parent="c62" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;" value="&lt;b&gt;Aspire dashboard&lt;/b&gt;&lt;br&gt;OTLP traces / metrics / logs" vertex="1">
+          <mxGeometry height="50" width="240" x="10" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="c65" edge="1" parent="1" source="c25" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;edgeStyle=none;exitX=0.625;exitY=1;entryX=0.303;entryY=0;strokeWidth=2;" target="c43" value="HTTPS /api/** + Bearer &amp;lt;JWT&amp;gt;&lt;br&gt;push outbox · Sync/changes · load on open · RAG">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c66" edge="1" parent="1" source="c27" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#b85450;exitX=0.5;exitY=0;entryX=0;entryY=0.115;" target="c39" value="OIDC login / refresh">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="377" y="85" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c67" edge="1" parent="1" source="c40" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#b85450;dashed=1;exitX=1;exitY=0.5;entryX=0;entryY=0.77;" target="c39" value="JWKS">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1230" y="610" />
+              <mxPoint x="1230" y="170" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c68" edge="1" parent="1" source="c43" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;strokeWidth=2;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="c48" value="proxy + X-Profile">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="765" y="720" />
+              <mxPoint x="190" y="720" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c69" edge="1" parent="1" source="c51" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;strokeWidth=2;exitX=0.5;exitY=1;entryX=0.5;entryY=1;" target="c60" value="Npgsql / EF Core">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="555" y="1105" />
+              <mxPoint x="1390" y="1105" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c70" edge="1" parent="1" source="c52" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;edgeStyle=none;exitX=1;exitY=0.25;entryX=0;entryY=0.5;" target="c61" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c71" edge="1" parent="1" source="c53" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.16;entryX=0;entryY=0.82;" target="c61" value="chat stream">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1230" y="905" />
+              <mxPoint x="1230" y="850" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c72" edge="1" parent="1" source="c55" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;edgeStyle=none;dashed=1;exitX=1;exitY=0.5;entryX=0;entryY=0.69;" target="c60" value="purge">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c73" edge="1" parent="1" source="c54" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;dashed=1;strokeColor=#d6b656;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" target="c64" value="OTLP">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1540" y="1145" />
+              <mxPoint x="1540" y="485" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="p2" name="Data model">
+    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1600" pageHeight="1300" math="0" shadow="0" adaptiveColors="auto">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c74" parent="1" style="text;html=1;fontSize=22;fontStyle=1;align=left;verticalAlign=middle;" value="Data model – server (Postgres) and client (Dexie)" vertex="1">
+          <mxGeometry height="40" width="900" x="20" as="geometry" />
+        </mxCell>
+        <mxCell id="c75" parent="1" style="swimlane;html=1;startSize=30;rounded=1;arcSize=4;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;fontSize=14;swimlaneFillColor=#ffffff;" value="Server – Postgres (EF Core, tenant filter on UserId)" vertex="1">
+          <mxGeometry height="540" width="1160" x="20" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="c76" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;collapsible=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;rounded=1;arcSize=4;swimlaneFillColor=#ffffff;fontSize=13;" value="collections" vertex="1">
+          <mxGeometry height="206" width="400" x="40" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="c77" parent="c76" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="&lt;b&gt;PK&lt;/b&gt; Id : string(36) – client GUID / InboxId.For(userId) UUIDv5" vertex="1">
+          <mxGeometry height="22" width="400" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="c78" parent="c76" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="UserId : string (stamped by SaveChanges)" vertex="1">
+          <mxGeometry height="22" width="400" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="c79" parent="c76" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="Title : string" vertex="1">
+          <mxGeometry height="22" width="400" y="74" as="geometry" />
+        </mxCell>
+        <mxCell id="c80" parent="c76" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="Description : string" vertex="1">
+          <mxGeometry height="22" width="400" y="96" as="geometry" />
+        </mxCell>
+        <mxCell id="c81" parent="c76" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="Emoji : string = 📚" vertex="1">
+          <mxGeometry height="22" width="400" y="118" as="geometry" />
+        </mxCell>
+        <mxCell id="c82" parent="c76" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="Kind : NORMAL | INBOX (one inbox per user, pinned)" vertex="1">
+          <mxGeometry height="22" width="400" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="c83" parent="c76" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="Version : bigint – stamped by trigger" vertex="1">
+          <mxGeometry height="22" width="400" y="162" as="geometry" />
+        </mxCell>
+        <mxCell id="c84" parent="c76" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="Ordinal : bigint identity – shared order" vertex="1">
+          <mxGeometry height="22" width="400" y="184" as="geometry" />
+        </mxCell>
+        <mxCell id="c85" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;collapsible=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;rounded=1;arcSize=4;swimlaneFillColor=#ffffff;fontSize=13;" value="cards" vertex="1">
+          <mxGeometry height="228" width="400" x="490" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="c86" parent="c85" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="&lt;b&gt;PK&lt;/b&gt; Id : string" vertex="1">
+          <mxGeometry height="22" width="400" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="c87" parent="c85" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="&lt;b&gt;FK&lt;/b&gt; CollectionId → collections.Id" vertex="1">
+          <mxGeometry height="22" width="400" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="c88" parent="c85" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="UserId : string (shadow)" vertex="1">
+          <mxGeometry height="22" width="400" y="74" as="geometry" />
+        </mxCell>
+        <mxCell id="c89" parent="c85" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="Key : string" vertex="1">
+          <mxGeometry height="22" width="400" y="96" as="geometry" />
+        </mxCell>
+        <mxCell id="c90" parent="c85" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="Value : jsonb (JsonElement?)" vertex="1">
+          <mxGeometry height="22" width="400" y="118" as="geometry" />
+        </mxCell>
+        <mxCell id="c91" parent="c85" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="CardType : string enum" vertex="1">
+          <mxGeometry height="22" width="400" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="c92" parent="c85" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="IsFavorite : bool · IsArchived : bool" vertex="1">
+          <mxGeometry height="22" width="400" y="162" as="geometry" />
+        </mxCell>
+        <mxCell id="c93" parent="c85" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="Rank : string COLLATE &quot;C&quot; – sort (Rank, Id)" vertex="1">
+          <mxGeometry height="22" width="400" y="184" as="geometry" />
+        </mxCell>
+        <mxCell id="c94" parent="c85" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="Version : bigint – stamped by trigger" vertex="1">
+          <mxGeometry height="22" width="400" y="206" as="geometry" />
+        </mxCell>
+        <mxCell id="c95" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;collapsible=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;rounded=1;arcSize=4;swimlaneFillColor=#ffffff;fontSize=13;" value="card_embeddings" vertex="1">
+          <mxGeometry height="118" width="400" x="490" y="370" as="geometry" />
+        </mxCell>
+        <mxCell id="c96" parent="c95" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="&lt;b&gt;PK/FK&lt;/b&gt; CardId → cards.Id (cascade delete)" vertex="1">
+          <mxGeometry height="22" width="400" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="c97" parent="c95" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="UserId : string (shadow, indexed)" vertex="1">
+          <mxGeometry height="22" width="400" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="c98" parent="c95" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="Embedding : vector(768) – nomic-embed-text" vertex="1">
+          <mxGeometry height="22" width="400" y="74" as="geometry" />
+        </mxCell>
+        <mxCell id="c99" parent="c95" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="no vector index – exact scan per user" vertex="1">
+          <mxGeometry height="22" width="400" y="96" as="geometry" />
+        </mxCell>
+        <mxCell id="c100" edge="1" parent="1" source="c85" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;endArrow=ERmandOne;startArrow=ERmany;endFill=0;startFill=0;" target="c76" value="N : 1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c101" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;collapsible=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;rounded=1;arcSize=4;swimlaneFillColor=#ffffff;fontSize=13;" value="tombstones" vertex="1">
+          <mxGeometry height="184" width="400" x="40" y="360" as="geometry" />
+        </mxCell>
+        <mxCell id="c102" parent="c101" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="&lt;b&gt;PK&lt;/b&gt; Id : bigint" vertex="1">
+          <mxGeometry height="22" width="400" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="c103" parent="c101" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="Kind : &#39;card&#39; | &#39;collection&#39; (CHECK)" vertex="1">
+          <mxGeometry height="22" width="400" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="c104" parent="c101" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="EntityId : string" vertex="1">
+          <mxGeometry height="22" width="400" y="74" as="geometry" />
+        </mxCell>
+        <mxCell id="c105" parent="c101" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="CollectionId : string?" vertex="1">
+          <mxGeometry height="22" width="400" y="96" as="geometry" />
+        </mxCell>
+        <mxCell id="c106" parent="c101" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="UserId : string (shadow)" vertex="1">
+          <mxGeometry height="22" width="400" y="118" as="geometry" />
+        </mxCell>
+        <mxCell id="c107" parent="c101" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="Version : bigint" vertex="1">
+          <mxGeometry height="22" width="400" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="c108" parent="c101" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="DeletedAt : timestamptz = now()" vertex="1">
+          <mxGeometry height="22" width="400" y="162" as="geometry" />
+        </mxCell>
+        <mxCell id="c109" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;collapsible=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;rounded=1;arcSize=4;swimlaneFillColor=#ffffff;fontSize=13;" value="user_versions (raw SQL, not EF)" vertex="1">
+          <mxGeometry height="96" width="200" x="960" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="c110" parent="c109" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="&lt;b&gt;PK&lt;/b&gt; user_id : text" vertex="1">
+          <mxGeometry height="22" width="200" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="c111" parent="c109" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="version : bigint – per-user counter" vertex="1">
+          <mxGeometry height="22" width="200" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="c112" parent="c109" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="purged_before : bigint = 0" vertex="1">
+          <mxGeometry height="22" width="200" y="74" as="geometry" />
+        </mxCell>
+        <mxCell id="c113" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;" value="BEFORE INSERT OR UPDATE triggers stamp next_user_version() on collections / cards; AFTER DELETE triggers write tombstones (cascades included)." vertex="1">
+          <mxGeometry height="70" width="200" x="960" y="510" as="geometry" />
+        </mxCell>
+        <mxCell id="c114" edge="1" parent="1" source="c85" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;dashed=1;exitX=0;exitY=0.8;entryX=1;entryY=0.3;" target="c101" value="AFTER DELETE">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c115" edge="1" parent="1" source="c95" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;endArrow=ERmandOne;startArrow=ERzeroToOne;endFill=0;startFill=0;" target="c85" value="1 : 0..1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c116" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;collapsible=0;html=1;fillColor=#fff2cc;strokeColor=#d6b656;rounded=1;arcSize=4;swimlaneFillColor=#ffffff;fontSize=13;" value="CardType" vertex="1">
+          <mxGeometry height="162" width="200" x="960" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="c117" parent="c116" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="SUBJECT" vertex="1">
+          <mxGeometry height="22" width="200" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="c118" parent="c116" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="STORY" vertex="1">
+          <mxGeometry height="22" width="200" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="c119" parent="c116" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="KEY_VALUE" vertex="1">
+          <mxGeometry height="22" width="200" y="74" as="geometry" />
+        </mxCell>
+        <mxCell id="c120" parent="c116" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="CHECKBOX" vertex="1">
+          <mxGeometry height="22" width="200" y="96" as="geometry" />
+        </mxCell>
+        <mxCell id="c121" parent="c116" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="LINK" vertex="1">
+          <mxGeometry height="22" width="200" y="118" as="geometry" />
+        </mxCell>
+        <mxCell id="c122" parent="c116" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="IMAGE" vertex="1">
+          <mxGeometry height="22" width="200" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="c123" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;" value="Order must be identical in frontend CardType, backend CardType and CardTypeContract – it travels as a number." vertex="1">
+          <mxGeometry height="90" width="200" x="960" y="270" as="geometry" />
+        </mxCell>
+        <mxCell id="c124" parent="1" style="swimlane;html=1;startSize=30;rounded=1;arcSize=4;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=14;swimlaneFillColor=#ffffff;" value="Client – IndexedDB via Dexie 4 (DexieCollectionsDB, DB &#39;CollectionsUI&#39;)" vertex="1">
+          <mxGeometry height="260" width="1160" x="20" y="630" as="geometry" />
+        </mxCell>
+        <mxCell id="c125" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;collapsible=0;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;rounded=1;arcSize=4;swimlaneFillColor=#ffffff;fontSize=13;" value="collections" vertex="1">
+          <mxGeometry height="96" width="270" x="40" y="680" as="geometry" />
+        </mxCell>
+        <mxCell id="c126" parent="c125" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="&lt;b&gt;PK&lt;/b&gt; id · title, description, emoji, kind" vertex="1">
+          <mxGeometry height="22" width="270" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="c127" parent="c125" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="position (index) = server ordinal" vertex="1">
+          <mxGeometry height="22" width="270" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="c128" parent="c125" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="version · cardsLoaded" vertex="1">
+          <mxGeometry height="22" width="270" y="74" as="geometry" />
+        </mxCell>
+        <mxCell id="c129" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;collapsible=0;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;rounded=1;arcSize=4;swimlaneFillColor=#ffffff;fontSize=13;" value="cards" vertex="1">
+          <mxGeometry height="96" width="250" x="330" y="680" as="geometry" />
+        </mxCell>
+        <mxCell id="c130" parent="c129" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="&lt;b&gt;PK&lt;/b&gt; id · collectionId · rank" vertex="1">
+          <mxGeometry height="22" width="250" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="c131" parent="c129" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="index [collectionId+rank]" vertex="1">
+          <mxGeometry height="22" width="250" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="c132" parent="c129" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="version · card (full Card)" vertex="1">
+          <mxGeometry height="22" width="250" y="74" as="geometry" />
+        </mxCell>
+        <mxCell id="c133" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;collapsible=0;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;rounded=1;arcSize=4;swimlaneFillColor=#ffffff;fontSize=13;" value="outbox (++sequence)" vertex="1">
+          <mxGeometry height="96" width="300" x="600" y="680" as="geometry" />
+        </mxCell>
+        <mxCell id="c134" parent="c133" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="insertCollection · deleteCollection" vertex="1">
+          <mxGeometry height="22" width="300" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="c135" parent="c133" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="createCard · updateCard · deleteCard · moveCard" vertex="1">
+          <mxGeometry height="22" width="300" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="c136" parent="c133" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="replayed in order → idempotent API" vertex="1">
+          <mxGeometry height="22" width="300" y="74" as="geometry" />
+        </mxCell>
+        <mxCell id="c137" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;collapsible=0;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;rounded=1;arcSize=4;swimlaneFillColor=#ffffff;fontSize=13;" value="meta (key)" vertex="1">
+          <mxGeometry height="74" width="240" x="920" y="680" as="geometry" />
+        </mxCell>
+        <mxCell id="c138" parent="c137" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="{ key: &#39;watermark&#39;, value }" vertex="1">
+          <mxGeometry height="22" width="240" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="c139" parent="c137" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontSize=11;" value="0 / absent → next pull is a reset" vertex="1">
+          <mxGeometry height="22" width="240" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="c140" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;" value="Only the client creates ranks. Delta pull skips rows whose local version is the same or newer and rows the outbox locks; the watermark still advances." vertex="1">
+          <mxGeometry height="45" width="860" x="40" y="800" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="p3" name="Key flows">
+    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1600" pageHeight="1300" math="0" shadow="0" adaptiveColors="auto">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c141" parent="1" style="text;html=1;fontSize=22;fontStyle=1;align=left;verticalAlign=middle;" value="Key flows" vertex="1">
+          <mxGeometry height="40" width="600" x="20" as="geometry" />
+        </mxCell>
+        <mxCell id="c142" parent="1" style="swimlane;html=1;startSize=30;rounded=1;arcSize=4;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=14;swimlaneFillColor=#ffffff;" value="1 · Create / edit a card (offline-first)" vertex="1">
+          <mxGeometry height="170" width="1560" x="20" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c143" parent="c142" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="Component calls&lt;br&gt;&lt;b&gt;CollectionsFacade&lt;/b&gt;&lt;br&gt;createCard / moveCard" vertex="1">
+          <mxGeometry height="110" width="157" x="20" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c144" parent="c142" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;DexieCollectionsDB&lt;/b&gt;&lt;br&gt;one tx: apply to snapshot + add to &lt;b&gt;outbox&lt;/b&gt;" vertex="1">
+          <mxGeometry height="110" width="157" x="207" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c145" edge="1" parent="c142" source="c143" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c144" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c146" parent="c142" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="Sync trigger&lt;br&gt;poll · online · visible · syncNow&lt;br&gt;(only while SYNC_ACTIVE)" vertex="1">
+          <mxGeometry height="110" width="157" x="394" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c147" edge="1" parent="c142" source="c144" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c146" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c148" parent="c142" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;CollectionsDB&lt;/b&gt; HTTP&lt;br&gt;+ authInterceptor Bearer&lt;br&gt;30 s timeout, replay on retry" vertex="1">
+          <mxGeometry height="110" width="157" x="581" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c149" edge="1" parent="c142" source="c146" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c148" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c150" parent="c142" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;Gateway&lt;/b&gt;&lt;br&gt;validate JWT → X-Profile" vertex="1">
+          <mxGeometry height="110" width="157" x="768" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c151" edge="1" parent="c142" source="c148" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c150" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c152" parent="c142" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;CollectionsService&lt;/b&gt;&lt;br&gt;idempotent create (201 no-op on existing ID)" vertex="1">
+          <mxGeometry height="110" width="157" x="955" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c153" edge="1" parent="c142" source="c150" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c152" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c154" parent="c142" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;EmbeddingService&lt;/b&gt;&lt;br&gt;search_document: → vector(768)&lt;br&gt;(failure → saved anyway)" vertex="1">
+          <mxGeometry height="110" width="157" x="1142" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c155" edge="1" parent="c142" source="c152" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c154" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c156" parent="c142" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;Postgres&lt;/b&gt;&lt;br&gt;cards + card_embeddings&lt;br&gt;(UserId stamped)" vertex="1">
+          <mxGeometry height="110" width="157" x="1329" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c157" edge="1" parent="c142" source="c154" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c156" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c158" parent="1" style="swimlane;html=1;startSize=30;rounded=1;arcSize=4;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;fontSize=14;swimlaneFillColor=#ffffff;" value="2 · Ask the chat bot (RAG over SSE)" vertex="1">
+          <mxGeometry height="170" width="1560" x="20" y="260" as="geometry" />
+        </mxCell>
+        <mxCell id="c159" parent="c158" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;feature-chat&lt;/b&gt;&lt;br&gt;fetch POST api/RAG/search&lt;br&gt;body: bare JSON string" vertex="1">
+          <mxGeometry height="110" width="220" x="20" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c160" parent="c158" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;Gateway&lt;/b&gt;&lt;br&gt;JWT → X-Profile" vertex="1">
+          <mxGeometry height="110" width="220" x="270" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c161" edge="1" parent="c158" source="c159" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c160" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c162" parent="c158" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;RagService&lt;/b&gt;&lt;br&gt;embed query (search_query:)" vertex="1">
+          <mxGeometry height="110" width="220" x="520" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c163" edge="1" parent="c158" source="c160" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c162" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c164" parent="c158" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;pgvector&lt;/b&gt;&lt;br&gt;user&#39;s embeddings only&lt;br&gt;cosine ≤ 0.5, top 3" vertex="1">
+          <mxGeometry height="110" width="220" x="770" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c165" edge="1" parent="c158" source="c162" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c164" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c166" parent="c158" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;OllamaCardAnswerService&lt;/b&gt;&lt;br&gt;qwen3:4b, num_ctx 4096, streamed" vertex="1">
+          <mxGeometry height="110" width="220" x="1020" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c167" edge="1" parent="c158" source="c164" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c166" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c168" parent="c158" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;SSE events&lt;/b&gt;&lt;br&gt;cards → token × n → done&lt;br&gt;(or error)" vertex="1">
+          <mxGeometry height="110" width="220" x="1270" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c169" edge="1" parent="c158" source="c166" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c168" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c170" parent="1" style="swimlane;html=1;startSize=30;rounded=1;arcSize=4;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=14;swimlaneFillColor=#ffffff;" value="3 · Android share sheet → inbox" vertex="1">
+          <mxGeometry height="170" width="1560" x="20" y="460" as="geometry" />
+        </mxCell>
+        <mxCell id="c171" parent="c170" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="Share from any app →&lt;br&gt;&lt;b&gt;ShareReceiverActivity&lt;/b&gt;" vertex="1">
+          <mxGeometry height="110" width="220" x="20" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c172" parent="c170" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;ShareQueue&lt;/b&gt;&lt;br&gt;native SharedPreferences&lt;br&gt;(offline, no token)" vertex="1">
+          <mxGeometry height="110" width="220" x="270" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c173" edge="1" parent="c170" source="c171" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c172" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c174" parent="c170" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="App start / resume / inbox known →&lt;br&gt;&lt;b&gt;ShareInboxService&lt;/b&gt;" vertex="1">
+          <mxGeometry height="110" width="220" x="520" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c175" edge="1" parent="c170" source="c172" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c174" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c176" parent="c170" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;ShareInbox&lt;/b&gt; plugin&lt;br&gt;getPending / remove" vertex="1">
+          <mxGeometry height="110" width="220" x="770" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c177" edge="1" parent="c170" source="c174" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c176" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c178" parent="c170" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="facade.createCard(inboxId, …)&lt;br&gt;→ Dexie + outbox" vertex="1">
+          <mxGeometry height="110" width="220" x="1020" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c179" edge="1" parent="c170" source="c176" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c178" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c180" parent="c170" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="Synced on next pass:&lt;br&gt;open / resume, or sign-in turning SYNC_ACTIVE on" vertex="1">
+          <mxGeometry height="110" width="220" x="1270" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c181" edge="1" parent="c170" source="c178" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c180" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c182" parent="1" style="swimlane;html=1;startSize=30;rounded=1;arcSize=4;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;fontSize=14;swimlaneFillColor=#ffffff;" value="4 · Sign-in" vertex="1">
+          <mxGeometry height="170" width="1560" x="20" y="660" as="geometry" />
+        </mxCell>
+        <mxCell id="c183" parent="c182" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;AuthService.init()&lt;/b&gt;&lt;br&gt;web: check-sso&lt;br&gt;native: Browser + custom scheme" vertex="1">
+          <mxGeometry height="110" width="220" x="20" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c184" parent="c182" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;Keycloak&lt;/b&gt; realm save-app&lt;br&gt;(native: offline_access, needs default-roles-save-app)" vertex="1">
+          <mxGeometry height="110" width="220" x="270" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c185" edge="1" parent="c182" source="c183" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c184" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c186" parent="c182" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="Tokens → memory / Capacitor secure storage" vertex="1">
+          <mxGeometry height="110" width="220" x="520" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c187" edge="1" parent="c182" source="c184" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c186" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c188" parent="c182" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="authInterceptor attaches Bearer to /api calls" vertex="1">
+          <mxGeometry height="110" width="220" x="770" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c189" edge="1" parent="c182" source="c186" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c188" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c190" parent="c182" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="Gateway verifies against JWKS (allowed issuers)" vertex="1">
+          <mxGeometry height="110" width="220" x="1020" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c191" edge="1" parent="c182" source="c188" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c190" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c192" parent="c182" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="hasAccess → SYNC_ACTIVE on → one sync pass, then pending loads" vertex="1">
+          <mxGeometry height="110" width="220" x="1270" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c193" edge="1" parent="c182" source="c190" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c192" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c194" parent="1" style="swimlane;html=1;startSize=30;rounded=1;arcSize=4;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;fontSize=14;swimlaneFillColor=#ffffff;" value="5 · Delta sync pass" vertex="1">
+          <mxGeometry height="170" width="1560" x="20" y="860" as="geometry" />
+        </mxCell>
+        <mxCell id="c195" parent="c194" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="Trigger&lt;br&gt;poll · visible · SYNC_ACTIVE on · syncNow" vertex="1">
+          <mxGeometry height="110" width="220" x="20" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c196" parent="c194" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="Push &lt;b&gt;outbox&lt;/b&gt; in order&lt;br&gt;(idempotent replays)" vertex="1">
+          <mxGeometry height="110" width="220" x="270" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c197" edge="1" parent="c194" source="c195" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c196" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c198" parent="c194" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="GET api/Sync/changes&lt;br&gt;?since=&amp;lt;watermark&amp;gt;" vertex="1">
+          <mxGeometry height="110" width="220" x="520" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c199" edge="1" parent="c194" source="c196" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c198" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c200" parent="c194" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;SyncService&lt;/b&gt;&lt;br&gt;one REPEATABLE READ snapshot&lt;br&gt;since=0 / purged → reset (+ inbox)" vertex="1">
+          <mxGeometry height="110" width="220" x="770" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c201" edge="1" parent="c194" source="c198" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c200" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c202" parent="c194" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;applyDelta&lt;/b&gt; (apply-changes.ts)&lt;br&gt;upsert newer rows, tombstones,&lt;br&gt;watermark in same tx" vertex="1">
+          <mxGeometry height="110" width="220" x="1020" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c203" edge="1" parent="c194" source="c200" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c202" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c204" parent="c194" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="Repeat while hasMore&lt;br&gt;→ reload inbox + loaded collections" vertex="1">
+          <mxGeometry height="110" width="220" x="1270" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c205" edge="1" parent="c194" source="c202" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c204" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c206" parent="1" style="swimlane;html=1;startSize=30;rounded=1;arcSize=4;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;fontSize=14;swimlaneFillColor=#ffffff;" value="6 · Open a collection (load on open)" vertex="1">
+          <mxGeometry height="170" width="1560" x="20" y="1060" as="geometry" />
+        </mxCell>
+        <mxCell id="c207" parent="c206" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="CardsViewComponent →&lt;br&gt;&lt;b&gt;facade.loadCards(id)&lt;/b&gt;" vertex="1">
+          <mxGeometry height="110" width="270" x="20" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c208" parent="c206" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="cardsLoaded = true&lt;br&gt;before the request" vertex="1">
+          <mxGeometry height="110" width="270" x="320" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c209" edge="1" parent="c206" source="c207" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c208" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c210" parent="c206" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="GET api/Collections/{id}&lt;br&gt;all cards in (Rank, Id)" vertex="1">
+          <mxGeometry height="110" width="270" x="620" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c211" edge="1" parent="c206" source="c208" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c210" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c212" parent="c206" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="&lt;b&gt;applyCollectionCards&lt;/b&gt;&lt;br&gt;skip outbox-locked / older,&lt;br&gt;never deletes" vertex="1">
+          <mxGeometry height="110" width="270" x="920" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c213" edge="1" parent="c206" source="c210" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c212" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c214" parent="c206" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=11;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;arcSize=6;align=center;verticalAlign=middle;spacingLeft=2;" value="On failure: cardsLoaded reset,&lt;br&gt;retried after next sync pass" vertex="1">
+          <mxGeometry height="110" width="270" x="1220" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="c215" edge="1" parent="c206" source="c212" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;fontSize=11;labelBackgroundColor=#ffffff;" target="c214" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

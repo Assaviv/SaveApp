@@ -1,7 +1,7 @@
 <save-app-login-required *ngIf="!auth.hasAccess" feature="AI search" />
 <section *ngIf="auth.hasAccess" class="chat" aria-label="Vector search chat">
   <header class="chat__header">
-    <img class="chat__bot-avatar" src="icons/bot.png" alt="" />
+    <img class="chat__bot-avatar" src="icons/bot.webp" alt="" />
     <div>
       <h2>Ask your collections</h2>
       <p>Search your saved information with a question.</p>
@@ -21,7 +21,7 @@
       <img
         *ngIf="message.role === 'assistant'"
         class="chat-message-row__avatar"
-        src="icons/bot.png"
+        src="icons/bot.webp"
         alt="Assistant"
       />
       <article
@@ -43,7 +43,7 @@
     <div *ngIf="loading" class="chat-message-row">
       <img
         class="chat-message-row__avatar"
-        src="icons/bot.png"
+        src="icons/bot.webp"
         alt="Assistant"
       />
       <div class="chat-message chat-message--assistant chat__loading">{{ loadingStatus }}</div>

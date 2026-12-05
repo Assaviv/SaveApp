@@ -128,7 +128,7 @@
   background: #ffcc99;
 }
 
-img[src^='icons/']:not([src$='/bot.png']):not([src$='/search.png']),
-img[src*='/icons/']:not([src$='/bot.png']):not([src$='/search.png']) {
+img[src^='icons/']:not([src$='/bot.webp']):not([src$='/search.webp']),
+img[src*='/icons/']:not([src$='/bot.webp']):not([src$='/search.webp']) {
   filter: var(--app-icon-filter, none);
 }

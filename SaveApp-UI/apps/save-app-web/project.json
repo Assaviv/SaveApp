@@ -19,6 +19,10 @@
           {
             "glob": "**/*",
             "input": "apps/save-app-web/public"
+          },
+          {
+            "glob": "**/*",
+            "input": "libs/shared/assets"
           }
         ],
         "styles": [

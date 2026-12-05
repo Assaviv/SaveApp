@@ -20,6 +20,10 @@
           {
             "glob": "**/*",
             "input": "apps/save-app-mobile/public"
+          },
+          {
+            "glob": "**/*",
+            "input": "libs/shared/assets"
           }
         ],
         "styles": ["apps/save-app-mobile/src/styles.scss"],

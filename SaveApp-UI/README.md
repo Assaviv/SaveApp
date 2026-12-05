@@ -37,6 +37,8 @@ flowchart TD
 
 Both apps use every library. `feature-security` doesn't depend on any other library. Libraries are imported through the `@save-app/*` aliases defined in `tsconfig.base.json`.
 
+**Images (`libs/shared/assets`).** Both apps serve the same images from one folder: each app's `project.json` adds it as a second asset input next to its own `public/`, so files land at the site root (`bookmark.webp`, `icons/*.webp`). Images are WebP; convert new ones with `cwebp -q 90 -alpha_q 100 in.png -o out.webp`. The web favicon (`favicon.ico`) stays in `apps/save-app-web/public`.
+
 **Settings (`feature-settings`).** One `<save-app-settings>` panel for both apps (mobile Settings tab, desktop Settings side panel). Each app picks its sections with `provideSettings({ sections })` in `app.config.ts`; the panel renders them in that order. Sections: `account` (sign in/out), `waves` (mobile only: the desktop has no wave background), `appearance` (theme picker, `ThemeService`). Non-theme preferences live in `SettingsPreferences` (signals backed by localStorage, e.g. `wavesEnabled`). To add a setting: add a `SettingsSection`, a `@case` in the template, and list it in the apps that support it.
 
 ## Data models (`libs/shared/models`)

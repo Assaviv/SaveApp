@@ -33,7 +33,7 @@ var answerModel = ollama.AddModel(answerModelName);
 
 
 // BACKEND: collections-service
-var server = builder.AddProject<Projects.CollectionsService>("collections-service")
+var server = builder.AddDotnetProject("collections-service", "../CollectionsDB/CollectionsService.csproj")
     .WithReference(collectionsDb)
     .WithEnvironment("CollectionsDB__ConnectionString", collectionsDb.Resource.ConnectionStringExpression)
     .WithEnvironment("Embedding__Endpoint",
@@ -60,10 +60,8 @@ var realm = configMap["Realm"];
 var allowedIssuers = string.Join(",",
     $"{keycloakLocal}/realms/{realm}",
     $"{keycloakPublic}/realms/{realm}");
-// var issuer = $"{keycloakUrl}/realms/{configMap["Realm"]}"; 
 
 var keycloak = builder.AddKeycloak("keycloak", 8443)
-    // .WithEnvironment("KC_HOSTNAME", keycloakUrl)
     .WithEnvironment("KC_HOSTNAME_STRICT", "false")
     .WithEnvironment("KC_PROXY_HEADERS", "xforwarded")
     .WithRealmImport("./Realms")
@@ -73,7 +71,6 @@ var gateway = builder.AddExecutable("gateway", "./gradlew", "../SaveAppGateway",
     .WithHttpEndpoint(port: 8000, env: "SERVER_PORT", name: "http")
     .WithEnvironment("COLLECTIONS_DB_URL", server.GetEndpoint("http"))
     .WithEnvironment("APP_SECURITY_ENABLED", isSecure)
-    // .WithEnvironment("KEYCLOAK_ISSUER_URI", issuer)
     .WithEnvironment("KEYCLOAK_ISSUER_URI", $"{keycloakLocal}/realms/{realm}")
     .WithEnvironment("KEYCLOAK_JWK_SET_URI", $"https://localhost:8443/realms/{realm}/protocol/openid-connect/certs")
     .WithEnvironment("APP_SECURITY_ALLOWED_ISSUERS", allowedIssuers)

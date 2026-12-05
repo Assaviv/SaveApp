@@ -14,7 +14,7 @@
         [attr.aria-expanded]="themesOpen"
         (click)="toggleThemes()"
       >
-        <img class="themes-icon" src="icons/night-mode.png" alt="" />
+        <img class="themes-icon" src="icons/night-mode.webp" alt="" />
       </button>
       <div class="theme-menu" *ngIf="themesOpen" role="menu" aria-label="Available themes">
         <button type="button" role="menuitem" class="theme-option" (click)="click('system')">
@@ -74,7 +74,7 @@
         type="button"
         aria-haspopup="true"
         (click)="logout()">
-        <img class="login-icon" src="icons/exit.png" alt="" />
+        <img class="login-icon" src="icons/exit.webp" alt="" />
     </button>
     <button *ngIf="!authenticated" class="login-button" type="button" (click)="login()">Sign in</button>
   </div>
