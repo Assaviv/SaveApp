@@ -6,7 +6,8 @@
   height: 100vh;
   display: grid;
   grid-template-columns: 1fr 5fr 10fr;
-  grid-template-rows: 0.5fr 6fr 1fr;
+  // The input row takes the composer's height; the cards row shrinks (and scrolls) to make room.
+  grid-template-rows: 0.5fr minmax(0, 6fr) auto;
   color: var(--app-text, white);
 }
 
@@ -91,6 +92,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
+  padding: 0.5rem 1rem;
 }
 
 .button-container {

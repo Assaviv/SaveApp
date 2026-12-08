@@ -1,0 +1,171 @@
+:host {
+  display: block;
+  width: 100%;
+  --composer-line: color-mix(in srgb, var(--app-input-border) 60%, transparent);
+  --composer-hover: color-mix(in srgb, var(--app-input-text) 8%, transparent);
+}
+
+.card-composer {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 0.6rem 0.75rem 0.75rem;
+  border: 1px solid var(--app-input-border);
+  border-radius: 1.1rem;
+  background: var(--app-card-surface);
+  color: var(--app-input-text);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.08);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:focus-within {
+    border-color: var(--app-button-background);
+    box-shadow: 0 6px 22px rgb(0 0 0 / 0.14);
+  }
+}
+
+svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.corner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.15rem;
+  margin-left: auto;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+
+  &:hover {
+    opacity: 1;
+    background: var(--composer-hover);
+  }
+}
+
+.types {
+  display: flex;
+  min-width: 0;
+  gap: 0.3rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 0.15rem;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.type-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  opacity: 0.7;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+
+  &:hover {
+    opacity: 1;
+    background: var(--composer-hover);
+  }
+
+  &.selected {
+    opacity: 1;
+    background: var(--app-button-background);
+    color: var(--app-button-text);
+  }
+}
+
+.body {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding-bottom: 0.1rem;
+}
+
+.send {
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border: none;
+  border-radius: 50%;
+  background: var(--app-button-background);
+  color: var(--app-button-text);
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+
+  svg {
+    width: 1.15rem;
+    height: 1.15rem;
+    stroke-width: 2.2;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--app-button-hover-background);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-composer,
+  .type-chip,
+  .send {
+    transition: none;
+  }
+}
+
+.type-chip:focus-visible,
+.icon-button:focus-visible,
+.send:focus-visible,
+.upload-button:focus-within {
+  outline: 2px solid var(--app-button-background);
+  outline-offset: 1px;
+}

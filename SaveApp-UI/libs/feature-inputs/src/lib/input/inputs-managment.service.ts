@@ -1,7 +1,9 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
-import { inputToComponentMap } from '../registry/input-registry';
 import { CardType } from '@save-app/models';
+
+// Numeric enum: Object.values also holds the names, so keep the numbers only.
+const CARD_TYPE_COUNT = Object.values(CardType).filter((v) => typeof v === 'number').length;
 
 @Injectable({
   providedIn: 'root',
@@ -20,6 +22,7 @@ export class InputsManagmentService {
   public changeInput(cardType: CardType) {
     if (cardType == null) return;
 
+    this.cardTypeIndex = cardType;
     this.inputCardBehaviorSubject.next(cardType);
   }
 
@@ -41,7 +44,7 @@ export class InputsManagmentService {
 
   private get nextCardType(): CardType {
     this.cardTypeIndex++;
-    this.cardTypeIndex %= inputToComponentMap.size;
+    this.cardTypeIndex %= CARD_TYPE_COUNT;
 
     return this.cardTypeIndex;
   }
@@ -50,7 +53,7 @@ export class InputsManagmentService {
     this.cardTypeIndex--;
 
     if (this.cardTypeIndex === -1) {
-      this.cardTypeIndex = inputToComponentMap.size - 1;
+      this.cardTypeIndex = CARD_TYPE_COUNT - 1;
     }
 
     return this.cardTypeIndex;

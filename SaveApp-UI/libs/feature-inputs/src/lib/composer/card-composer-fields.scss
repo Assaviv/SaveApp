@@ -1,0 +1,181 @@
+// The composer's fields: title row, per-type inline controls, Key · Value and Link side by side.
+.fields {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.field {
+  box-sizing: border-box;
+  width: 100%;
+  padding-block: 0.4rem;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.95rem;
+
+  &::placeholder {
+    color: var(--text-muted);
+    opacity: 0.75;
+  }
+
+}
+
+.fields .field.title {
+  font-weight: 600;
+}
+
+// The value sits under the title, separated by a hairline.
+.fields > * + * {
+  border-top: 1px solid var(--composer-line);
+}
+
+.fields > .hint {
+  flex-basis: 100%;
+  border-top: none;
+}
+
+// Key · Value (35/65) and Link (65/35) sit side by side; the hint wraps below.
+.fields.kv,
+.fields.link {
+  flex-flow: row wrap;
+  align-items: flex-start;
+}
+
+.fields.kv > .title-row {
+  flex: 0 0 35%;
+}
+
+.fields.link > .title-row {
+  flex: 0 0 65%;
+}
+
+.fields.kv > :nth-child(2),
+.fields.link > :nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  padding-left: 0.6rem;
+  border-top: none;
+  border-left: 1px solid var(--composer-line);
+}
+
+.hint {
+  padding: 0.15rem 0.25rem 0;
+  font-size: 0.75rem;
+
+  &.error {
+    color: var(--app-accent-text);
+  }
+}
+
+// Title plus, for to-dos and images, its control on the same line: "Something to do… | [x]".
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-bottom: 0.3rem;
+}
+
+.inline-extra {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: 0.9rem; // keep clear of the send button
+  padding-left: 0.6rem;
+  border-left: 1px solid var(--composer-line);
+}
+
+.done-toggle {
+  cursor: pointer;
+
+  input {
+    width: 1.15rem;
+    height: 1.15rem;
+    margin: 0;
+    accent-color: var(--app-button-background);
+    cursor: pointer;
+  }
+}
+
+.upload-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--app-input-border);
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: var(--composer-hover);
+  }
+
+  // The real file input stays focusable for keyboards, but invisible.
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+}
+
+.preview {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 0.45rem;
+  object-fit: cover;
+}
+
+.link-button {
+  border: none;
+  background: none;
+  color: var(--app-accent-text);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+// Title and value boxes: textarea and mirror share one grid cell; the cell grows to 4 rows, then the pair scrolls together.
+.grow-wrap {
+  display: grid;
+  max-height: calc(4 * 1.1875rem + 0.8rem);
+  overflow-y: auto;
+
+  &.story {
+    min-height: calc(2 * 1.1875rem + 0.8rem);
+  }
+
+  > * {
+    grid-area: 1 / 1;
+    margin: 0;
+    padding: 0.4rem 2px;
+    line-height: 1.25;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+  }
+
+  > textarea {
+    z-index: 1;
+    overflow: hidden;
+    resize: none;
+  }
+}
+
+.mirror {
+  color: transparent;
+  pointer-events: none;
+}
+
+// The title grows like the value box (see .grow-wrap), next to its inline control.
+.title-wrap {
+  flex: 4;
+  min-width: 0;
+}
