@@ -12,6 +12,7 @@ Save App ("Collections") is a personal memory app. Users keep **Collections**, w
 | `SaveAppGateway/` | API gateway: validates the JWT, then proxies `/api/**` to the backend. | Spring Boot 4.1 / Spring Cloud Gateway (WebFlux), Java 25, Gradle |
 | `SaveApp-UI/` | Frontend monorepo: `save-app-web` and `save-app-mobile` apps plus shared libs. | Nx 19, Angular 18, Capacitor 8, Jest |
 | `contracts/` | OpenAPI 3.1 source of truth for every wire shape (`schemas/*.yaml` + `collections-api.yaml`). Each stack generates its models from it. See [contracts/README.md](contracts/README.md). | OpenAPI, Redocly lint |
+| `scripts/check-breaking.sh <base-ref>` | Fails when `contracts/*-api.yaml` breaks clients of the version at `<base-ref>` (oasdiff `breaking` in Docker). | bash, Docker |
 | `scripts/gen-schemas.sh` | Lints `contracts/`, regenerates the TS types and builds C# and Java. Drift check: `scripts/gen-schemas.sh && git diff --exit-code` (no CI, run before pushing). | bash |
 | `CollectionsArchitecture/` | draw.io architecture diagram | |
 | `.agents/skills/` | Aspire agent skills (aspire, aspireify, aspire-deployment, …) | |
@@ -36,6 +37,7 @@ Postgres + pgvector (custom image)      Ollama (nomic-embed-text, qwen3:4b-instr
 - **Multi-tenancy lives in `CollectionsDBContext`.** Global query filters scope `collections`, `cards`, `card_embeddings` and `tombstones` to `ICurrentUser.UserId`, and `SaveChanges` stamps `UserId` on new rows. Repositories never filter by user themselves. Don't add per-query user filters, and don't bypass the filters (`IgnoreQueryFilters`) without a good reason.
 - Code with no HTTP request (e.g. consumers) resolves `IUserContext` in its own scope and calls `Set(userId)`. Don't bypass the filters.
 - **One Postgres for every backend service.** Each service has its own schema and login role and writes only there (CollectionsService: schema `collections`, role `collections_service`, EF history `collections."__EFMigrationsHistory"`). The EF filters protect only EF queries, so **the only cross-service read path is the `collections_read` views** (`collections_v1`, `cards_v1`; `Persistence/Sql/views.sql`, contract `contracts/db/collections_read.yaml`). They filter by `current_setting('app.user_id', true)` (`security_barrier`): a reader runs `SET LOCAL app.user_id = '<sub>'` in its transaction or gets no rows. Readers log in as members of the `shared_reader` role (`SELECT` on those views only) and `WaitFor(collections-service)` in the AppHost so the views exist. Views change by adding columns at the end; a breaking change is a new `*_v2`. Raw SQL must schema-qualify every name (`collections.user_versions`, …).
+- **Upgrade rules (one per layer): see [contracts/README.md](contracts/README.md#upgrade-rules-one-per-layer).** In short: API contract changes are additive and optional only (old APKs and the replayed outbox still send old shapes); a breaking change is a new endpoint, checked with `scripts/check-breaking.sh <base-ref>` (oasdiff in Docker; fails on errors and warnings). Only the owner migrates its own Postgres schema (EF here, Flyway for a Java service). Views add columns at the end or ship a `*_v2`. Dexie bumps `version(n+1)` with `upgrade()` only when an index or row shape changes. Queued `QueuedChange` payloads outlive an app update, so new code must read old shapes. **Pre-production** none of this needs compat code (regenerate `InitialCreate`, reset dev DBs, clear IndexedDB); once there is production the rules are binding.
 - `CurrentUser.UserId` **throws `UnauthorizedAccessException` when no `X-Profile` header is present.** Calling the backend directly (Swagger, curl) without that header fails on any DB access. Pass a header such as `X-Profile: {"id":"dev","name":"dev"}`.
 - With gateway security off (`APP_SECURITY_ENABLED=false`), the gateway *removes* `X-Profile`, so DB calls through it fail as well.
 
@@ -64,8 +66,10 @@ AppHost config (`SaveApp.AppHost/appsettings.json` → `App`): `AuthenticationEn
 dotnet build
 dotnet run                                   # Swagger UI at /swagger in Development (serves contracts/collections-api.yaml)
 dotnet tool restore                          # dotnet-ef 10.0.14 (local tool manifest)
-dotnet ef migrations remove && dotnet ef migrations add InitialCreate -o Persistence/Migrations   # schema change: regenerate the one migration
+dotnet ef migrations remove && dotnet ef migrations add InitialCreate -o Persistence/Migrations --namespace CollectionsDB.Persistence.Migrations   # schema change: regenerate the one migration
 ```
+Pass `--namespace`: the project has no `RootNamespace`, so without it EF names the new files `CollectionsService.Persistence.Migrations` instead of `CollectionsDB.…`.
+
 Migrations are applied automatically at startup (`db.Database.Migrate()` in `Program.cs`). **There is no production, so the repo keeps one squashed `InitialCreate` and never adds migrations:** on a schema change, regenerate it and reset dev databases. Raw SQL EF can't express (the sync triggers) lives in `Persistence/Sql/*.sql`, never in a migration: every file is embedded and run after `Migrate()` on each startup, so it must stay idempotent (`CREATE OR REPLACE`, `IF NOT EXISTS`). There is no .NET test project.
 
 ### Gateway (`SaveAppGateway/`)
