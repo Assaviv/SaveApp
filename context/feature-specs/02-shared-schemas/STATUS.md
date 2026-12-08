@@ -1,0 +1,12 @@
+# 02 – Shared schemas — status
+
+Plan: [PLAN.md](PLAN.md). Each part is one PR into `feat/shared-schemas`.
+
+| # | Part | Layer | Depends on | Status | PR |
+|---|---|---|---|---|---|
+| A | Raw SQL out of `InitialCreate` (runs at startup) | Backend DB | – | 🟨 In review | |
+| B | Contract-first OpenAPI in `contracts/` (C#, Java, TS generated) | All | A | ⬜ Not started | |
+| D | Shared Postgres: schema + role per service, user-scoped read views | Backend DB + AppHost | A, B | ⬜ Not started | |
+| C | Upgrade rules per layer (`contracts/README.md`, CLAUDE.md) | Docs | B, D | ⬜ Not started | |
+
+Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred
