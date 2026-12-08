@@ -63,7 +63,7 @@ dotnet run                                   # Swagger at /swagger in Developmen
 dotnet tool restore                          # dotnet-ef 10.0.14 (local tool manifest)
 dotnet ef migrations remove && dotnet ef migrations add InitialCreate -o Persistence/Migrations   # schema change: regenerate the one migration
 ```
-Migrations are applied automatically at startup (`db.Database.Migrate()` in `Program.cs`). **There is no production, so the repo keeps one squashed `InitialCreate` and never adds migrations:** on a schema change, regenerate it, re-append its raw SQL block (the sync triggers), and reset dev databases. There is no .NET test project.
+Migrations are applied automatically at startup (`db.Database.Migrate()` in `Program.cs`). **There is no production, so the repo keeps one squashed `InitialCreate` and never adds migrations:** on a schema change, regenerate it and reset dev databases. Raw SQL EF can't express (the sync triggers) lives in `Persistence/Sql/*.sql`, never in a migration: every file is embedded and run after `Migrate()` on each startup, so it must stay idempotent (`CREATE OR REPLACE`, `IF NOT EXISTS`). There is no .NET test project.
 
 ### Gateway (`SaveAppGateway/`)
 ```bash
@@ -128,7 +128,7 @@ API notes:
 
 - **Open bug (planned for a separate PR): switching users on one device mixes their data.** Logout clears only the Keycloak tokens. The Dexie DB (`CollectionsUI`) and its outbox aren't tied to a user and are never cleared. If user A signs out and user B signs in, A's queued changes, including items shared while signed out (they land in A's local inbox), are uploaded with B's token. Cards for A's collections are silently dropped: `CreateCardAsync` no-ops on a collection B can't see but still returns 201. A's offline-created collections are created in B's account. B can also briefly see A's local data before the first sync. Planned fix: on logout, upload the outbox while the token is still valid, then clear Dexie. On login, clear local data if the token's `sub` differs from the stored collections' `userId`. Clearing must include `meta.watermark`, or the next user's first pull is a delta from A's version instead of a reset. Decide whether logout with unsynced changes should warn or discard. Same-user sign-out/sign-in works correctly.
 
-- **The version/tombstone triggers are invisible to EF.** They live only as raw SQL (`migrationBuilder.Sql`) at the end of `InitialCreate`, so EF model changes never touch them and they fire for `ExecuteUpdate`/`ExecuteDelete` and raw SQL too. Regenerating `InitialCreate` drops them, so re-append that SQL block every time, and give any new versioned table the same triggers.
+- **The version/tombstone triggers are invisible to EF.** They live in `CollectionsDB/Persistence/Sql/sync_versioning.sql` (run after `Migrate()` at every startup, under an advisory lock), so EF model changes never touch them and they fire for `ExecuteUpdate`/`ExecuteDelete` and raw SQL too. Give any new versioned table the same triggers there.
 - Card order is `Card.rank`; both stores and the server sort by `(rank, id)` in code unit order. If neighbours tie (two devices appended at once) or lack a rank, `reorderCards` re-ranks the whole list.
 - The `save-app-web` `test` target points at `apps/collections-mobile/jest.config.ts`, which doesn't exist. Use the per-lib test targets.
 - `nx.json` uses the `nx-cloud` runner and contains an access token.
