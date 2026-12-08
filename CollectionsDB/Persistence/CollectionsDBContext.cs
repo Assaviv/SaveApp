@@ -27,9 +27,14 @@ public sealed class CollectionsDBContext : DbContext
         _currentUser = currentUser;
     }
 
+    /// <summary>The Postgres schema this service owns; only it writes there. Readers use collections_read views.</summary>
+    public const string Schema = "collections";
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // Emits CREATE EXTENSION IF NOT EXISTS vector in the migration.
+        modelBuilder.HasDefaultSchema(Schema);
+
+        // The shared DB's init script creates the extension in public; this IF NOT EXISTS no-op keeps a bare dev DB working.
         modelBuilder.HasPostgresExtension("vector");
 
         modelBuilder.Entity<Collection>(e =>
