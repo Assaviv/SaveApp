@@ -8,6 +8,7 @@ The source of truth for every wire shape, as OpenAPI 3.1. Each stack generates i
 | `schemas/collection.yaml` | `CollectionKind`, collection responses and create/update requests |
 | `schemas/sync.yaml` | `ChangesResponse`, `DeletedResponse`, `TombstoneKind` |
 | `schemas/user-profile.yaml` | `UserProfile`, the `X-Profile` header JSON (gateway → services) |
+| `db/collections_read.yaml` | Columns of CollectionsService's read views (`collections_read.collections_v1`, `cards_v1`) in the shared Postgres, each `$ref`ing the wire field it carries |
 | `collections-api.yaml` | CollectionsService paths. It `$ref`s `schemas/*` and lists them under `components.schemas`, so every generator names them. |
 
 Each `schemas/*.yaml` is a complete OpenAPI document (empty `paths`), so a stack can generate from one file alone. A new service gets its own `<name>-api.yaml` that `$ref`s the same schemas. Enums travel as their **names** (strings).
@@ -25,3 +26,13 @@ Each `schemas/*.yaml` is a complete OpenAPI document (empty `paths`), so a stack
 3. Fix the compile errors in every stack, then commit the YAML and `api.generated.ts` together.
 
 Drift check (there is no CI, so run it before pushing): `scripts/gen-schemas.sh && git diff --exit-code`.
+
+## DB view contracts
+
+Other services read CollectionsService's data only through the views in `db/collections_read.yaml` (they return just the user in `SET LOCAL app.user_id`; see CollectionsDB's README). A view is a contract like the API: add columns at the end only, and make a breaking change as a new `*_v2` view. Readers map rows to the generated models of the `$ref`'d schemas.
+
+`scripts/check-db-contracts.sh` fails when the live views' columns (name, order, Postgres type) differ from that file. It needs a running DB where the service has started, so `gen-schemas.sh` doesn't call it; run it after changing a view:
+
+```bash
+PSQL="docker exec -i <postgres container> psql -U postgres -d collections" scripts/check-db-contracts.sh
+```

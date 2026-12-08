@@ -14,11 +14,15 @@ namespace CollectionsDB.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.EnsureSchema(
+                name: "collections");
+
             migrationBuilder.AlterDatabase()
                 .Annotation("Npgsql:PostgresExtension:vector", ",,");
 
             migrationBuilder.CreateTable(
                 name: "collections",
+                schema: "collections",
                 columns: table => new
                 {
                     Id = table.Column<string>(type: "text", nullable: false),
@@ -38,6 +42,7 @@ namespace CollectionsDB.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "tombstones",
+                schema: "collections",
                 columns: table => new
                 {
                     id = table.Column<long>(type: "bigint", nullable: false)
@@ -57,6 +62,7 @@ namespace CollectionsDB.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "cards",
+                schema: "collections",
                 columns: table => new
                 {
                     Id = table.Column<string>(type: "text", nullable: false),
@@ -76,6 +82,7 @@ namespace CollectionsDB.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_cards_collections_CollectionId",
                         column: x => x.CollectionId,
+                        principalSchema: "collections",
                         principalTable: "collections",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -83,6 +90,7 @@ namespace CollectionsDB.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "card_embeddings",
+                schema: "collections",
                 columns: table => new
                 {
                     CardId = table.Column<string>(type: "text", nullable: false),
@@ -95,6 +103,7 @@ namespace CollectionsDB.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_card_embeddings_cards_CardId",
                         column: x => x.CardId,
+                        principalSchema: "collections",
                         principalTable: "cards",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -102,21 +111,25 @@ namespace CollectionsDB.Persistence.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "IX_card_embeddings_UserId",
+                schema: "collections",
                 table: "card_embeddings",
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_cards_CollectionId_Rank",
+                schema: "collections",
                 table: "cards",
                 columns: new[] { "CollectionId", "Rank" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_cards_UserId_version",
+                schema: "collections",
                 table: "cards",
                 columns: new[] { "UserId", "version" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_collections_UserId_Inbox",
+                schema: "collections",
                 table: "collections",
                 column: "UserId",
                 unique: true,
@@ -124,16 +137,19 @@ namespace CollectionsDB.Persistence.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "IX_collections_UserId_version",
+                schema: "collections",
                 table: "collections",
                 columns: new[] { "UserId", "version" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_tombstones_deleted_at",
+                schema: "collections",
                 table: "tombstones",
                 column: "deleted_at");
 
             migrationBuilder.CreateIndex(
                 name: "IX_tombstones_UserId_version",
+                schema: "collections",
                 table: "tombstones",
                 columns: new[] { "UserId", "version" });
         }
@@ -142,16 +158,20 @@ namespace CollectionsDB.Persistence.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "card_embeddings");
+                name: "card_embeddings",
+                schema: "collections");
 
             migrationBuilder.DropTable(
-                name: "tombstones");
+                name: "tombstones",
+                schema: "collections");
 
             migrationBuilder.DropTable(
-                name: "cards");
+                name: "cards",
+                schema: "collections");
 
             migrationBuilder.DropTable(
-                name: "collections");
+                name: "collections",
+                schema: "collections");
         }
     }
 }

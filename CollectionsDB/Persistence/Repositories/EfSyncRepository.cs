@@ -17,7 +17,7 @@ public sealed class EfSyncRepository(CollectionsDBContext db, ICurrentUser curre
         var counter = await db.Database
             .SqlQuery<UserCounter>($"""
                 SELECT COALESCE(max(version), 0) AS "Version", COALESCE(max(purged_before), 0) AS "PurgedBefore"
-                FROM user_versions WHERE user_id = {currentUser.UserId}
+                FROM collections.user_versions WHERE user_id = {currentUser.UserId}
                 """)
             .SingleAsync();
         var currentVersion = counter.Version;
@@ -48,11 +48,11 @@ public sealed class EfSyncRepository(CollectionsDBContext db, ICurrentUser curre
         // doesn't wrap the data-modifying WITH in a subquery (Postgres rejects that).
         var counts = await db.Database.SqlQuery<int>($"""
             WITH purged AS (
-                DELETE FROM tombstones
+                DELETE FROM collections.tombstones
                 WHERE deleted_at <= now() - make_interval(days => {retentionDays})
                 RETURNING "UserId", version),
             raised AS (
-                UPDATE user_versions u SET purged_before = GREATEST(u.purged_before, p.max_version)
+                UPDATE collections.user_versions u SET purged_before = GREATEST(u.purged_before, p.max_version)
                 FROM (SELECT "UserId", max(version) AS max_version FROM purged GROUP BY "UserId") p
                 WHERE u.user_id = p."UserId")
             SELECT count(*)::int AS "Value" FROM purged

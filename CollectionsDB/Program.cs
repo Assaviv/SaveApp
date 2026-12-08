@@ -33,7 +33,9 @@ builder.Services.AddScoped<IUserContext>(sp => sp.GetRequiredService<CurrentUser
 builder.Services.AddDbContext<CollectionsDBContext>((sp, options) =>
 {
     var settings = sp.GetRequiredService<IOptions<CollectionsDBSettings>>().Value;
-    options.UseNpgsql(settings.ConnectionString, o => o.UseVector());
+    options.UseNpgsql(settings.ConnectionString, o => o
+        .UseVector()
+        .MigrationsHistoryTable("__EFMigrationsHistory", CollectionsDBContext.Schema));
 });
 
 builder.Services.AddScoped<ICollectionsRepository, EfCollectionsRepository>();
