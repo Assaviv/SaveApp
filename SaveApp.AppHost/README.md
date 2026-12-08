@@ -25,7 +25,7 @@ flowchart LR
 
     PGA --- PG
     CS -->|"CollectionsDB__ConnectionString"| PG
-    CS -->|"Embedding__* / Llm__*"| OL
+    CS -->|"Embedding__* / Answer__Ollama__* / Suggest__Ollama__*"| OL
     GW -->|"COLLECTIONS_DB_URL"| CS
     GW -->|"KEYCLOAK_ISSUER_URI / JWK_SET_URI"| KC
     UI -->|"/api proxy"| GW

@@ -35,15 +35,22 @@ var answerModel = ollama.AddModel(answerModelName);
 // BACKEND: collections-service
 var server = builder.AddDotnetProject("collections-service", "../CollectionsDB/CollectionsService.csproj")
     .WithReference(collectionsDb)
+    // Unproxied: Aspire's proxy doesn't pass a client abort on, so a dropped suggestion kept Ollama busy.
+    .WithEndpoint("http", e => e.IsProxied = false)
     .WithEnvironment("CollectionsDB__ConnectionString", collectionsDb.Resource.ConnectionStringExpression)
     .WithEnvironment("Embedding__Endpoint",
         ReferenceExpression.Create($"{ollama.GetEndpoint("http")}/v1/embeddings"))
     .WithEnvironment("Embedding__Model", "nomic-embed-text")
-    .WithEnvironment("Llm__Endpoint",
-        ReferenceExpression.Create($"{ollama.GetEndpoint("http")}/v1/chat/completions"))
-    .WithEnvironment("Llm__Model", answerModelName)
-    .WithEnvironment("Llm__OllamaEndpoint",
-        ReferenceExpression.Create($"{ollama.GetEndpoint("http")}"))
+    // Answer (RAG) and Suggest are configured separately so either could move to its own Ollama.
+    // Here they share one, so they also keep the default (equal) num_ctx and keep-alive: Ollama reloads the model when those differ.
+    .WithEnvironment(env =>
+    {
+        foreach (var section in new[] { "Answer", "Suggest" })
+        {
+            env.EnvironmentVariables[$"{section}__Ollama__Endpoint"] = ollama.GetEndpoint("http");
+            env.EnvironmentVariables[$"{section}__Ollama__Model"] = answerModelName;
+        }
+    })
     .WaitFor(collectionsDb)
     // Start only once both models are pulled, so the warm-up and the first search find them.
     .WaitFor(embeddingModel)
