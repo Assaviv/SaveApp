@@ -1,5 +1,4 @@
-import { Card, CollectionMetadata } from '@save-app/models';
-import type { ChangedCard, ChangesResponse, DeletedRow } from './collections-db';
+import { Card, ChangedCard, ChangesResponse, CollectionMetadata, DeletedRow, TombstoneKind } from '@save-app/models';
 import type { CollectionsDexie, QueuedChange } from './dexie-collections-db';
 import { withRanks } from './rank';
 
@@ -105,7 +104,7 @@ async function upsertCards(db: CollectionsDexie, incoming: ChangedCard[], locked
 
 async function applyDeletions(db: CollectionsDexie, deleted: DeletedRow[], locked: LockedRows): Promise<void> {
   for (const d of deleted) {
-    if (d.kind === 'card') {
+    if (d.kind === TombstoneKind.CARD) {
       if (!locked.cards.has(d.id) && isNewer(d.version, await db.cards.get(d.id))) await db.cards.delete(d.id);
     } else if (!locked.collections.has(d.id) && isNewer(d.version, await db.collections.get(d.id))) {
       // Its cards go too, queued edits included: the server drops writes to a deleted collection anyway.

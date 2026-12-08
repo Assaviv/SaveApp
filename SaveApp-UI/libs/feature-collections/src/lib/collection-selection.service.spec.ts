@@ -1,16 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, firstValueFrom } from 'rxjs';
 import { CollectionsFacade } from '@save-app/data-access';
-import { Collection, CollectionType } from '@save-app/models';
+import { Collection } from '@save-app/models';
 import { CollectionSelection } from './collection-selection.service';
 
 describe('CollectionSelection', () => {
   let service: CollectionSelection;
   let collections: BehaviorSubject<Collection[]>;
   const values: Collection[] = [
-    { id: 'one', title: 'One', description: '', emoji: '1', collectionType: CollectionType.ANY },
-    { id: 'two', title: 'Two', description: '', emoji: '2', collectionType: CollectionType.ANY },
-    { id: 'three', title: 'Three', description: '', emoji: '3', collectionType: CollectionType.ANY },
+    { id: 'one', title: 'One', description: '', emoji: '1' },
+    { id: 'two', title: 'Two', description: '', emoji: '2' },
+    { id: 'three', title: 'Three', description: '', emoji: '3' },
   ];
 
   beforeEach(() => {

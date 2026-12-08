@@ -3,7 +3,7 @@ import { DestroyRef, inject, Injectable, InjectionToken } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import Dexie, { DexieOptions, liveQuery, Table } from 'dexie';
 import { debounce, distinctUntilChanged, EMPTY, filter, firstValueFrom, from, fromEvent, map, merge, Observable, of, shareReplay, startWith, switchMap, tap, timeout, timer } from 'rxjs';
-import { Card, CollectionMetadata } from '@save-app/models';
+import { Card, CollectionKind, CollectionMetadata } from '@save-app/models';
 import { applyCollectionCards, applyDelta, lockedCardIds, lockedRows, readWatermark } from './apply-changes';
 import { CollectionsApi, REMOTE_COLLECTIONS_API } from './collections-api';
 import { SYNC_CONFIG } from './config';
@@ -290,7 +290,7 @@ export class DexieCollectionsDB implements CollectionsApi {
       await this.uploadPendingChanges();
       await this.pullChanges();
       // The inbox loads right away (share drain, drop targets); a no-op once loaded.
-      const inbox = await this.db.collections.filter((c) => c.kind === 'INBOX').first();
+      const inbox = await this.db.collections.filter((c) => c.kind === CollectionKind.INBOX).first();
       if (inbox) this.pendingLoads.add(inbox.id);
       for (const id of this.pendingLoads) {
         this.pendingLoads.delete(id);

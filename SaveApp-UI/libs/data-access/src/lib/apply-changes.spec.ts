@@ -1,11 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { deserialize, serialize } from 'node:v8';
-import { Card, CardType, CollectionMetadata } from '@save-app/models';
+import { Card, CardType, ChangesResponse, CollectionKind, CollectionMetadata, TombstoneKind } from '@save-app/models';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { applyCollectionCards, applyDelta, lockedCardIds, lockedRows, readWatermark } from './apply-changes';
 import { REMOTE_COLLECTIONS_API } from './collections-api';
-import type { ChangesResponse } from './collections-db';
 import { DATA_ACCESS_CONFIG } from './config';
 import { COLLECTIONS_DEXIE, CollectionsDexie, DexieCollectionsDB, SYNC_TRIGGERS } from './dexie-collections-db';
 import { SYNC_ACTIVE } from './sync-active';
@@ -19,8 +18,9 @@ const row = (collectionId: string, c: Card) => ({ id: c.id, collectionId, rank: 
 const meta = (id: string, version: number, title = id): CollectionMetadata => ({ id, title, description: '', emoji: '', version });
 const collectionRow = (id: string, position: number, version: number, cardsLoaded: boolean) =>
   ({ ...meta(id, version), version, position, cardsLoaded });
-const page = (changes: Partial<ChangesResponse>): ChangesResponse =>
-  ({ version: 0, hasMore: false, reset: false, collections: [], cards: [], deleted: [], ...changes });
+// Fixtures leave out the wire fields the code under test doesn't read.
+const page = (changes: Partial<Record<keyof ChangesResponse, unknown>>): ChangesResponse =>
+  ({ version: 0, hasMore: false, reset: false, collections: [], cards: [], deleted: [], ...changes }) as ChangesResponse;
 const noLocks = { cards: new Set<string>(), collections: new Set<string>() };
 const changed = (collectionId: string, c: Card) => ({ ...c, collectionId });
 
@@ -131,7 +131,7 @@ describe('applyDelta', () => {
       version: 12,
       collections: [meta('mine', 9, 'server')],
       cards: [changed('loaded', card('a', 'a0', 12, 'server'))],
-      deleted: [{ kind: 'card', id: 'a', collectionId: 'loaded', version: 13 }],
+      deleted: [{ kind: TombstoneKind.CARD, id: 'a', collectionId: 'loaded', version: 13 }],
     }), { cards: new Set(['a']), collections: new Set(['mine']) });
     expect((await db.cards.get('a'))?.card.key).toBe('local edit');
     expect(await db.collections.get('mine')).toMatchObject({ title: 'mine', version: 0 });
@@ -152,13 +152,13 @@ describe('applyDelta', () => {
 
   it('removes a deleted card', async () => {
     await db.cards.put(row('loaded', card('a', 'a0', 3)));
-    await applyDelta(db, page({ version: 14, deleted: [{ kind: 'card', id: 'a', collectionId: 'loaded', version: 14 }] }), noLocks);
+    await applyDelta(db, page({ version: 14, deleted: [{ kind: TombstoneKind.CARD, id: 'a', collectionId: 'loaded', version: 14 }] }), noLocks);
     expect(await db.cards.get('a')).toBeUndefined();
   });
 
   it('drops the cards of a deleted collection', async () => {
     await db.cards.bulkPut([row('loaded', card('a', 'a0', 3)), row('loaded', card('b', 'a1', 4)), row('unloaded', card('c', 'a0', 5))]);
-    await applyDelta(db, page({ version: 15, deleted: [{ kind: 'collection', id: 'loaded', version: 15 }] }), noLocks);
+    await applyDelta(db, page({ version: 15, deleted: [{ kind: TombstoneKind.COLLECTION, id: 'loaded', version: 15 }] }), noLocks);
     expect(await db.collections.get('loaded')).toBeUndefined();
     expect(await db.cards.toCollection().primaryKeys()).toEqual(['c']);
   });
@@ -174,7 +174,7 @@ describe('applyDelta', () => {
       version: 26,
       collections: [meta('loaded', 1, 'older')],
       cards: [changed('loaded', card('a', 'a0', 21, 'older')), changed('loaded', card('b', 'a1', 25, 'server'))],
-      deleted: [{ kind: 'card', id: 'c', collectionId: 'loaded', version: 22 }, { kind: 'collection', id: 'unloaded', version: 2 }],
+      deleted: [{ kind: TombstoneKind.CARD, id: 'c', collectionId: 'loaded', version: 22 }, { kind: TombstoneKind.COLLECTION, id: 'unloaded', version: 2 }],
     }), noLocks);
     expect((await db.cards.get('a'))?.card.key).toBe('newer');
     expect((await db.cards.get('b'))?.card.key).toBe('same');
@@ -317,7 +317,7 @@ describe('DexieCollectionsDB sync', () => {
 
   it('a new device starts with since=0 and loads the inbox after the reset', async () => {
     await db.meta.clear();
-    remote.changes.mockReturnValue(of(page({ version: 7, reset: true, collections: [{ ...meta('inbox', 1), kind: 'INBOX' }, meta('c1', 2)] })));
+    remote.changes.mockReturnValue(of(page({ version: 7, reset: true, collections: [{ ...meta('inbox', 1), kind: CollectionKind.INBOX }, meta('c1', 2)] })));
     remote.collection.mockReturnValue(of({ id: 'inbox', cards: [card('s', 'a0', 1)] }));
     await store.syncNow();
     await settle();

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Card, CardDraft, CardType, CollectionMetadata, CollectionType } from '@save-app/models';
+import { Card, CardDraft, CardType, CollectionKind, CollectionMetadata } from '@save-app/models';
 import { BehaviorSubject, firstValueFrom, of } from 'rxjs';
 import { CollectionsApi } from './collections-api';
 import { CollectionsFacade } from './collections-facade';
@@ -35,7 +35,7 @@ describe('CollectionsFacade', () => {
 
   it('projects collections to the public collection model', async () => {
     await expect(firstValueFrom(facade.collectionList$)).resolves.toEqual([
-      { id: 'one', title: 'One', description: 'Description', emoji: '📚', collectionType: CollectionType.ANY },
+      { id: 'one', title: 'One', description: 'Description', emoji: '📚' },
     ]);
   });
 
@@ -129,17 +129,17 @@ describe('CollectionsFacade', () => {
     randomUUID.mockRestore();
   });
   it('pins the inbox first and exposes it', async () => {
-    const inbox: CollectionMetadata = { id: 'inbox', title: 'Inbox', description: '', emoji: '📥', kind: 'INBOX' };
+    const inbox: CollectionMetadata = { id: 'inbox', title: 'Inbox', description: '', emoji: '📥', kind: CollectionKind.INBOX };
     collections.next([collections.value[0], inbox]);
 
     const list = await firstValueFrom(facade.collectionList$);
     expect(list.map((c) => c.id)).toEqual(['inbox', 'one']);
-    expect(list[0].kind).toBe('INBOX');
+    expect(list[0].kind).toBe(CollectionKind.INBOX);
     await expect(firstValueFrom(facade.inbox$)).resolves.toEqual(inbox);
   });
 
   it('never deletes the inbox', async () => {
-    collections.next([{ id: 'inbox', title: 'Inbox', description: '', emoji: '📥', kind: 'INBOX' }]);
+    collections.next([{ id: 'inbox', title: 'Inbox', description: '', emoji: '📥', kind: CollectionKind.INBOX }]);
 
     await facade.deleteCollection('inbox');
 

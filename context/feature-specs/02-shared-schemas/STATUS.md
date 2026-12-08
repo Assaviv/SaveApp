@@ -4,8 +4,8 @@ Plan: [PLAN.md](PLAN.md). Each part is one PR into `feat/shared-schemas`.
 
 | # | Part | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
-| A | Raw SQL out of `InitialCreate` (runs at startup) | Backend DB | – | ✅ Done | (this PR) |
-| B | Contract-first OpenAPI in `contracts/` (C#, Java, TS generated) | All | A | ⬜ Not started | |
+| A | Raw SQL out of `InitialCreate` (runs at startup) | Backend DB | – | ✅ Done | [#60](https://github.com/Assaviv/SaveApp/pull/60) |
+| B | Contract-first OpenAPI in `contracts/` (C#, Java, TS generated) | All | A | ✅ Done | [#61](https://github.com/Assaviv/SaveApp/pull/61) |
 | D | Shared Postgres: schema + role per service, user-scoped read views | Backend DB + AppHost | A, B | ⬜ Not started | |
 | C | Upgrade rules per layer (`contracts/README.md`, CLAUDE.md) | Docs | B, D | ⬜ Not started | |
 

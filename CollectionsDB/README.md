@@ -40,7 +40,9 @@ flowchart TD
     CU -.->|UserId| Ctx
 ```
 
-Layers: **Api** (controllers, DTO contracts, `CollectionMapper`), then **Application** (use cases), then **Persistence** (EF Core). The `Services/` layer wraps the AI calls.
+Layers: **Api** (controllers, `CollectionMapper`), then **Application** (use cases), then **Persistence** (EF Core). The `Services/` layer wraps the AI calls.
+
+**Wire DTOs are generated.** `NSwag.MSBuild` turns [`../contracts/collections-api.yaml`](../contracts/README.md) into `obj/Contracts.g.cs` (namespace `CollectionsDB.Api.Contracts`, not committed) on every build that changed it. `CollectionMapper` / `SyncMapper` map them to the Domain classes (the EF entities), enums by name. Enums travel as strings (`JsonStringEnumConverter`). `CurrentUser` reads `X-Profile` into the generated `UserProfile`. `POST api/RAG/search` binds its bare JSON string body to a `string`.
 
 ## Data model
 
@@ -171,7 +173,7 @@ Calling the API directly needs an `X-Profile: {"id":"…","name":"…"}` header.
 ## Run
 
 ```bash
-dotnet run                     # Swagger at /swagger (Development)
+dotnet run                     # Swagger UI at /swagger (Development): it serves contracts/collections-api.yaml itself
 dotnet tool restore && dotnet ef migrations add <Name> -o Persistence/Migrations
 ```
 

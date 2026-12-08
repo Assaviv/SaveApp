@@ -1,5 +1,6 @@
 package com.aviv.saveapp.filter;
 
+import com.aviv.saveapp.contracts.UserProfile;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -41,7 +42,7 @@ public class ProfileHeaderFilter implements GlobalFilter, Ordered {
 
         String profile;
         try {
-            profile = objectMapper.writeValueAsString(new UserProfile(id, name));
+            profile = objectMapper.writeValueAsString(new UserProfile(id).name(name));
         } catch (JacksonException e) {
             throw new IllegalStateException("Could not serialize authenticated user profile", e);
         }
@@ -64,6 +65,4 @@ public class ProfileHeaderFilter implements GlobalFilter, Ordered {
     public int getOrder() {
         return Ordered.HIGHEST_PRECEDENCE;
     }
-
-    private record UserProfile(String id, String name) {}
 }

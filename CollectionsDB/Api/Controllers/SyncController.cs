@@ -1,4 +1,4 @@
-using CollectionsDB.Api.Contracts.Sync;
+using CollectionsDB.Api.Contracts;
 using CollectionsDB.Api.Mapping;
 using CollectionsDB.Application.Sync;
 using Microsoft.AspNetCore.Mvc;

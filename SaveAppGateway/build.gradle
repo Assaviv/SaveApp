@@ -2,6 +2,7 @@ plugins {
 	id 'java'
 	id 'org.springframework.boot' version '4.1.2'
 	id 'io.spring.dependency-management' version '1.1.7'
+	id 'org.openapi.generator' version '7.28.0'
 }
 
 group = 'com.aviv'
@@ -42,6 +43,28 @@ dependencyManagement {
         mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
     }
 }
+
+// Wire models come from ../contracts (the source of truth), generated into build/ before every compile.
+def contractsDir = layout.buildDirectory.dir('generated/contracts')
+openApiGenerate {
+	generatorName = 'spring'
+	inputSpec = file('../contracts/schemas/user-profile.yaml').path
+	outputDir = contractsDir.get().asFile.path
+	modelPackage = 'com.aviv.saveapp.contracts'
+	globalProperties = [models: '', modelDocs: 'false', modelTests: 'false']
+	configOptions = [
+		useSpringBoot3         : 'true',
+		useBeanValidation      : 'false',
+		documentationProvider  : 'none',
+		annotationLibrary      : 'none',
+		openApiNullable        : 'false',
+		hideGenerationTimestamp: 'true',
+		generateJsonIncludeAnnotations: 'false',
+		generateJsonSetterNullsAnnotations: 'false',
+	]
+}
+sourceSets.main.java.srcDir(contractsDir.map { it.dir('src/main/java') })
+tasks.named('compileJava') { dependsOn 'openApiGenerate' }
 
 tasks.named('test') {
 	useJUnitPlatform()

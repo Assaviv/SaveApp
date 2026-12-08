@@ -3,19 +3,13 @@ import { inject, Injectable } from '@angular/core';
 import { EMPTY, map, Observable, of, shareReplay, switchMap, take } from 'rxjs';
 import { CollectionsFacade, DATA_ACCESS_CONFIG, SYNC_ACTIVE } from '@save-app/data-access';
 import { CollectionSelection } from '@save-app/feature-collections';
-import { CardType } from '@save-app/models';
+import { CardType, SuggestCollectionContext, SuggestRequest, SuggestResponse } from '@save-app/models';
 
 /** Card types with two free-text fields: the only ones the server completes. */
 export const SUGGEST_CARD_TYPES: readonly CardType[] = [CardType.KEY_VALUE, CardType.STORY];
 
 /** Autocomplete is for one paragraph. Keep at or below the server's `Suggest:MaxValueChars` (default 1000), which rejects longer values. */
 export const MAX_SUGGEST_INPUT = 1000;
-
-interface SuggestContext {
-  title: string;
-  description: string;
-  examples: { key: string; value: string }[];
-}
 
 // The server cuts each example to its Suggest:MaxExampleChars, so they are sent whole.
 const EXAMPLE_COUNT = 3;
@@ -30,7 +24,7 @@ export class CardSuggestService {
   private readonly active$ = inject(SYNC_ACTIVE);
 
   // Built from the local Dexie store, so the context costs no server request.
-  private readonly context$: Observable<SuggestContext | null> = inject(CollectionSelection).selectedCollection$.pipe(
+  private readonly context$: Observable<SuggestCollectionContext | null> = inject(CollectionSelection).selectedCollection$.pipe(
     switchMap((c) =>
       c
         ? this.facade.cards$(c.id).pipe(
@@ -54,12 +48,7 @@ export class CardSuggestService {
       take(1),
       switchMap((active) => (active ? this.context$.pipe(take(1)) : EMPTY)),
       switchMap((collection) =>
-        this.http.post<{ text: string }>(this.url, {
-          cardType,
-          key,
-          value,
-          collection,
-        }),
+        this.http.post<SuggestResponse>(this.url, { cardType, key, value, collection } satisfies SuggestRequest),
       ),
       map((r) => r.text),
     );

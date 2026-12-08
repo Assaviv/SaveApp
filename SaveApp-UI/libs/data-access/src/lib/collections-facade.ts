@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { distinctUntilChanged, firstValueFrom, map, Observable, shareReplay, switchMap } from 'rxjs';
-import { Card, CardDraft, Collection, CollectionMetadata, CollectionType } from '@save-app/models';
+import { Card, CardDraft, Collection, CollectionKind, CollectionMetadata } from '@save-app/models';
 import { CollectionsApi } from './collections-api';
 import { isValidRank, rankBetween, ranksBetween } from './rank';
 
@@ -115,7 +115,6 @@ export class CollectionsFacade {
       title: c.title,
       description: c.description,
       emoji: c.emoji,
-      collectionType: CollectionType.ANY,
       ...(c.kind ? { kind: c.kind } : {}),
     };
   }
@@ -131,7 +130,7 @@ export class CollectionsFacade {
 }
 
 function isInbox(c: Pick<CollectionMetadata, 'kind'>): boolean {
-  return c.kind === 'INBOX';
+  return c.kind === CollectionKind.INBOX;
 }
 
 /** Keeps the inbox pinned at the top; the rest stay in their original order. */
