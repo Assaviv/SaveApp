@@ -2,8 +2,8 @@ import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { CardType } from '@save-app/models';
 
-// Numeric enum: Object.values also holds the names, so keep the numbers only.
-const CARD_TYPE_COUNT = Object.values(CardType).filter((v) => typeof v === 'number').length;
+// The ➕ cycles through the types in the contract's order.
+const CARD_TYPES = Object.values(CardType);
 
 @Injectable({
   providedIn: 'root',
@@ -22,7 +22,7 @@ export class InputsManagmentService {
   public changeInput(cardType: CardType) {
     if (cardType == null) return;
 
-    this.cardTypeIndex = cardType;
+    this.cardTypeIndex = CARD_TYPES.indexOf(cardType);
     this.inputCardBehaviorSubject.next(cardType);
   }
 
@@ -43,19 +43,14 @@ export class InputsManagmentService {
   }
 
   private get nextCardType(): CardType {
-    this.cardTypeIndex++;
-    this.cardTypeIndex %= CARD_TYPE_COUNT;
+    this.cardTypeIndex = (this.cardTypeIndex + 1) % CARD_TYPES.length;
 
-    return this.cardTypeIndex;
+    return CARD_TYPES[this.cardTypeIndex];
   }
 
   private get prevCardType(): CardType {
-    this.cardTypeIndex--;
+    this.cardTypeIndex = (this.cardTypeIndex - 1 + CARD_TYPES.length) % CARD_TYPES.length;
 
-    if (this.cardTypeIndex === -1) {
-      this.cardTypeIndex = CARD_TYPE_COUNT - 1;
-    }
-
-    return this.cardTypeIndex;
+    return CARD_TYPES[this.cardTypeIndex];
   }
 }

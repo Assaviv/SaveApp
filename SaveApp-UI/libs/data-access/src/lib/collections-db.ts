@@ -1,30 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom, Observable } from 'rxjs';
-import { Card, CollectionMetadata } from '@save-app/models';
+import { Card, ChangesResponse, CollectionMetadata } from '@save-app/models';
 import { DATA_ACCESS_CONFIG } from './config';
-
-/** A card in a changes page: flat, with the collection it is in now. */
-export type ChangedCard = Card & { collectionId: string };
-
-/** A deleted row. `collectionId` is set for cards only. */
-export interface DeletedRow {
-  kind: 'card' | 'collection';
-  id: string;
-  collectionId?: string | null;
-  version: number;
-}
-
-/** One page of `GET api/Sync/changes`. Send `version` as the next `since` and repeat while `hasMore`. */
-export interface ChangesResponse {
-  version: number;
-  hasMore: boolean;
-  /** Answer to `since=0`: every collection (metadata), no cards or deletions. */
-  reset: boolean;
-  collections: CollectionMetadata[];
-  cards: ChangedCard[];
-  deleted: DeletedRow[];
-}
 
 /** The HTTP client for the collections API. `DexieCollectionsDB` syncs through it; components use `CollectionsFacade`. */
 @Injectable({

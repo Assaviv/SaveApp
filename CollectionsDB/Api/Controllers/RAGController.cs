@@ -1,6 +1,5 @@
 using System.Text.Json;
-using CollectionsDB.Api.Contracts.Cards;
-using CollectionsDB.Api.Contracts.Search;
+using CollectionsDB.Api.Contracts;
 using CollectionsDB.Application.Rag;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,9 +17,8 @@ public sealed class RAGController(IRagService ragService) : ControllerBase
     /// </summary>
     [HttpPost("search")]
     [Produces("text/event-stream")]
-    public async Task Search([FromBody] SearchCardsRequest request)
+    public async Task Search([FromBody] string? query)
     {
-        var query = request.Query;
         if (string.IsNullOrWhiteSpace(query))
         {
             Response.StatusCode = StatusCodes.Status400BadRequest;
@@ -30,16 +28,18 @@ public sealed class RAGController(IRagService ragService) : ControllerBase
 
         var results = await ragService.SearchCardsAsync(query);
         // TODO: use CollectionMapper, and get the related collection Id as well
-        var cards = results.Select(card => new CardResponse(
-            card.Id,
-            CollectionId: "",
-            card.Key,
-            card.Value,
-            CardTypeContract.SUBJECT,
-            IsFavorite: false,
-            IsArchived: false,
-            Rank: "",
-            Version: card.Version)).ToList();
+        var cards = results.Select(card => new CardResponse
+        {
+            Id = card.Id,
+            CollectionId = "",
+            Key = card.Key,
+            Value = card.Value!,
+            CardType = CardType.SUBJECT,
+            IsFavorite = false,
+            IsArchived = false,
+            Rank = "",
+            Version = card.Version
+        }).ToList();
 
         Response.StatusCode = StatusCodes.Status200OK;
         Response.ContentType = "text/event-stream";

@@ -1,0 +1,337 @@
+openapi: 3.1.0
+info:
+  title: CollectionsService
+  version: '1'
+  description: >-
+    Collections, cards, delta sync, RAG search and card suggestions. Clients call it through the
+    gateway, which sets the X-Profile header from the JWT. Called directly (dev), send it yourself,
+    e.g. {"id":"dev","name":"dev"} (the Authorize button).
+servers:
+  - url: /
+security:
+  - profile: []
+tags:
+  - name: Collections
+    description: Collections and their cards. Creates are idempotent (the client outbox replays them).
+  - name: Sync
+    description: Delta sync of collection metadata, cards and deletions.
+  - name: RAG
+    description: Search the user's cards and stream an LLM answer.
+  - name: Suggest
+    description: LLM completion of a card value being typed.
+
+paths:
+  /api/Collections:
+    post:
+      tags: [Collections]
+      operationId: createCollection
+      summary: Create a collection (metadata only). An existing id is a no-op.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCollectionRequest'
+      responses:
+        '201':
+          description: Created (or already existed).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionResponse'
+
+  /api/Collections/{id}:
+    parameters:
+      - $ref: '#/components/parameters/CollectionId'
+    get:
+      tags: [Collections]
+      operationId: getCollection
+      summary: A collection with all its cards, in (rank, id) order.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionResponse'
+        '404':
+          description: Not found.
+    put:
+      tags: [Collections]
+      operationId: updateCollection
+      summary: Update a collection's metadata. Never touches its cards.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCollectionRequest'
+      responses:
+        '204':
+          description: Updated.
+        '404':
+          description: Not found.
+    delete:
+      tags: [Collections]
+      operationId: deleteCollection
+      summary: Delete a collection and its cards. Deleting the inbox is a no-op.
+      responses:
+        '204':
+          description: Deleted (or the inbox, kept).
+        '404':
+          description: Not found.
+
+  /api/Collections/{id}/Cards:
+    parameters:
+      - $ref: '#/components/parameters/CollectionId'
+    post:
+      tags: [Collections]
+      operationId: createCard
+      summary: Create a card at the client's rank. An existing id is a no-op.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardRequest'
+      responses:
+        '201':
+          description: Created (or already existed).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardResponse'
+    put:
+      tags: [Collections]
+      operationId: updateCard
+      summary: Update a card's content. Its rank is kept.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardRequest'
+      responses:
+        '200':
+          description: Updated.
+        '404':
+          description: Not found.
+    delete:
+      tags: [Collections]
+      operationId: deleteCard
+      summary: Delete a card.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteCardRequest'
+      responses:
+        '200':
+          description: Deleted.
+
+  /api/Collections/{id}/Cards/{cardId}/move:
+    parameters:
+      - $ref: '#/components/parameters/CollectionId'
+      - name: cardId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Collections]
+      operationId: moveCard
+      summary: Move a card to collection {id} at the given rank (same collection = reorder). Idempotent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveCardRequest'
+      responses:
+        '200':
+          description: Moved.
+        '404':
+          description: Card or target collection not found.
+
+  /api/Sync/changes:
+    get:
+      tags: [Sync]
+      operationId: getChanges
+      summary: What changed after version since, in version order. since=0 is a reset.
+      parameters:
+        - name: since
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: limit
+          in: query
+          description: Clamped to 1-1000.
+          schema:
+            type: integer
+            format: int32
+            default: 500
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangesResponse'
+        '400':
+          description: since is negative.
+
+  /api/RAG/search:
+    post:
+      tags: [RAG]
+      operationId: searchCards
+      summary: Search the user's cards, then stream the generated answer.
+      requestBody:
+        required: true
+        description: The question, as a bare JSON string (e.g. "where did I park?").
+        content:
+          application/json:
+            schema:
+              type: string
+      responses:
+        '200':
+          description: >-
+            Server-sent events: one `cards` event (JSON array of CardResponse), then `token`
+            events (each a JSON string), then `done` (`{}`), or `error` (a JSON string) on failure.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          description: The query is empty.
+
+  /api/Suggest:
+    post:
+      tags: [Suggest]
+      operationId: suggest
+      summary: Complete the value of a KEY_VALUE or STORY card being typed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuggestRequest'
+      responses:
+        '200':
+          description: The text to append to the value.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuggestResponse'
+        '400':
+          description: Unsupported card type, nothing typed, or more than one paragraph.
+        '503':
+          description: The LLM is down or too slow.
+
+components:
+  securitySchemes:
+    profile:
+      type: apiKey
+      in: header
+      name: X-Profile
+      description: UserProfile as JSON. Set by the gateway.
+
+  parameters:
+    CollectionId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 36
+        maxLength: 36
+
+  schemas:
+    # Shared building blocks (contracts/schemas). Listed here so every generator emits them by name.
+    CardType:
+      $ref: './schemas/card.yaml#/components/schemas/CardType'
+    CardResponse:
+      $ref: './schemas/card.yaml#/components/schemas/CardResponse'
+    CardRequest:
+      $ref: './schemas/card.yaml#/components/schemas/CardRequest'
+    CollectionKind:
+      $ref: './schemas/collection.yaml#/components/schemas/CollectionKind'
+    CollectionMetadataResponse:
+      $ref: './schemas/collection.yaml#/components/schemas/CollectionMetadataResponse'
+    CollectionResponse:
+      $ref: './schemas/collection.yaml#/components/schemas/CollectionResponse'
+    CreateCollectionRequest:
+      $ref: './schemas/collection.yaml#/components/schemas/CreateCollectionRequest'
+    UpdateCollectionRequest:
+      $ref: './schemas/collection.yaml#/components/schemas/UpdateCollectionRequest'
+    ChangesResponse:
+      $ref: './schemas/sync.yaml#/components/schemas/ChangesResponse'
+    TombstoneKind:
+      $ref: './schemas/sync.yaml#/components/schemas/TombstoneKind'
+    DeletedResponse:
+      $ref: './schemas/sync.yaml#/components/schemas/DeletedResponse'
+    UserProfile:
+      $ref: './schemas/user-profile.yaml#/components/schemas/UserProfile'
+
+    # CollectionsService only.
+    DeleteCardRequest:
+      type: object
+      required: [cardId]
+      properties:
+        cardId:
+          type: string
+
+    MoveCardRequest:
+      description: The card's rank in the target, chosen by the client.
+      type: object
+      required: [rank]
+      properties:
+        rank:
+          type: string
+
+    SuggestRequest:
+      description: Asks for the rest of a card's value, a continuation when it has text, the whole value when empty.
+      type: object
+      required: [cardType]
+      properties:
+        cardType:
+          $ref: '#/components/schemas/CardType'
+        key:
+          type: [string, 'null']
+        value:
+          type: [string, 'null']
+        collection:
+          description: The selected collection, so the completion matches it. The server cuts it to its limits.
+          oneOf:
+            - $ref: '#/components/schemas/SuggestCollectionContext'
+            - type: 'null'
+
+    SuggestCollectionContext:
+      type: object
+      properties:
+        title:
+          type: [string, 'null']
+        description:
+          type: [string, 'null']
+        examples:
+          type: [array, 'null']
+          items:
+            $ref: '#/components/schemas/SuggestExample'
+
+    SuggestExample:
+      type: object
+      properties:
+        key:
+          type: [string, 'null']
+        value:
+          type: [string, 'null']
+
+    SuggestResponse:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string

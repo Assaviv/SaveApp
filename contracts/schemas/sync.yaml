@@ -1,0 +1,53 @@
+openapi: 3.1.0
+info:
+  title: Sync schemas
+  version: '1'
+paths: {}
+components:
+  schemas:
+    ChangesResponse:
+      description: One page of changes, in version order. Send version as the next since and repeat while hasMore.
+      type: object
+      required: [version, hasMore, reset, collections, cards, deleted]
+      properties:
+        version:
+          type: integer
+          format: int64
+        hasMore:
+          type: boolean
+        reset:
+          type: boolean
+          description: Answer to since=0 (or to a since older than the purged tombstones). Every collection, no cards or deletions.
+        collections:
+          type: array
+          items:
+            $ref: './collection.yaml#/components/schemas/CollectionMetadataResponse'
+        cards:
+          description: Flat, each with the collection it is in now.
+          type: array
+          items:
+            $ref: './card.yaml#/components/schemas/CardResponse'
+        deleted:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeletedResponse'
+
+    TombstoneKind:
+      description: What a DeletedResponse removed.
+      type: string
+      enum: [CARD, COLLECTION]
+
+    DeletedResponse:
+      type: object
+      required: [kind, id, collectionId, version]
+      properties:
+        kind:
+          $ref: '#/components/schemas/TombstoneKind'
+        id:
+          type: string
+        collectionId:
+          description: Set for cards only.
+          type: [string, 'null']
+        version:
+          type: integer
+          format: int64

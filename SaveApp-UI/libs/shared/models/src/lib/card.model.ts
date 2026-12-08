@@ -1,23 +1,12 @@
-export enum CardType {
-  SUBJECT,
-  STORY,
-  KEY_VALUE,
-  CHECKBOX,
-  LINK,
-  IMAGE,
-}
+import { CardType, components } from './api.generated';
 
-export interface Card {
-  id: string;
-  key: string;
-  value?: unknown;
-  cardType: CardType;
-  isArchived?: boolean;
-  isFavorite?: boolean;
-  /** Fractional-index rank: cards sort by rank (code unit order), then id. Changed only by create and move. */
-  rank?: string;
-  /** Server row version, sent by the backend. */
-  version?: number;
-}
+/** Generated from `contracts/schemas/card.yaml`. Travels as its name. */
+export { CardType };
+
+type CardResponse = components['schemas']['CardResponse'];
+
+/** A card as the UI and the local store hold it: the wire card without its `collectionId`, and fields the server sets optional. */
+export type Card = Pick<CardResponse, 'id' | 'key' | 'cardType'> &
+  Partial<Pick<CardResponse, 'value' | 'isFavorite' | 'isArchived' | 'rank' | 'version'>>;
 
 export type CardDraft = Omit<Card, 'id'>;
