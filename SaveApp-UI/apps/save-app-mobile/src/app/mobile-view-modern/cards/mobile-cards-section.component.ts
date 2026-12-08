@@ -1,13 +1,13 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { Card } from '@save-app/models';
 import { CardsViewComponent } from '@save-app/feature-cards';
-import { InputHostComponent } from '@save-app/feature-inputs';
+import { CardComposerComponent } from '@save-app/feature-inputs';
 import { SwipeDirective } from '../../touch-gesture/swipe.directive';
 
 @Component({
   selector: 'save-app-mobile-cards-section',
   standalone: true,
-  imports: [CardsViewComponent, InputHostComponent, SwipeDirective],
+  imports: [CardsViewComponent, CardComposerComponent, SwipeDirective],
   templateUrl: './mobile-cards-section.component.html',
   styleUrl: './mobile-cards-section.component.scss',
 })

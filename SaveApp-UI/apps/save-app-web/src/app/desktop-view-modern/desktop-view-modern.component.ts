@@ -6,7 +6,7 @@ import { CollectionsFacade } from '@save-app/data-access';
 import { CollectionSelection, CollectionViewModernComponent } from '@save-app/feature-collections';
 import { NavItem, NavTabsComponent, ThemeService } from '@save-app/ui';
 import { CardsViewComponent } from '@save-app/feature-cards';
-import { InputHostComponent } from '@save-app/feature-inputs';
+import { CardComposerComponent } from '@save-app/feature-inputs';
 import { VectorSearchComponent } from '@save-app/feature-chat';
 import { SettingsComponent } from '@save-app/feature-settings';
 import { NavbarComponent } from '../navbar/navbar.component';
@@ -23,7 +23,7 @@ import { SideBarView } from '../types';
     CollectionViewModernComponent,
     CollectionAnalyticsComponent,
     VectorSearchComponent,
-    InputHostComponent,
+    CardComposerComponent,
     NavTabsComponent,
     SettingsComponent,
   ],

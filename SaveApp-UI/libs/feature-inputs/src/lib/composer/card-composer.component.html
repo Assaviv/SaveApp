@@ -1,0 +1,102 @@
+<form class="card-composer" [formGroup]="inputForm" (ngSubmit)="submit()" [@.disabled]="reducedMotion">
+  <div class="top">
+    <div class="types" role="radiogroup" aria-label="Card type">
+      @for (t of types; track t.type) {
+        <button
+          type="button"
+          role="radio"
+          class="type-chip"
+          [class.selected]="type() === t.type"
+          [attr.aria-checked]="type() === t.type"
+          (click)="selectType(t.type)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="t.icon" /></svg>
+          {{ t.label }}
+        </button>
+      }
+    </div>
+    <div class="corner">
+      @if (canPaste()) {
+        <!-- mousedown.preventDefault keeps focus (and the caret) in the field being edited -->
+        <button type="button" class="icon-button" aria-label="Paste from clipboard" title="Paste from clipboard" (mousedown)="$event.preventDefault()" (click)="paste()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9zM9 5.5H6v14.5h12V5.5h-3" /></svg>
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="body">
+    <div #fields class="fields" [@typeSwitch]="type()" [class.kv]="type() === CardType.KEY_VALUE" [class.link]="type() === CardType.LINK">
+      <div class="title-row">
+        <div class="grow-wrap title-wrap">
+          <span class="field title mirror" aria-hidden="true">{{ keyInput.value }}&#8203;</span>
+          <textarea
+            #keyInput
+            rows="1"
+            class="field title"
+            [attr.aria-label]="option.label + ' title'"
+            [placeholder]="option.keyPlaceholder"
+            formControlName="keyInput"
+            (keydown.enter)="$event.preventDefault(); submit()"
+          ></textarea>
+        </div>
+
+        @if (type() === CardType.CHECKBOX) {
+          <label class="inline-extra done-toggle" title="Already done">
+            <input type="checkbox" formControlName="valueInput" aria-label="Already done" />
+          </label>
+        }
+        @if (type() === CardType.IMAGE) {
+          <div class="inline-extra image-pick">
+            @if (inputForm.value.valueInput) {
+              <img class="preview" [src]="inputForm.value.valueInput" alt="Selected image" />
+              <button type="button" class="link-button" (click)="clearImage()">Remove</button>
+            } @else {
+              <label class="upload-button">
+                <input type="file" accept="image/*" (change)="pickImage($event)" />
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg>
+                Upload
+              </label>
+            }
+          </div>
+        }
+      </div>
+
+      @if (type() === CardType.LINK) {
+        <input
+          type="url"
+          inputmode="url"
+          class="field"
+          aria-label="Link"
+          [placeholder]="option.valuePlaceholder"
+          formControlName="valueInput"
+          (keydown.enter)="$event.preventDefault(); submit()"
+        />
+        @if (inputForm.controls.valueInput.touched && inputForm.controls.valueInput.hasError('url')) {
+          <small class="hint error" role="alert">That doesn't look like a link.</small>
+        }
+      }
+      @if (hasValueText) {
+        <!-- The mirror (the typed text, invisible) sizes the box: it grows to 4 rows, then scrolls. The title grows the same way. -->
+        <div class="grow-wrap" [class.story]="type() === CardType.STORY">
+          <span class="field mirror" aria-hidden="true">{{ valueEl.value }}&#8203;</span>
+          <textarea
+            #valueEl
+            rows="1"
+            class="field"
+            aria-label="Value"
+            [placeholder]="option.valuePlaceholder"
+            formControlName="valueInput"
+            (keydown.enter)="$event.preventDefault(); submit()"
+          ></textarea>
+        </div>
+      }
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="send" [disabled]="inputForm.invalid" aria-label="Save card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+      </button>
+    </div>
+  </div>
+</form>
