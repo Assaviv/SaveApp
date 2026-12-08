@@ -177,8 +177,10 @@ Calling the API directly needs an `X-Profile: {"id":"…","name":"…"}` header.
 
 ```bash
 dotnet run                     # Swagger UI at /swagger (Development): it serves contracts/collections-api.yaml itself
-dotnet tool restore && dotnet ef migrations add <Name> -o Persistence/Migrations
+dotnet tool restore && dotnet ef migrations remove && dotnet ef migrations add InitialCreate -o Persistence/Migrations --namespace CollectionsDB.Persistence.Migrations
 ```
+
+There is one squashed `InitialCreate`, regenerated on a schema change (no production yet). `--namespace` is needed because the project has no `RootNamespace` (EF would use `CollectionsService.…`). Upgrade rules per layer: [contracts/README.md](../contracts/README.md#upgrade-rules-one-per-layer).
 
 Telemetry comes from `builder.AddServiceDefaults()` ([SaveApp.ServiceDefaults](../SaveApp.ServiceDefaults/README.md)): ASP.NET Core, HttpClient, Npgsql and runtime traces/metrics, exported over OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Each answer adds an `llm.answer` span with Ollama's timings (`llm.load_ms`, `llm.prompt_eval_ms`, `llm.prompt_tokens`, `llm.eval_ms`, `llm.eval_tokens`, `llm.first_token_ms`) and logs the same numbers.
 
