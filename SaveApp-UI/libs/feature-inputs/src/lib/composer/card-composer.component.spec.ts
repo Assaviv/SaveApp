@@ -1,8 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { finalize, Subject } from 'rxjs';
 import { CardType } from '@save-app/models';
+import { SettingsPreferences } from '@save-app/feature-settings';
 import { CardCreator } from '../input/card-creator';
+import { CardSuggestService } from '../input/card-suggest.service';
 import { InputsManagmentService } from '../input/inputs-managment.service';
 import { CardComposerComponent } from './card-composer.component';
 
@@ -17,6 +20,7 @@ describe('CardComposerComponent', () => {
       imports: [CardComposerComponent],
       providers: [
         { provide: CardCreator, useValue: { create } },
+        { provide: CardSuggestService, useValue: { suggest: jest.fn() } },
         provideNoopAnimations(),
       ],
     }).compileComponents();
@@ -99,5 +103,134 @@ describe('CardComposerComponent', () => {
   it('does not create a card from an invalid form', () => {
     component.submit();
     expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe('CardComposerComponent AI suggestions', () => {
+  let component: CardComposerComponent;
+  let suggest: jest.Mock;
+  let response: Subject<string>;
+  let unsubscribed: number;
+
+  const type = (field: 'keyInput' | 'valueInput', text: string) => component.inputForm.controls[field].setValue(text);
+  const key = (k: string) => new KeyboardEvent('keydown', { key: k, cancelable: true });
+
+  beforeEach(async () => {
+    jest.useFakeTimers();
+    unsubscribed = 0;
+    suggest = jest.fn(() => {
+      response = new Subject<string>();
+      return response.pipe(finalize(() => unsubscribed++));
+    });
+    await TestBed.configureTestingModule({
+      imports: [CardComposerComponent],
+      providers: [
+        { provide: CardCreator, useValue: { create: jest.fn() } },
+        { provide: CardSuggestService, useValue: { suggest } },
+        provideNoopAnimations(),
+      ],
+    }).compileComponents();
+
+    TestBed.inject(SettingsPreferences).aiSuggestEnabled.set(true);
+    TestBed.inject(InputsManagmentService).changeInput(CardType.KEY_VALUE);
+    const fixture = TestBed.createComponent(CardComposerComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    component.focusValue(true);
+  });
+
+  afterEach(() => jest.useRealTimers());
+
+  it('asks for a continuation of the value after a pause', () => {
+    type('keyInput', 'Dog');
+    type('valueInput', 'My favorite p');
+    jest.advanceTimersByTime(500);
+
+    expect(suggest).toHaveBeenCalledTimes(1);
+    expect(suggest).toHaveBeenCalledWith(CardType.KEY_VALUE, 'Dog', 'My favorite p');
+    response.next('et is a dog');
+    expect(component.ghostText()).toBe('et is a dog');
+  });
+
+  it('accepts the ghost on Tab, and lets Tab through without one', () => {
+    const noGhost = key('Tab');
+    component.acceptGhost(noGhost);
+    expect(noGhost.defaultPrevented).toBe(false);
+
+    type('valueInput', 'My favorite p');
+    jest.advanceTimersByTime(500);
+    response.next('et is a dog');
+    const tab = key('Tab');
+    component.acceptGhost(tab);
+
+    expect(tab.defaultPrevented).toBe(true);
+    expect(component.inputForm.value.valueInput).toBe('My favorite pet is a dog');
+    expect(component.ghostText()).toBe('');
+    jest.advanceTimersByTime(500);
+    expect(suggest).toHaveBeenCalledTimes(1);
+  });
+
+  it('shortens the ghost while the user types it, without a new request', () => {
+    type('valueInput', 'My favorite p');
+    jest.advanceTimersByTime(500);
+    response.next('et is a dog');
+
+    type('valueInput', 'My favorite pet');
+    jest.advanceTimersByTime(500);
+
+    expect(component.ghostText()).toBe(' is a dog');
+    expect(suggest).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels the request in flight when the user keeps typing', () => {
+    type('valueInput', 'My favorite p');
+    jest.advanceTimersByTime(500);
+    type('valueInput', 'My favorite cat');
+    jest.advanceTimersByTime(500);
+
+    expect(unsubscribed).toBe(1);
+    expect(suggest).toHaveBeenCalledTimes(2);
+  });
+
+  it('accepts the ghost on Enter, and submits on Enter without one', () => {
+    type('keyInput', 'Dog');
+    type('valueInput', 'My favorite p');
+    jest.advanceTimersByTime(500);
+    response.next('et is a dog');
+    const submit = jest.spyOn(component, 'submit');
+
+    component.acceptOrSubmit(key('Enter'));
+    expect(component.inputForm.value.valueInput).toBe('My favorite pet is a dog');
+    expect(submit).not.toHaveBeenCalled();
+
+    component.acceptOrSubmit(key('Enter'));
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('never completes while the title has focus, or for other card types', () => {
+    component.focusValue(false);
+    type('keyInput', 'Do');
+    jest.advanceTimersByTime(500);
+
+    component.focusValue(true);
+    component.selectType(CardType.LINK);
+    type('valueInput', 'angular');
+    jest.advanceTimersByTime(500);
+
+    expect(suggest).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when the setting is off, or the value is not one short paragraph', () => {
+    TestBed.inject(SettingsPreferences).aiSuggestEnabled.set(false);
+    type('valueInput', 'My favorite p');
+    jest.advanceTimersByTime(500);
+
+    TestBed.inject(SettingsPreferences).aiSuggestEnabled.set(true);
+    type('valueInput', 'line one\nline two');
+    jest.advanceTimersByTime(500);
+    type('valueInput', 'x'.repeat(1001));
+    jest.advanceTimersByTime(500);
+
+    expect(suggest).not.toHaveBeenCalled();
   });
 });

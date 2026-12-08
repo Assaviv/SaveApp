@@ -2,7 +2,7 @@ import { InjectionToken, Provider } from '@angular/core';
 import { bgcolor } from '@save-app/models';
 
 /** A block of the settings panel. Each app lists the ones its platform supports. */
-export type SettingsSection = 'account' | 'waves' | 'appearance';
+export type SettingsSection = 'account' | 'waves' | 'ai' | 'appearance';
 
 export interface SettingsConfig {
   /** Sections to show, in this order. */

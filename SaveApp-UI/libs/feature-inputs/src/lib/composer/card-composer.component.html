@@ -16,6 +16,9 @@
       }
     </div>
     <div class="corner">
+      @if (aiEnabled() && hasValueText) {
+        <span class="ai-indicator" [class.loading]="loading()" role="img" aria-label="AI suggestions on, press Tab or Enter to accept" title="AI suggestions on: press Tab or Enter to accept">✨</span>
+      }
       @if (canPaste()) {
         <!-- mousedown.preventDefault keeps focus (and the caret) in the field being edited -->
         <button type="button" class="icon-button" aria-label="Paste from clipboard" title="Paste from clipboard" (mousedown)="$event.preventDefault()" (click)="paste()">
@@ -77,17 +80,20 @@
         }
       }
       @if (hasValueText) {
-        <!-- The mirror (the typed text, invisible) sizes the box: it grows to 4 rows, then scrolls. The title grows the same way. -->
+        <!-- The mirror (typed text, invisible, then the suggestion) sizes the box, so a long suggestion scrolls with the text. The title grows the same way. -->
         <div class="grow-wrap" [class.story]="type() === CardType.STORY">
-          <span class="field mirror" aria-hidden="true">{{ valueEl.value }}&#8203;</span>
+          <span class="field mirror" aria-hidden="true">{{ valueEl.value }}<span class="hint">{{ ghostText() }}</span>&#8203;</span>
           <textarea
             #valueEl
             rows="1"
             class="field"
             aria-label="Value"
-            [placeholder]="option.valuePlaceholder"
+            [placeholder]="ghostText() ? '' : option.valuePlaceholder"
             formControlName="valueInput"
-            (keydown.enter)="$event.preventDefault(); submit()"
+            (focus)="focusValue(true)"
+            (blur)="focusValue(false)"
+            (keydown.tab)="acceptGhost($event)"
+            (keydown.enter)="acceptOrSubmit($event)"
           ></textarea>
         </div>
       }
