@@ -9,9 +9,15 @@
         <button class="settings-row" type="button" (click)="toggleSignIn()"><span>{{ auth.hasAccess ? 'Sign out' : 'Sign in' }}</span><span aria-hidden="true">›</span></button>
       }
       @case ('waves') {
-        <label class="waves-setting">
+        <label class="toggle-setting">
           <span><strong>Theme waves</strong><small>Show flowing color accents behind your collections and cards.</small></span>
           <input type="checkbox" [checked]="preferences.wavesEnabled()" (change)="preferences.setWavesEnabled($any($event.target).checked)" />
+        </label>
+      }
+      @case ('ai') {
+        <label class="toggle-setting">
+          <span><strong>AI suggestions</strong><small>Completes or fills in a card's value. Press Tab or Enter to accept.</small></span>
+          <input type="checkbox" [checked]="preferences.aiSuggestEnabled()" (change)="preferences.setAiSuggestEnabled($any($event.target).checked)" />
         </label>
       }
       @case ('appearance') {

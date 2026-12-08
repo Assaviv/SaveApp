@@ -22,13 +22,13 @@ describe('SettingsComponent', () => {
 
     expect(el.querySelector('.settings-account')).not.toBeNull();
     expect(el.querySelector('.theme-heading')).not.toBeNull();
-    expect(el.querySelector('.waves-setting')).toBeNull();
+    expect(el.querySelector('.toggle-setting')).toBeNull();
   });
 
   it('shows the waves toggle when configured', () => {
     const el = render(['waves']);
 
-    expect(el.querySelector('.waves-setting')).not.toBeNull();
+    expect(el.querySelector('.toggle-setting')).not.toBeNull();
     expect(el.querySelector('.settings-account')).toBeNull();
   });
 });

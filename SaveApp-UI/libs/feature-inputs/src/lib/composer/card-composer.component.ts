@@ -2,8 +2,11 @@ import { Component, DestroyRef, ElementRef, HostListener, inject, OnInit, signal
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 import { animate, style, transition, trigger } from '@angular/animations';
+import { catchError, debounceTime, defer, filter, finalize, map, merge, of, Subject, switchMap, tap } from 'rxjs';
 import { CardType } from '@save-app/models';
+import { SettingsPreferences } from '@save-app/feature-settings';
 import { CardCreator } from '../input/card-creator';
+import { CardSuggestService, MAX_SUGGEST_INPUT, SUGGEST_CARD_TYPES } from '../input/card-suggest.service';
 import { InputsManagmentService } from '../input/inputs-managment.service';
 import { canReadClipboard, readClipboardText } from './clipboard';
 import { normalizeUrl, urlValidator } from './link-url';
@@ -26,6 +29,12 @@ const TYPE_OPTIONS: TypeOption[] = [
   { type: CardType.IMAGE, label: 'Image', icon: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01', keyPlaceholder: 'Caption', valuePlaceholder: '' },
 ];
 
+/** AI text shown after the value typed so far; Tab or Enter appends it. */
+interface Ghost {
+  typed: string;
+  text: string;
+}
+
 /**
  * The card creation bar used by both apps: pick a type from the chips, fill the fields, send.
  * The type lives in InputsManagmentService, so the mobile "add" button can cycle it.
@@ -46,12 +55,17 @@ const TYPE_OPTIONS: TypeOption[] = [
 export class CardComposerComponent implements OnInit {
   private readonly inputs = inject(InputsManagmentService);
   private readonly cardCreator = inject(CardCreator);
+  private readonly suggester = inject(CardSuggestService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly valueFocus$ = new Subject<void>();
 
   readonly CardType = CardType;
   readonly types = TYPE_OPTIONS;
   readonly type = toSignal(this.inputs.inputType$, { requireSync: true });
   readonly reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  readonly aiEnabled = inject(SettingsPreferences).aiSuggestEnabled;
+  readonly ghost = signal<Ghost | null>(null);
+  readonly loading = signal(false);
   /** Shown only where one click reads the clipboard without a browser "Paste" popup. */
   readonly canPaste = signal(false);
 
@@ -63,6 +77,7 @@ export class CardComposerComponent implements OnInit {
   @ViewChild('keyInput') private keyInputRef?: ElementRef<HTMLTextAreaElement>;
   @ViewChild('fields') private fieldsRef?: ElementRef<HTMLElement>;
 
+  private valueFocused = false;
   private lastField: HTMLTextAreaElement | HTMLInputElement | null = null;
 
   get option(): TypeOption {
@@ -70,8 +85,7 @@ export class CardComposerComponent implements OnInit {
   }
 
   get hasValueText(): boolean {
-    const t = this.type();
-    return t === CardType.STORY || t === CardType.KEY_VALUE;
+    return SUGGEST_CARD_TYPES.includes(this.type());
   }
 
   ngOnInit(): void {
@@ -82,7 +96,9 @@ export class CardComposerComponent implements OnInit {
       const value = this.inputForm.controls.valueInput;
       value.setValidators(valueValidators(type));
       value.reset(type === CardType.CHECKBOX ? false : '', { emitEvent: false });
+      this.ghost.set(null);
     });
+    this.startSuggestions();
   }
 
   selectType(type: CardType): void {
@@ -99,6 +115,88 @@ export class CardComposerComponent implements OnInit {
       value: normalizeValue(this.type(), valueInput),
     });
     this.inputForm.reset({ keyInput: '', valueInput: this.type() === CardType.CHECKBOX ? false : '' });
+    this.ghost.set(null);
+  }
+
+  // --- AI suggestions (the value of KEY_VALUE and STORY cards only) ---
+
+  /** The suggestion to show after the value, or ''. */
+  ghostText(): string {
+    return this.aiEnabled() ? (this.ghost()?.text ?? '') : '';
+  }
+
+  focusValue(focused: boolean): void {
+    this.valueFocused = focused;
+    this.valueFocus$.next();
+  }
+
+  /** Tab with a suggestion shown accepts it; otherwise Tab moves focus as usual. */
+  acceptGhost(event: Event): void {
+    const ghost = this.ghost();
+    if (!ghost || !this.ghostText()) return;
+    event.preventDefault();
+    this.ghost.set(null);
+    // No valueChanges: accepting must not ask for yet another continuation.
+    this.inputForm.controls.valueInput.setValue(ghost.typed + ghost.text, { emitEvent: false });
+  }
+
+  /** Enter accepts a shown suggestion first (phones have no Tab key), and submits when there is none. */
+  acceptOrSubmit(event: Event): void {
+    event.preventDefault();
+    if (this.ghostText()) this.acceptGhost(event);
+    else this.submit();
+  }
+
+  private startSuggestions(): void {
+    merge(this.inputForm.valueChanges, this.valueFocus$)
+      .pipe(
+        // Typing the start of the shown suggestion only shortens it: no new request.
+        filter(() => !this.advanceGhost()),
+        tap(() => this.ghost.set(null)),
+        debounceTime(500),
+        map(() => this.suggestRequest()),
+        // switchMap unsubscribes the stale HTTP request, which also stops the server's generation.
+        switchMap((req) =>
+          !req
+            ? of(null)
+            : defer(() => {
+                this.loading.set(true);
+                return this.suggester.suggest(req.cardType, req.key, req.value);
+              }).pipe(
+                map((text): Ghost | null => (text ? { typed: req.value, text } : null)),
+                catchError(() => of(null)),
+                finalize(() => this.loading.set(false)),
+              ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((ghost) => this.ghost.set(ghost));
+  }
+
+  /** True while the value is still a prefix of typed + suggestion; trims the shown part. */
+  private advanceGhost(): boolean {
+    const ghost = this.ghost();
+    if (!ghost || !this.valueFocused) return false;
+    const current = this.currentValue();
+    const full = ghost.typed + ghost.text;
+    if (!current.startsWith(ghost.typed) || !full.startsWith(current) || current === full) return false;
+    this.ghost.set({ typed: current, text: full.slice(current.length) });
+    return true;
+  }
+
+  private suggestRequest(): { cardType: CardType; key: string; value: string } | null {
+    const cardType = this.type();
+    if (!this.valueFocused || !this.aiEnabled() || !SUGGEST_CARD_TYPES.includes(cardType)) return null;
+    const key = this.inputForm.controls.keyInput.value ?? '';
+    const value = this.currentValue();
+    if (!key.trim() && !value.trim()) return null;
+    if (value.length > MAX_SUGGEST_INPUT || /[\r\n]/.test(value)) return null;
+    return { cardType, key, value };
+  }
+
+  private currentValue(): string {
+    const value = this.inputForm.controls.valueInput.value;
+    return typeof value === 'string' ? value : '';
   }
 
   // --- Paste, image and keyboard focus ---

@@ -9,12 +9,12 @@
 .settings-row,.theme-heading { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:3.5rem; border:0; border-top:1px solid var(--border,rgb(127 127 127 / 25%)); background:transparent; color:var(--app-text); text-align:left; font:inherit; }
 .settings-row { cursor:pointer; }
 .settings-row span:last-child { font-size:1.5rem; }
-.waves-setting { display:flex; align-items:center; justify-content:space-between; gap:1rem; min-height:3.75rem; padding:.6rem 0; border-top:1px solid var(--border,rgb(127 127 127 / 25%)); color:var(--app-text); cursor:pointer; }
-.waves-setting strong,.waves-setting small { display:block; }
-.waves-setting strong { font-size:.92rem; }
-.waves-setting small { margin-top:.25rem; color:var(--text-secondary,var(--app-body-text)); font-size:.78rem; line-height:1.35; }
-.waves-setting input { width:1.2rem; height:1.2rem; flex:0 0 auto; accent-color:var(--app-button-background); }
-.waves-setting input:focus-visible { outline:2px solid var(--app-button-background); outline-offset:3px; }
+.toggle-setting { display:flex; align-items:center; justify-content:space-between; gap:1rem; min-height:3.75rem; padding:.6rem 0; border-top:1px solid var(--border,rgb(127 127 127 / 25%)); color:var(--app-text); cursor:pointer; }
+.toggle-setting strong,.toggle-setting small { display:block; }
+.toggle-setting strong { font-size:.92rem; }
+.toggle-setting small { margin-top:.25rem; color:var(--text-secondary,var(--app-body-text)); font-size:.78rem; line-height:1.35; }
+.toggle-setting input { width:1.2rem; height:1.2rem; flex:0 0 auto; accent-color:var(--app-button-background); }
+.toggle-setting input:focus-visible { outline:2px solid var(--app-button-background); outline-offset:3px; }
 .theme-heading { min-height:3.5rem; padding:.75rem 0; }
 .expand-button { border:1px solid var(--border,rgb(127 127 127 / 35%)); border-radius:999px; padding:.45rem .85rem; background:transparent; color:var(--app-text); font:inherit; cursor:pointer; }
 .theme-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; padding:.5rem 0 1rem; }
