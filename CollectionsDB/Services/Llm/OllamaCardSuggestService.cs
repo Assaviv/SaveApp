@@ -58,7 +58,7 @@ public sealed class OllamaCardSuggestService
                 new Message(ChatRole.User,
                     BuildUserPrompt(typed, key, collectionTitle, collectionDescription, examples))
             ],
-            numPredict: 60,
+            numPredict: 24, // ~4 s at ~6 tok/s on the CPU host; a suggestion is a few words
             temperature: 0.3f,
             stop: ["\n"]);
 

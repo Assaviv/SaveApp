@@ -47,9 +47,10 @@ public sealed class SuggestController(
                 HttpContext.RequestAborted);
             return new SuggestResponse(text);
         }
-        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        catch (Exception) when (HttpContext.RequestAborted.IsCancellationRequested)
         {
             // The client typed on and dropped this request: nobody reads the response.
+            // Not only OperationCanceledException: OllamaSharp's StreamToEndAsync throws InvalidOperationException on a cut stream.
             return new EmptyResult();
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
