@@ -11,6 +11,7 @@ flowchart TD
     subgraph Api
         C["CollectionsController<br/>/api/Collections"]
         R["RAGController<br/>/api/RAG"]
+        SG["SuggestController<br/>/api/Suggest"]
         CU["CurrentUser<br/>(reads X-Profile)"]
     end
 
@@ -27,12 +28,14 @@ flowchart TD
     subgraph Services
         Emb["EmbeddingService<br/>/v1/embeddings"]
         Llm["OllamaCardAnswerService<br/>streaming chat"]
+        Sug["OllamaCardSuggestService<br/>card value completion"]
     end
 
     C --> CSvc --> Repo --> Ctx --> PG[("Postgres + pgvector")]
     R --> RSvc --> Repo
     RSvc --> Llm --> OL[Ollama]
     CSvc --> Emb --> OL
+    SG --> Sug --> OL
     Repo -->|query embedding| Emb
     CU -.->|UserId| Ctx
 ```
@@ -161,6 +164,7 @@ Collection and card responses carry `version`; collection responses also carry `
 | POST | `/api/Collections/{targetId}/Cards/{cardId}/move` | Body `{ rank }` (required). Moves a card to `rank` in the target. Same collection + rank = reorder. The card keeps its ID and embedding. Idempotent. 404 if the card or the target isn't visible to the user. |
 | GET | `/health` | Liveness check used by the AppHost. |
 | POST | `/api/RAG/search` | Server-sent events (SSE) stream, see above. |
+| POST | `/api/Suggest` | AI completion of a card's value being typed (never the key). Body `{ cardType, key, value, collection?: { title, description, examples: [{ key, value }] } }` → `{ text }`: the text to append (a continuation, or the whole value when it is empty). `examples` are the collection's latest cards, so the model copies their style and topic. KEY_VALUE and STORY only; 400 when key and value are both blank, or the value has a line break or is longer than `Suggest:MaxValueChars`; 503 when Ollama fails or times out (30 s). The context is cut, not rejected: the key, title, description and each example to their `Suggest:*` limits, and examples beyond `Suggest:MaxExamples`. Reads no stored data (the client sends the collection context). `OllamaCardSuggestService` uses the answer model with the same `num_ctx` (no reload) and puts the typed text last in the prompt, so Ollama reuses its cached prefix while the user types. A client that aborts the request also stops generation. |
 
 Calling the API directly needs an `X-Profile: {"id":"…","name":"…"}` header. Without it, DB access throws `Unauthorized`.
 
@@ -173,6 +177,13 @@ dotnet tool restore && dotnet ef migrations add <Name> -o Persistence/Migrations
 
 Telemetry comes from `builder.AddServiceDefaults()` ([SaveApp.ServiceDefaults](../SaveApp.ServiceDefaults/README.md)): ASP.NET Core, HttpClient, Npgsql and runtime traces/metrics, exported over OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Each answer adds an `llm.answer` span with Ollama's timings (`llm.load_ms`, `llm.prompt_eval_ms`, `llm.prompt_tokens`, `llm.eval_ms`, `llm.eval_tokens`, `llm.first_token_ms`) and logs the same numbers.
 
-`LlmWarmupService` loads the answer model in the background at startup (and evaluates the system prompt), so the first search doesn't pay the load. Requests send `keep_alive="-1m"` (Ollama rejects the bare string `"-1"`) and a fixed `num_ctx=4096`; the warm-up must send the same `num_ctx`, because Ollama reloads the model when it changes. All constant instructions live in the system prompt, which Ollama keeps cached, so each search only evaluates the memories and the question. A failed warm-up is only logged.
+`LlmWarmupService` loads the answer model in the background at startup (and evaluates the system prompt), so the first search doesn't pay the load. Requests send `keep_alive="-1m"` (Ollama rejects the bare string `"-1"`) and a fixed `num_ctx` (default 4096); the warm-up sends the same `num_ctx`, because Ollama reloads the model when it changes. All constant instructions live in the system prompt, which Ollama keeps cached, so each search only evaluates the memories and the question. A failed warm-up is only logged.
 
-Configuration: `CollectionsDB:ConnectionString`, `Embedding:Endpoint|Model`, `Llm:OllamaEndpoint|Model`, `Llm:MaxCardChars` (default 3000: each card value in the prompt is cut there and marked `…`, so three cards fit the fixed 4096-token context; on the CPU-only host a full-length card adds ~30 s of prompt reading). Aspire sets these as environment variables.
+Configuration: `CollectionsDB:ConnectionString`, `Embedding:Endpoint|Model`, and one section per LLM service, validated at startup:
+
+| Section | Options class | Keys |
+|---|---|---|
+| `Answer` | `AnswerOptions` | `Ollama:*` (below), `MaxCardChars` (default 3000: each card value in the prompt is cut there and marked `…`, so three cards fit a 4096-token context; on the CPU-only host a full-length card adds ~30 s of prompt reading) |
+| `Suggest` | `SuggestOptions` | `Ollama:*` (timeout 30 s), `MaxValueChars` (1000), `MaxKeyChars` (100), `MaxTitleChars` (100), `MaxDescriptionChars` (300), `MaxExamples` (3), `MaxExampleChars` (200) |
+
+`Ollama:*` is the shared `OllamaChatOptions` type: `Endpoint`, `Model`, `ContextTokens` (4096), `KeepAlive` (`-1m`), `Timeout`. The two services never reference each other, so either can point at its own Ollama server. On one shared server, keep `Model`, `ContextTokens` and `KeepAlive` equal, or Ollama reloads the model between them; the AppHost sets both sections' `Endpoint` and `Model` from the same values, and the other keys keep their equal defaults. `appsettings.json` holds only `Endpoint` and `Model`; every other key falls back to the defaults above. Aspire sets these as environment variables (`Answer__Ollama__Endpoint`, …).

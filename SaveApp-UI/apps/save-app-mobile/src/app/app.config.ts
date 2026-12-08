@@ -41,6 +41,6 @@ export const appConfig: ApplicationConfig = {
       deps: [AuthService],
     },
     { provide: CardCreator, useExisting: SelectedCollectionCardCreator },
-    provideSettings({ sections: ['account', 'waves', 'appearance'] }),
+    provideSettings({ sections: ['account', 'waves', 'ai', 'appearance'] }),
   ],
 };

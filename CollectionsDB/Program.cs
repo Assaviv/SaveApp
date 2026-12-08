@@ -43,7 +43,14 @@ builder.Services.AddScoped<ISyncRepository, EfSyncRepository>();
 builder.Services.AddScoped<ISyncService, SyncService>();
 
 builder.Services.AddHttpClient<EmbeddingService>();
-builder.Services.AddHttpClient<OllamaCardAnswerService>(c => c.Timeout = TimeSpan.FromMinutes(2));
+// Each LLM service has its own config section (Answer, Suggest), so either can move to another Ollama server.
+// Validators are source-generated ([OptionsValidator]) and also check the nested Ollama options.
+builder.Services.AddOptions<AnswerOptions>().BindConfiguration(AnswerOptions.Section).ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<AnswerOptions>, AnswerOptionsValidator>();
+builder.Services.AddOptions<SuggestOptions>().BindConfiguration(SuggestOptions.Section).ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<SuggestOptions>, SuggestOptionsValidator>();
+builder.Services.AddHttpClient<OllamaCardAnswerService>();
+builder.Services.AddHttpClient<OllamaCardSuggestService>();
 builder.Services.AddHostedService<LlmWarmupService>();
 builder.Services.AddHostedService<TombstonePurgeService>();
 

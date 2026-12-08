@@ -20,7 +20,7 @@ export const appConfig: ApplicationConfig = {
     },
     { provide: CardCreator, useExisting: SelectedCollectionCardCreator },
     // Desktop has no wave background, so no waves toggle.
-    provideSettings({ sections: ['account', 'appearance'] }),
+    provideSettings({ sections: ['account', 'ai', 'appearance'] }),
     {
       provide: APP_INITIALIZER,
       useFactory: (authService: AuthService) => () => authService.init(),

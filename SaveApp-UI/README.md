@@ -39,7 +39,7 @@ Both apps use every library. `feature-security` doesn't depend on any other libr
 
 **Images (`libs/shared/assets`).** Both apps serve the same images from one folder: each app's `project.json` adds it as a second asset input next to its own `public/`, so files land at the site root (`bookmark.webp`, `icons/*.webp`). Images are WebP; convert new ones with `cwebp -q 90 -alpha_q 100 in.png -o out.webp`. The web favicon (`favicon.ico`) stays in `apps/save-app-web/public`.
 
-**Settings (`feature-settings`).** One `<save-app-settings>` panel for both apps (mobile Settings tab, desktop Settings side panel). Each app picks its sections with `provideSettings({ sections })` in `app.config.ts`; the panel renders them in that order. Sections: `account` (sign in/out), `waves` (mobile only: the desktop has no wave background), `appearance` (theme picker, `ThemeService`). Non-theme preferences live in `SettingsPreferences` (signals backed by localStorage, e.g. `wavesEnabled`). To add a setting: add a `SettingsSection`, a `@case` in the template, and list it in the apps that support it.
+**Settings (`feature-settings`).** One `<save-app-settings>` panel for both apps (mobile Settings tab, desktop Settings side panel). Each app picks its sections with `provideSettings({ sections })` in `app.config.ts`; the panel renders them in that order. Sections: `account` (sign in/out), `waves` (mobile only: the desktop has no wave background), `ai` (AI suggestions while typing a card, off by default), `appearance` (theme picker, `ThemeService`). Non-theme preferences live in `SettingsPreferences` (signals backed by localStorage, e.g. `wavesEnabled`, `aiSuggestEnabled`). To add a setting: add a `SettingsSection`, a `@case` in the template, and list it in the apps that support it.
 
 ## Data models (`libs/shared/models`)
 
@@ -98,6 +98,8 @@ Cards are displayed through a registry and created through one composer:
 To add a card type: add it to the enum, add a card component to `cardToComponentMap`, add its option, validators and fields to the composer, and update the backend enums.
 
 **Card composer (`feature-inputs`).** Both apps create cards with `<save-app-card-composer>` (`composer/card-composer.component.ts`): a chip row picks the type, and the fields below change with it (title, plus value text, link, "done" toggle or image). The type lives in `InputsManagmentService`, so the mobile ➕ button cycles types. Typing a character while nothing has focus starts a new card's title. The title and value grow with their text (a hidden mirror behind each textarea, 4 rows, then scroll). Enter submits, and Shift+Enter adds a line.
+
+**AI suggestions (`feature-inputs`).** When the `ai` setting is on, the composer completes the **value** of KEY_VALUE and STORY cards (never the key) with the server's LLM. After a 500 ms pause in the focused value, `CardSuggestService` posts to `POST /api/Suggest` with the key, the value so far and the current collection's title, description and its last 3 cards (read from Dexie). The answer shows as grey ghost text after the caret (a mirror element behind the textarea), and Tab or Enter appends it. Typing the start of the ghost only shortens it, a newer keystroke cancels the request in flight (`switchMap`), and a value with a newline or over 1000 chars (`MAX_SUGGEST_INPUT`, matching the server's `Suggest:MaxValueChars`) sends nothing. Nothing is sent either while `SYNC_ACTIVE` is false (signed out or offline).
 
 ## Data access: local-first sync
 
