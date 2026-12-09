@@ -6,7 +6,8 @@ import {
   transition,
   animate,
 } from '@angular/animations';
-import { Collection, Visibility } from '@save-app/models';
+import { CollectionMetadataResponse } from '@save-app/contracts';
+import { Visibility } from '@save-app/models';
 import { CollectionSelection } from '@save-app/feature-collections';
 import { CollectionsFacade } from '@save-app/data-access';
 import { NgStyle } from '@angular/common';
@@ -43,7 +44,7 @@ export class CollectionModernComponent implements OnInit {
   private readonly facade = inject(CollectionsFacade);
   private readonly selection = inject(CollectionSelection);
 
-  @Input() collection!: Collection;
+  @Input() collection!: CollectionMetadataResponse;
   cardState: Visibility = 'hidden';
 
   ngOnInit(): void {

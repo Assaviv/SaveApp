@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { EMPTY, map, Observable, of, shareReplay, switchMap, take } from 'rxjs';
 import { CollectionsFacade, DATA_ACCESS_CONFIG, SYNC_ACTIVE } from '@save-app/data-access';
 import { CollectionSelection } from '@save-app/feature-collections';
-import { CardType, SuggestCollectionContext, SuggestRequest, SuggestResponse } from '@save-app/models';
+import { CardType, SuggestCollectionContext, SuggestRequest, SuggestResponse } from '@save-app/contracts';
 
 /** Card types with two free-text fields: the only ones the server completes. */
 export const SUGGEST_CARD_TYPES: readonly CardType[] = [CardType.KEY_VALUE, CardType.STORY];

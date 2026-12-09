@@ -1,16 +1,16 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Card, CardType, CollectionMetadata } from '@save-app/models';
+import { CardRequest, CardType, CollectionKind, CollectionResponse, CreateCollectionRequest } from '@save-app/contracts';
 import { DATA_ACCESS_CONFIG } from './config';
 import { CollectionsDB } from './collections-db';
 
 describe('CollectionsDB', () => {
   let database: CollectionsDB;
   let http: HttpTestingController;
-  const metadata: CollectionMetadata = { id: 'collection/1', title: 'Books', description: '', emoji: '📚' };
-  const collection = { ...metadata, cards: [] as Card[] };
-  const card: Card = { id: 'card 1', key: 'Title', value: 'Dune', cardType: CardType.SUBJECT };
+  const metadata: CreateCollectionRequest = { id: 'collection/1', title: 'Books', description: '', emoji: '📚' };
+  const collection: CollectionResponse = { ...metadata, kind: CollectionKind.NORMAL, version: 1, ordinal: 0, cards: [] };
+  const card = { id: 'card 1', key: 'Title', value: 'Dune', cardType: CardType.SUBJECT } satisfies CardRequest;
 
   beforeEach(() => {
     TestBed.configureTestingModule({

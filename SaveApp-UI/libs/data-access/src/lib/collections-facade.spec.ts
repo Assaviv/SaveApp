@@ -1,20 +1,24 @@
 import { TestBed } from '@angular/core/testing';
-import { Card, CardDraft, CardType, CollectionKind, CollectionMetadata } from '@save-app/models';
+import { CardRequest, CardResponse, CardType, CollectionKind, CollectionMetadataResponse } from '@save-app/contracts';
 import { BehaviorSubject, firstValueFrom, of } from 'rxjs';
 import { CollectionsApi } from './collections-api';
 import { CollectionsFacade } from './collections-facade';
 
 describe('CollectionsFacade', () => {
   let facade: CollectionsFacade;
-  let collections: BehaviorSubject<CollectionMetadata[]>;
+  let collections: BehaviorSubject<CollectionMetadataResponse[]>;
   let api: jest.Mocked<CollectionsApi>;
-  const first: Card = { id: 'a', key: 'A', cardType: CardType.SUBJECT, rank: 'a0' };
-  const second: Card = { id: 'b', key: 'B', cardType: CardType.SUBJECT, rank: 'a1' };
+  const card = (id: string, rank: string): CardResponse => ({
+    id, collectionId: 'one', key: id.toUpperCase(), value: null, cardType: CardType.SUBJECT,
+    isFavorite: false, isArchived: false, rank, version: 1,
+  });
+  const collection = (id: string, title: string, kind = CollectionKind.NORMAL): CollectionMetadataResponse =>
+    ({ id, title, description: '', emoji: '📚', kind, version: 1, ordinal: 0 });
+  const first = card('a', 'a0');
+  const second = card('b', 'a1');
 
   beforeEach(() => {
-    collections = new BehaviorSubject<CollectionMetadata[]>([
-      { id: 'one', title: 'One', description: 'Description', emoji: '📚' },
-    ]);
+    collections = new BehaviorSubject<CollectionMetadataResponse[]>([collection('one', 'One')]);
     api = {
       hasUnsyncedChanges$: of(false),
       cardSynced$: jest.fn((_cardId: string) => of(true)),
@@ -33,10 +37,13 @@ describe('CollectionsFacade', () => {
     facade = TestBed.inject(CollectionsFacade);
   });
 
-  it('projects collections to the public collection model', async () => {
-    await expect(firstValueFrom(facade.collectionList$)).resolves.toEqual([
-      { id: 'one', title: 'One', description: 'Description', emoji: '📚' },
-    ]);
+  it('lists the collections, without re-emitting when only a version changed', async () => {
+    const lists: CollectionMetadataResponse[][] = [];
+    const subscription = facade.collectionList$.subscribe((list) => lists.push(list));
+    collections.next([{ ...collection('one', 'One'), version: 2 }]);
+    collections.next([collection('one', 'Renamed')]);
+    subscription.unsubscribe();
+    expect(lists.map((list) => list.map((c) => c.title))).toEqual([['One'], ['Renamed']]);
   });
 
   it('reads a collection\'s cards from the api\'s per-collection stream', async () => {
@@ -44,26 +51,16 @@ describe('CollectionsFacade', () => {
     expect(api.cards$).toHaveBeenCalledWith('one');
   });
 
-  it('creates a card with a generated id and delegates it', async () => {
-  // Ensure crypto and randomUUID exist in the test environment before spying
-    if (!global.crypto) {
-      global.crypto = {} as any;
-    }
-    if (!global.crypto.randomUUID) {
-      global.crypto.randomUUID = () => 'fallback-id-0-0-0';
-    }
-
-    const randomUUID = jest.spyOn(crypto, 'randomUUID').mockReturnValue('new-card-id-0-0');
-    const draft: CardDraft = { key: 'New', value: 'Value', cardType: CardType.SUBJECT };
+  it('delegates a new card as is (the store gives it an id)', async () => {
+    const draft: CardRequest = { key: 'New', value: 'Value', cardType: CardType.SUBJECT };
 
     await facade.createCard('one', draft);
 
-    expect(api.createCardByCollectionId).toHaveBeenCalledWith('one', { ...draft, id: 'new-card-id-0-0' });
-    randomUUID.mockRestore();
+    expect(api.createCardByCollectionId).toHaveBeenCalledWith('one', draft);
   });
 
   it('reorders by moving only the dragged card to a rank between its new neighbours', async () => {
-    const third: Card = { id: 'c', key: 'C', cardType: CardType.SUBJECT, rank: 'a2' };
+    const third = card('c', 'a2');
     await facade.reorderCards('one', [first, second, third], 0, 1);
 
     expect(api.moveCard).toHaveBeenCalledTimes(1);
@@ -71,7 +68,7 @@ describe('CollectionsFacade', () => {
   });
 
   it('ranks a card dragged to either end against the open side', async () => {
-    const third: Card = { id: 'c', key: 'C', cardType: CardType.SUBJECT, rank: 'a2' };
+    const third = card('c', 'a2');
     await facade.reorderCards('one', [first, second, third], 2, 0);
     await facade.reorderCards('one', [first, second, third], 0, 2);
 
@@ -80,7 +77,7 @@ describe('CollectionsFacade', () => {
   });
 
   it('re-ranks the list when the new neighbours tie or have no rank', async () => {
-    const tied: Card = { ...second, id: 'b2' };            // same rank as `second`: two devices appended at once
+    const tied: CardResponse = { ...second, id: 'b2' };            // same rank as `second`: two devices appended at once
     await facade.reorderCards('one', [first, second, tied], 0, 1);
 
     // New order: second, first, tied → ranks a0, a1, a2. Only cards whose rank changes are sent.
@@ -90,7 +87,7 @@ describe('CollectionsFacade', () => {
 
     jest.mocked(api.moveCard).mockClear();
     // `first` lands next to a card without a rank: re-rank. `first` keeps a0, only `unranked` is sent.
-    const unranked: Card = { id: 'u', key: 'U', cardType: CardType.SUBJECT };
+    const unranked = card('u', '');
     await facade.reorderCards('one', [unranked, first], 1, 0);
     expect(api.moveCard).toHaveBeenCalledTimes(1);
     expect(api.moveCard).toHaveBeenCalledWith('one', 'one', unranked.id, 'a1');
@@ -129,7 +126,7 @@ describe('CollectionsFacade', () => {
     randomUUID.mockRestore();
   });
   it('pins the inbox first and exposes it', async () => {
-    const inbox: CollectionMetadata = { id: 'inbox', title: 'Inbox', description: '', emoji: '📥', kind: CollectionKind.INBOX };
+    const inbox = collection('inbox', 'Inbox', CollectionKind.INBOX);
     collections.next([collections.value[0], inbox]);
 
     const list = await firstValueFrom(facade.collectionList$);
@@ -139,7 +136,7 @@ describe('CollectionsFacade', () => {
   });
 
   it('never deletes the inbox', async () => {
-    collections.next([{ id: 'inbox', title: 'Inbox', description: '', emoji: '📥', kind: CollectionKind.INBOX }]);
+    collections.next([collection('inbox', 'Inbox', CollectionKind.INBOX)]);
 
     await facade.deleteCollection('inbox');
 

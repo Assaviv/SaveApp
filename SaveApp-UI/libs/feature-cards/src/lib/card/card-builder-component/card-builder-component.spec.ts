@@ -1,13 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { Card, CardType } from '@save-app/models';
+import { CardResponse, CardType } from '@save-app/contracts';
 import { CardActions } from '../../card-actions';
 import { CardBuilderComponent } from './card-builder-component';
 
 describe('CardBuilderComponent', () => {
   let component: CardBuilderComponent;
   let actions: jest.Mocked<CardActions>;
-  const card: Card = {
-    id: 'card-1', key: 'Title', value: 'Body', cardType: CardType.SUBJECT,
+  const card: CardResponse = {
+    id: 'card-1', collectionId: 'collection-1', key: 'Title', value: 'Body', cardType: CardType.SUBJECT,
+    isFavorite: false, isArchived: false, rank: 'a0', version: 1,
   };
 
   beforeEach(() => {

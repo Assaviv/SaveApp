@@ -21,7 +21,7 @@ flowchart LR
 | Component | Responsibility |
 |---|---|
 | `SecurityConfig` | When `app.security.enabled=true`: requires a valid JWT everywhere except `OPTIONS` and `/actuator/health/**`. Validates the token signature against the JWKS and checks `iss` against `allowed-issuers` (local and Tailscale Keycloak URLs). When disabled: allows all requests, and refuses to start under a `prod`, `production` or `staging` profile. |
-| `ProfileHeaderFilter` | Always **removes** any `X-Profile` header sent by the client. For an authenticated request it sets `X-Profile` to `{"id": sub, "name": name or preferred_username}`. The backend trusts only this header. The JSON is the `UserProfile` model, generated at build (Gradle `org.openapi.generator`, models only, into `build/generated/contracts`) from [`contracts/schemas/user-profile.yaml`](../contracts/README.md). |
+| `ProfileHeaderFilter` | Always **removes** any `X-Profile` header sent by the client. For an authenticated request it sets `X-Profile` to `{"id": sub, "name": name or preferred_username}`. The backend trusts only this header. The JSON is the `UserProfile` model, from the `com.aviv.saveapp:contracts` library ([`contracts/java`](../contracts/README.md), a Gradle `includeBuild`), generated at build from `contracts/schemas/user-profile.yaml`. |
 | `AuthProperties` | `app.security.*`: `enabled`, `issuer-uri`, `jwk-set-uri`, `trust-bundle`, `allowed-issuers`. |
 
 With security disabled no `X-Profile` is sent, and the backend rejects data access.

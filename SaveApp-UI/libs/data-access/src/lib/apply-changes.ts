@@ -1,4 +1,4 @@
-import { Card, ChangedCard, ChangesResponse, CollectionMetadata, DeletedRow, TombstoneKind } from '@save-app/models';
+import { CardResponse, ChangesResponse, CollectionMetadataResponse, DeletedResponse, TombstoneKind } from '@save-app/contracts';
 import type { CollectionsDexie, QueuedChange } from './dexie-collections-db';
 import { withRanks } from './rank';
 
@@ -32,7 +32,7 @@ export function lockedRows(outbox: QueuedChange[]): LockedRows {
  * deletions arrive as tombstones.
  */
 export async function applyCollectionCards(
-  db: CollectionsDexie, collectionId: string, cards: Card[], locked: ReadonlySet<string>,
+  db: CollectionsDexie, collectionId: string, cards: CardResponse[], locked: ReadonlySet<string>,
 ): Promise<void> {
   await db.transaction('rw', db.collections, db.cards, async () => {
     if (!(await db.collections.get(collectionId))) return; // deleted while loading
@@ -41,7 +41,7 @@ export async function applyCollectionCards(
     await db.cards.bulkPut(
       ranked
         .filter((card, i) => !locked.has(card.id) && isNewer(card.version, local[i]))
-        .map((card) => ({ id: card.id, collectionId, rank: card.rank ?? '', version: card.version ?? 0, card })),
+        .map((card) => ({ ...card, collectionId })),
     );
   });
 }
@@ -75,34 +75,29 @@ export async function applyDelta(db: CollectionsDexie, page: ChangesResponse, lo
   });
 }
 
-const isNewer = (version: number | undefined, local: { version: number } | undefined) => (local?.version ?? -1) < (version ?? 0);
+const isNewer = (version: number, local: { version: number } | undefined) => (local?.version ?? -1) < version;
 
-async function upsertCollections(db: CollectionsDexie, incoming: CollectionMetadata[], locked: LockedRows): Promise<void> {
+async function upsertCollections(db: CollectionsDexie, incoming: CollectionMetadataResponse[], locked: LockedRows): Promise<void> {
   const local = await db.collections.bulkGet(incoming.map((c) => c.id));
-  let end = ((await db.collections.orderBy('position').last())?.position ?? -1) + 1;
   await db.collections.bulkPut(
     incoming
       .map((c, i) => ({ c, local: local[i] }))
       .filter(({ c, local }) => !locked.collections.has(c.id) && isNewer(c.version, local))
-      .map(({ c, local }) => ({
-        ...c, version: c.version ?? 0, position: c.ordinal ?? local?.position ?? end++, cardsLoaded: local?.cardsLoaded ?? false,
-      })),
+      .map(({ c, local }) => ({ ...c, position: c.ordinal, cardsLoaded: local?.cardsLoaded ?? false })),
   );
 }
 
-async function upsertCards(db: CollectionsDexie, incoming: ChangedCard[], locked: LockedRows): Promise<void> {
+async function upsertCards(db: CollectionsDexie, incoming: CardResponse[], locked: LockedRows): Promise<void> {
   const local = await db.cards.bulkGet(incoming.map((c) => c.id));
   // A card can't outlive its collection: skip cards whose collection isn't here (deleted locally, still queued).
   const collectionIds = new Set(await db.collections.toCollection().primaryKeys());
+  // Stored as sent, under the collection it is in now (its collectionId), so a move just works.
   await db.cards.bulkPut(
-    incoming
-      .filter((c, i) => !locked.cards.has(c.id) && collectionIds.has(c.collectionId) && isNewer(c.version, local[i]))
-      // Stored under the collection it is in now, so a move just works.
-      .map(({ collectionId, ...card }) => ({ id: card.id, collectionId, rank: card.rank ?? '', version: card.version ?? 0, card })),
+    incoming.filter((c, i) => !locked.cards.has(c.id) && collectionIds.has(c.collectionId) && isNewer(c.version, local[i])),
   );
 }
 
-async function applyDeletions(db: CollectionsDexie, deleted: DeletedRow[], locked: LockedRows): Promise<void> {
+async function applyDeletions(db: CollectionsDexie, deleted: DeletedResponse[], locked: LockedRows): Promise<void> {
   for (const d of deleted) {
     if (d.kind === TombstoneKind.CARD) {
       if (!locked.cards.has(d.id) && isNewer(d.version, await db.cards.get(d.id))) await db.cards.delete(d.id);
@@ -119,14 +114,14 @@ async function applyDeletions(db: CollectionsDexie, deleted: DeletedRow[], locke
  * cards load on open.
  * Returns the server collections that were loaded before, so an open one doesn't stay empty.
  */
-async function applyReset(db: CollectionsDexie, incoming: CollectionMetadata[], locked: LockedRows): Promise<string[]> {
+async function applyReset(db: CollectionsDexie, incoming: CollectionMetadataResponse[], locked: LockedRows): Promise<string[]> {
   const wasLoaded = new Set(await db.collections.filter((c) => c.cardsLoaded).primaryKeys());
   const kept = (await db.collections.bulkGet([...locked.collections])).filter((c): c is NonNullable<typeof c> => !!c);
   await db.collections.clear();
   await db.cards.filter((c) => !locked.cards.has(c.id)).delete();
   const fromServer = incoming
     .filter((c) => !locked.collections.has(c.id))
-    .map((c, i) => ({ ...c, version: c.version ?? 0, position: c.ordinal ?? i, cardsLoaded: false }));
+    .map((c) => ({ ...c, position: c.ordinal, cardsLoaded: false }));
   const end = fromServer.reduce((max, c) => Math.max(max, c.position), -1) + 1;
   await db.collections.bulkPut([...fromServer, ...kept.map((c, i) => ({ ...c, position: end + i }))]);
   return fromServer.filter((c) => wasLoaded.has(c.id)).map((c) => c.id);

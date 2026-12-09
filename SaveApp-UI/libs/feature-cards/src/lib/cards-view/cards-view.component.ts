@@ -1,6 +1,6 @@
 import { Component, forwardRef, inject, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
-import { Card } from '@save-app/models';
+import { CardResponse } from '@save-app/contracts';
 import { CollectionsFacade } from '@save-app/data-access';
 import { CardActions } from '../card-actions';
 import { CommonModule } from '@angular/common';
@@ -18,7 +18,7 @@ import { CARD_DROP_HOVER_CLASS, CARD_DROP_TARGET_ATTR, collapse, dropTargetAt, l
 })
 export class CardsViewComponent implements CardActions, OnChanges {
   @Input() collectionId: string | null = null;
-  @Input() cards: Card[] = [];
+  @Input() cards: CardResponse[] = [];
   @Input() enableDragDrop = true;
 
   private readonly facade = inject(CollectionsFacade);
@@ -30,7 +30,7 @@ export class CardsViewComponent implements CardActions, OnChanges {
     if (changes['collectionId'] && this.collectionId) void this.facade.loadCards(this.collectionId);
   }
 
-  update(card: Card): void {
+  update(card: CardResponse): void {
     if (this.collectionId) void this.facade.updateCard(this.collectionId, card);
   }
 
@@ -62,7 +62,7 @@ export class CardsViewComponent implements CardActions, OnChanges {
   }
 
   /** Released over a tile → move the card there; otherwise it's a reorder within this list. */
-  dropCard(event: CdkDragDrop<Card[], Card[], Card>): void {
+  dropCard(event: CdkDragDrop<CardResponse[], CardResponse[], CardResponse>): void {
     const target = this.dropTarget;
     this.dropTarget = null;
     if (!this.collectionId) return;
@@ -83,7 +83,7 @@ export class CardsViewComponent implements CardActions, OnChanges {
     );
   }
 
-  trackByCardId(_: number, card: Card): string {
+  trackByCardId(_: number, card: CardResponse): string {
     return card.id;
   }
 }

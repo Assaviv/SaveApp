@@ -1,5 +1,6 @@
 import { Component, inject, Input, OnInit } from '@angular/core';
-import { Card, Visibility } from '@save-app/models';
+import { CardResponse } from '@save-app/contracts';
+import { Visibility } from '@save-app/models';
 import {
   animate,
   state,
@@ -37,7 +38,7 @@ import { Observable, of } from 'rxjs';
   ],
 })
 export class CardBuilderComponent implements OnInit {
-  @Input() card!: Card;
+  @Input() card!: CardResponse;
 
   private readonly facade = inject(CollectionsFacade, { optional: true });
   isSynced$!: Observable<boolean>;

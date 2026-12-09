@@ -1,0 +1,2 @@
+// Built as an included build of each Java service (includeBuild('../contracts/java')), with that service's Gradle wrapper.
+rootProject.name = 'contracts'

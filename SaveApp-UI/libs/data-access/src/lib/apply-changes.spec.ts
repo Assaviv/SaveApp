@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { deserialize, serialize } from 'node:v8';
-import { Card, CardType, ChangesResponse, CollectionKind, CollectionMetadata, TombstoneKind } from '@save-app/models';
+import { CardResponse, CardType, ChangesResponse, CollectionKind, CollectionMetadataResponse, CollectionResponse, CreateCollectionRequest, TombstoneKind } from '@save-app/contracts';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { applyCollectionCards, applyDelta, lockedCardIds, lockedRows, readWatermark } from './apply-changes';
@@ -12,24 +12,28 @@ import { SYNC_ACTIVE } from './sync-active';
 // jsdom has no structuredClone, which fake-indexeddb needs.
 globalThis.structuredClone ??= <T>(value: T): T => deserialize(serialize(value));
 
-const card = (id: string, rank: string, version: number, key = id): Card => ({ id, key, cardType: CardType.SUBJECT, rank, version });
+const card = (id: string, rank: string, version: number, key = id, collectionId = 'c1'): CardResponse =>
+  ({ id, collectionId, key, value: null, cardType: CardType.SUBJECT, isFavorite: false, isArchived: false, rank, version });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
-const row = (collectionId: string, c: Card) => ({ id: c.id, collectionId, rank: c.rank ?? '', version: c.version ?? 0, card: c });
-const meta = (id: string, version: number, title = id): CollectionMetadata => ({ id, title, description: '', emoji: '', version });
+/** A stored card row: the server's card, in `collectionId`. */
+const row = (collectionId: string, c: CardResponse): CardResponse => ({ ...c, collectionId });
+const meta = (id: string, version: number, title = id, ordinal = 0): CollectionMetadataResponse =>
+  ({ id, title, description: '', emoji: '', kind: CollectionKind.NORMAL, version, ordinal });
 const collectionRow = (id: string, position: number, version: number, cardsLoaded: boolean) =>
-  ({ ...meta(id, version), version, position, cardsLoaded });
+  ({ ...meta(id, version, id, position), position, cardsLoaded });
 // Fixtures leave out the wire fields the code under test doesn't read.
 const page = (changes: Partial<Record<keyof ChangesResponse, unknown>>): ChangesResponse =>
   ({ version: 0, hasMore: false, reset: false, collections: [], cards: [], deleted: [], ...changes }) as ChangesResponse;
 const noLocks = { cards: new Set<string>(), collections: new Set<string>() };
-const changed = (collectionId: string, c: Card) => ({ ...c, collectionId });
+/** A card in a changes page, in the collection it is in now. */
+const changed = row;
 
 describe('applyCollectionCards', () => {
   let db: CollectionsDexie;
 
   beforeEach(async () => {
     db = new CollectionsDexie('test', { indexedDB: new IDBFactory(), IDBKeyRange });
-    await db.collections.put({ id: 'c1', title: 'C1', description: '', emoji: '', position: 0, version: 1, cardsLoaded: true });
+    await db.collections.put(collectionRow('c1', 0, 1, true));
   });
 
   afterEach(() => db.close());
@@ -49,21 +53,21 @@ describe('applyCollectionCards', () => {
     const local = card('a', 'a0', 1, 'local edit');
     await db.cards.put(row('c1', local));
     await applyCollectionCards(db, 'c1', [card('a', 'a0', 5, 'server')], new Set(['a']));
-    expect((await db.cards.get('a'))?.card.key).toBe('local edit');
+    expect((await db.cards.get('a'))?.key).toBe('local edit');
   });
 
   it('does not overwrite a newer or equal version with an older one', async () => {
     await db.cards.bulkPut([row('c1', card('a', 'a0', 7, 'newer')), row('c1', card('b', 'a1', 3, 'same'))]);
     await applyCollectionCards(db, 'c1', [card('a', 'a0', 4, 'older'), card('b', 'a1', 3, 'server'), card('c', 'a2', 2)], new Set());
-    expect((await db.cards.get('a'))?.card.key).toBe('newer');
-    expect((await db.cards.get('b'))?.card.key).toBe('same');
+    expect((await db.cards.get('a'))?.key).toBe('newer');
+    expect((await db.cards.get('b'))?.key).toBe('same');
     expect((await db.cards.get('c'))?.version).toBe(2);
   });
 
   it('overwrites an older local version', async () => {
     await db.cards.put(row('c1', card('a', 'a0', 1, 'old')));
     await applyCollectionCards(db, 'c1', [card('a', 'a3', 2, 'new')], new Set());
-    expect(await db.cards.get('a')).toMatchObject({ rank: 'a3', version: 2, card: { key: 'new' } });
+    expect(await db.cards.get('a')).toMatchObject({ rank: 'a3', version: 2, key: 'new' });
   });
 
   it('stores nothing for a collection deleted during the load', async () => {
@@ -74,7 +78,7 @@ describe('applyCollectionCards', () => {
 });
 
 describe('lockedCardIds / lockedRows', () => {
-  const collection: CollectionMetadata = { id: 'c', title: '', description: '', emoji: '' };
+  const collection: CreateCollectionRequest = { id: 'c', title: '', description: '', emoji: '' };
   const outbox = [
     { kind: 'createCard' as const, collectionId: 'c', card: card('a', 'a0', 0) },
     { kind: 'moveCard' as const, collectionId: 'c', fromCollectionId: 'd', cardId: 'b' },
@@ -104,7 +108,7 @@ describe('applyDelta', () => {
   it('stores a card into a loaded collection and writes the watermark', async () => {
     await applyDelta(db, page({ version: 10, cards: [changed('loaded', card('a', 'a0', 10))] }), noLocks);
     expect(await db.cards.get('a')).toMatchObject({ collectionId: 'loaded', rank: 'a0', version: 10 });
-    expect((await db.cards.get('a'))?.card).not.toHaveProperty('collectionId');
+    expect(await db.cards.get('a')).toEqual(changed('loaded', card('a', 'a0', 10))); // stored flat, as sent
     expect(await readWatermark(db)).toBe(10);
   });
 
@@ -114,7 +118,7 @@ describe('applyDelta', () => {
     expect((await db.collections.get('unloaded'))?.cardsLoaded).toBe(false);
 
     await applyCollectionCards(db, 'unloaded', [card('a', 'a0', 4, 'older'), card('b', 'a1', 3)], new Set());
-    expect((await db.cards.get('a'))?.card.key).toBe('newer');
+    expect((await db.cards.get('a'))?.key).toBe('newer');
     expect((await db.cards.get('b'))?.collectionId).toBe('unloaded');
   });
 
@@ -133,13 +137,13 @@ describe('applyDelta', () => {
       cards: [changed('loaded', card('a', 'a0', 12, 'server'))],
       deleted: [{ kind: TombstoneKind.CARD, id: 'a', collectionId: 'loaded', version: 13 }],
     }), { cards: new Set(['a']), collections: new Set(['mine']) });
-    expect((await db.cards.get('a'))?.card.key).toBe('local edit');
+    expect((await db.cards.get('a'))?.key).toBe('local edit');
     expect(await db.collections.get('mine')).toMatchObject({ title: 'mine', version: 0 });
     expect(await readWatermark(db)).toBe(12);
   });
 
-  it('upserts collection metadata: known ones keep cardsLoaded and position, new ones go at the end unloaded', async () => {
-    await applyDelta(db, page({ version: 20, collections: [meta('new', 19), meta('loaded', 20, 'Renamed')] }), noLocks);
+  it('upserts collection metadata: known ones keep cardsLoaded, new ones are unloaded', async () => {
+    await applyDelta(db, page({ version: 20, collections: [meta('new', 19, 'new', 2), meta('loaded', 20, 'Renamed', 0)] }), noLocks);
     expect(await db.collections.get('loaded')).toMatchObject({ title: 'Renamed', version: 20, position: 0, cardsLoaded: true });
     expect(await db.collections.get('new')).toMatchObject({ position: 2, cardsLoaded: false });
   });
@@ -176,21 +180,21 @@ describe('applyDelta', () => {
       cards: [changed('loaded', card('a', 'a0', 21, 'older')), changed('loaded', card('b', 'a1', 25, 'server'))],
       deleted: [{ kind: TombstoneKind.CARD, id: 'c', collectionId: 'loaded', version: 22 }, { kind: TombstoneKind.COLLECTION, id: 'unloaded', version: 2 }],
     }), noLocks);
-    expect((await db.cards.get('a'))?.card.key).toBe('newer');
-    expect((await db.cards.get('b'))?.card.key).toBe('same');
+    expect((await db.cards.get('a'))?.key).toBe('newer');
+    expect((await db.cards.get('b'))?.key).toBe('same');
     expect(await db.cards.get('c')).toBeDefined();
     expect((await db.collections.get('loaded'))?.title).toBe('loaded');
     expect(await db.collections.get('unloaded')).toBeDefined();
   });
 
-  it('reset: wipes everything but locked rows, keeps the outbox, writes every collection unloaded in response order', async () => {
+  it('reset: wipes everything but locked rows, keeps the outbox, writes every collection unloaded in ordinal order', async () => {
     await db.collections.put(collectionRow('mine', 2, 0, true));
     await db.cards.bulkPut([row('loaded', card('a', 'a0', 3)), row('mine', card('queued', 'a0', 0))]);
     await db.outbox.add({ kind: 'insertCollection', collectionId: 'mine' });
     await db.outbox.add({ kind: 'createCard', collectionId: 'mine', card: card('queued', 'a0', 0) });
     const locked = lockedRows(await db.outbox.toArray());
 
-    await applyDelta(db, page({ version: 50, reset: true, collections: [meta('s2', 40), meta('loaded', 30), meta('s1', 20)] }), locked);
+    await applyDelta(db, page({ version: 50, reset: true, collections: [meta('s2', 40, 's2', 0), meta('loaded', 30, 'loaded', 1), meta('s1', 20, 's1', 2)] }), locked);
 
     expect(await db.outbox.count()).toBe(2);
     expect((await db.collections.orderBy('position').toArray()).map((c) => [c.id, c.cardsLoaded])).toEqual([
@@ -229,7 +233,7 @@ describe('DexieCollectionsDB sync', () => {
 
   beforeEach(async () => {
     db = new CollectionsDexie('test', { indexedDB: new IDBFactory(), IDBKeyRange });
-    await db.collections.put({ id: 'c1', title: 'C1', description: '', emoji: '', position: 0, version: 1, cardsLoaded: false });
+    await db.collections.put(collectionRow('c1', 0, 1, false));
     await db.meta.put({ key: 'watermark', value: 1 });
     remote = { collection: jest.fn(), changes: jest.fn(() => of(page({ version: 1 }))) };
     active = new BehaviorSubject(true);
@@ -258,13 +262,13 @@ describe('DexieCollectionsDB sync', () => {
   });
 
   it('sets cardsLoaded before the request and ignores a second call while it runs', async () => {
-    const response = new Subject<CollectionMetadata & { cards: Card[] }>();
+    const response = new Subject<CollectionResponse>();
     remote.collection.mockReturnValue(response);
     const first = store.loadCards('c1');
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(await loaded()).toBe(true);
     await store.loadCards('c1');
-    response.next({ id: 'c1', title: 'C1', description: '', emoji: '', cards: [] });
+    response.next({ ...meta('c1', 1), cards: [] });
     response.complete();
     await first;
     expect(remote.collection).toHaveBeenCalledTimes(1);
@@ -286,17 +290,17 @@ describe('DexieCollectionsDB sync', () => {
   });
 
   it('keeps a card that a delta stores while the collection load is in flight', async () => {
-    const response = new Subject<CollectionMetadata & { cards: Card[] }>();
+    const response = new Subject<CollectionResponse>();
     remote.collection.mockReturnValue(response);
     const load = store.loadCards('c1');
     await settle();
     remote.changes.mockReturnValue(of(page({ version: 9, cards: [changed('c1', card('a', 'a0', 9, 'from delta'))] })));
     await store.syncNow();
     await settle();
-    response.next({ id: 'c1', title: 'C1', description: '', emoji: '', cards: [card('a', 'a0', 5, 'older load'), card('b', 'a1', 4)] });
+    response.next({ ...meta('c1', 1), cards: [card('a', 'a0', 5, 'older load'), card('b', 'a1', 4)] });
     response.complete();
     await load;
-    expect((await db.cards.get('a'))?.card.key).toBe('from delta');
+    expect((await db.cards.get('a'))?.key).toBe('from delta');
     expect((await db.cards.get('b'))?.collectionId).toBe('c1');
   });
 
@@ -330,7 +334,7 @@ describe('DexieCollectionsDB sync', () => {
 
   it('after a reset, reloads the collections that were loaded (the open one gets its cards back without reopening)', async () => {
     await db.collections.update('c1', { cardsLoaded: true });
-    await db.collections.put({ id: 'c2', title: 'C2', description: '', emoji: '', position: 1, version: 1, cardsLoaded: false });
+    await db.collections.put(collectionRow('c2', 1, 1, false));
     await db.cards.put(row('c1', card('a', 'a0', 1)));
     await db.meta.clear();
     remote.changes.mockReturnValueOnce(of(page({ version: 7, reset: true, collections: [meta('c1', 1), meta('c2', 1)] })));

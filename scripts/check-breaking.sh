@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
-# Fails when an API contract in the working tree breaks clients of the one at <base-ref>
-# (removed or renamed fields, endpoints, enum values, a field turned required, ...).
-# Warnings fail too: oasdiff only warns about a removed request field, which old apps and the outbox still send.
-# Runs oasdiff in Docker, nothing to install. Run before opening a PR:
+# The contract check to run before opening a PR that touches contracts/ (there is no CI):
+# 1. lints contracts/ (redocly, config in contracts/redocly.yaml);
+# 2. fails when an API contract in the working tree breaks clients of the one at <base-ref>
+#    (removed or renamed fields, endpoints, enum values, a field turned required, ...).
+#    Warnings fail too: oasdiff only warns about a removed request field, which old apps and the outbox still send.
+# Runs oasdiff in Docker. Generating the models needs no step: each stack's library does it on build.
 #   scripts/check-breaking.sh feat/shared-schemas      # or origin/main, once main has contracts/
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 base_ref="${1:?usage: scripts/check-breaking.sh <base-ref>}"
+
+echo '== lint contracts'
+(cd "$root/contracts" && npx --yes @redocly/cli@2.88.0 lint)
 
 base="$(mktemp -d)"
 trap 'rm -rf "$base"' EXIT

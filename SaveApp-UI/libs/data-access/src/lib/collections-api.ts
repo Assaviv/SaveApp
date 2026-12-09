@@ -1,20 +1,23 @@
 import { InjectionToken } from "@angular/core";
-import { Card, CollectionMetadata } from "@save-app/models";
+import { CardRequest, CardResponse, CollectionMetadataResponse, CreateCollectionRequest } from "@save-app/contracts";
 import { Observable } from "rxjs";
 import type { CollectionsDB } from "./collections-db";
 
+/** Reads return the server's shapes, local rows included (fields the server sets get "not synced yet" values). Writes take the request shapes. */
 export abstract class CollectionsApi {
   abstract readonly hasUnsyncedChanges$: Observable<boolean>;
   /** Collection metadata only; changes to cards don't emit here. */
-  abstract collections$(): Observable<CollectionMetadata[]>;
+  abstract collections$(): Observable<CollectionMetadataResponse[]>;
   /** One collection's cards in `(rank, id)` order; emits only when that collection's cards change. */
-  abstract cards$(collectionId: string): Observable<Card[]>;
+  abstract cards$(collectionId: string): Observable<CardResponse[]>;
   /** New collections are always created empty. */
-  abstract insert(collection: CollectionMetadata): Promise<void>;
+  abstract insert(collection: CreateCollectionRequest): Promise<void>;
   abstract deleteCollectionById(id: string): Promise<void>;
-  abstract createCardByCollectionId(collectionId: string, card: Card): Promise<void>;
+  /** A card without an `id` gets a new one: the client chooses ids. */
+  abstract createCardByCollectionId(collectionId: string, card: CardRequest): Promise<void>;
   abstract deleteCardFromCollection(collectionId: string, cardId: string): Promise<void>;
-  abstract updateCardFromCollection(collectionId: string, card: Card): Promise<void>;
+  /** Content only: the stored rank and collection stay. */
+  abstract updateCardFromCollection(collectionId: string, card: CardResponse): Promise<void>;
   /** Moves a card to `rank` in the target (same collection = reorder). Without a rank the local store picks one at the end; the server always receives one. */
   abstract moveCard(fromCollectionId: string, toCollectionId: string, cardId: string, rank?: string): Promise<void>;
   abstract syncNow(): Promise<void>;

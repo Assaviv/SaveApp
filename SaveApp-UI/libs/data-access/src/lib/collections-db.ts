@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom, Observable } from 'rxjs';
-import { Card, ChangesResponse, CollectionMetadata } from '@save-app/models';
+import { CardRequest, ChangesResponse, CollectionResponse, CreateCollectionRequest, DeleteCardRequest, MoveCardRequest } from '@save-app/contracts';
 import { DATA_ACCESS_CONFIG } from './config';
 
 /** The HTTP client for the collections API. `DexieCollectionsDB` syncs through it; components use `CollectionsFacade`. */
@@ -21,11 +21,11 @@ export class CollectionsDB {
   }
 
   /** One collection with all its cards, in display order. */
-  collection(id: string): Observable<CollectionMetadata & { cards: Card[] }> {
-    return this.http.get<CollectionMetadata & { cards: Card[] }>(this.url(id));
+  collection(id: string): Observable<CollectionResponse> {
+    return this.http.get<CollectionResponse>(this.url(id));
   }
 
-  async insert(collection: CollectionMetadata): Promise<void> {
+  async insert(collection: CreateCollectionRequest): Promise<void> {
     await firstValueFrom(this.http.post<void>(this.url(), collection));
   }
 
@@ -33,7 +33,7 @@ export class CollectionsDB {
     await firstValueFrom(this.http.delete<void>(this.url(id)));
   }
 
-  async createCardByCollectionId(id: string, newCard: Card): Promise<void> {
+  async createCardByCollectionId(id: string, newCard: CardRequest): Promise<void> {
     await firstValueFrom(
       this.http.post<void>(this.url(id, 'Cards'), newCard),
     );
@@ -42,20 +42,20 @@ export class CollectionsDB {
   async deleteCardFromCollection(collectionId: string, cardId: string): Promise<void> {
     await firstValueFrom(
       this.http.delete<void>(this.url(collectionId, 'Cards'), {
-        body: { cardId: cardId },
+        body: { cardId } satisfies DeleteCardRequest,
       }),
     );
   }
 
-  async updateCardFromCollection(collectionId: string, cardToUpdate: Card): Promise<void> {
+  async updateCardFromCollection(collectionId: string, cardToUpdate: CardRequest): Promise<void> {
     await firstValueFrom(
       this.http.put<void>(this.url(collectionId, 'Cards'), cardToUpdate),
     );
   }
 
-  async moveCard(_fromCollectionId: string, toCollectionId: string, cardId: string, rank?: string): Promise<void> {
+  async moveCard(_fromCollectionId: string, toCollectionId: string, cardId: string, rank: string): Promise<void> {
     await firstValueFrom(
-      this.http.post<void>(this.url(toCollectionId, 'Cards', cardId, 'move'), { rank }),
+      this.http.post<void>(this.url(toCollectionId, 'Cards', cardId, 'move'), { rank } satisfies MoveCardRequest),
     );
   }
 
