@@ -24,7 +24,8 @@ flowchart LR
     end
 
     PGA --- PG
-    CS -->|"CollectionsDB__ConnectionString"| PG
+    INIT["Postgres/init<br/>roles, schemas, grants"] -.->|fresh volume| PG
+    CS -->|"CollectionsDB__ConnectionString<br/>(role collections_service)"| PG
     CS -->|"Embedding__* / Answer__Ollama__* / Suggest__Ollama__*"| OL
     GW -->|"COLLECTIONS_DB_URL"| CS
     GW -->|"KEYCLOAK_ISSUER_URI / JWK_SET_URI"| KC
@@ -33,6 +34,17 @@ flowchart LR
 ```
 
 Startup order: `collections-service` waits for the database, and `gateway` waits for Keycloak.
+
+### Postgres (shared by all services)
+
+One Postgres instance for every backend service. Each service logs in as its own role and owns only its own schema; other services get its data through its API. `WithInitFiles("./Postgres/init")` copies `Postgres/init/10-collections.sh` into `/docker-entrypoint-initdb.d`, which runs **only when the data volume is empty**:
+
+| Object | What |
+|---|---|
+| database `collections` | The one `AddDatabase("collections")` names (Aspire skips its own `CREATE` when it exists). `vector` extension in `public`. |
+| role `collections_service` (LOGIN) | Owns the schema `collections` (tables, EF history, triggers). Password: the `collections-service-password` parameter (generated, saved in user secrets). The service gets a connection string with this role, not the superuser. |
+
+A new service adds its own schema and role here. With `IsPersistent: true` the volume keeps the old state, so after changing the script (or on a volume from before it) run `docker volume rm collections-pgdata` once.
 
 ### Ollama
 
@@ -59,7 +71,7 @@ Use `aspire otel logs|spans|traces <resource>` to read telemetry from the termin
 | `AuthenticationEnabled` | Passed to the gateway as `APP_SECURITY_ENABLED`. |
 | `Realm`, `ClientId` | Keycloak realm (`save-app`) and the web client. |
 | `KeycloakUrl` / `KeycloakPublicUrl` | Both are accepted token issuers. The public URL is the Tailscale host, which the mobile app uses. |
-| `IsPersistent` | When `true`, Postgres and Keycloak get data volumes. When `false`, all data is lost on restart. |
+| `IsPersistent` | When `true`, Postgres and Keycloak get data volumes. When `false`, all data is lost on restart (and the init script runs on every start). |
 
 `Realms/save-app-realm.json` is imported into Keycloak at startup. It defines the `save-app` realm, the public PKCE clients `save-app-ui` and `save-app-mobile`, and their redirect URIs (web origins, `capacitor://localhost`, `com.aviv.saveapp:/…`).
 

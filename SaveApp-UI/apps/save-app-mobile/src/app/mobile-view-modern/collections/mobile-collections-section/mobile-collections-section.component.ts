@@ -1,6 +1,6 @@
 import { Component, Input } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Collection } from '@save-app/models';
+import { CollectionMetadataResponse } from '@save-app/contracts';
 import { MobileCollectionsViewComponent } from '../mobile-collections-view/mobile-collections-view.component';
 
 @Component({
@@ -11,6 +11,6 @@ import { MobileCollectionsViewComponent } from '../mobile-collections-view/mobil
   styleUrl: './mobile-collections-section.component.scss',
 })
 export class MobileCollectionsSectionComponent {
-  @Input({ required: true }) collections!: Observable<Collection[]>;
+  @Input({ required: true }) collections!: Observable<CollectionMetadataResponse[]>;
   @Input() wavesEnabled = false;
 }

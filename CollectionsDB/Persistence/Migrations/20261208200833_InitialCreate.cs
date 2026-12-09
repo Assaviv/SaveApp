@@ -14,11 +14,15 @@ namespace CollectionsDB.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.EnsureSchema(
+                name: "collections");
+
             migrationBuilder.AlterDatabase()
                 .Annotation("Npgsql:PostgresExtension:vector", ",,");
 
             migrationBuilder.CreateTable(
                 name: "collections",
+                schema: "collections",
                 columns: table => new
                 {
                     Id = table.Column<string>(type: "text", nullable: false),
@@ -38,6 +42,7 @@ namespace CollectionsDB.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "tombstones",
+                schema: "collections",
                 columns: table => new
                 {
                     id = table.Column<long>(type: "bigint", nullable: false)
@@ -57,6 +62,7 @@ namespace CollectionsDB.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "cards",
+                schema: "collections",
                 columns: table => new
                 {
                     Id = table.Column<string>(type: "text", nullable: false),
@@ -76,6 +82,7 @@ namespace CollectionsDB.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_cards_collections_CollectionId",
                         column: x => x.CollectionId,
+                        principalSchema: "collections",
                         principalTable: "collections",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -83,6 +90,7 @@ namespace CollectionsDB.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "card_embeddings",
+                schema: "collections",
                 columns: table => new
                 {
                     CardId = table.Column<string>(type: "text", nullable: false),
@@ -95,6 +103,7 @@ namespace CollectionsDB.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_card_embeddings_cards_CardId",
                         column: x => x.CardId,
+                        principalSchema: "collections",
                         principalTable: "cards",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -102,21 +111,25 @@ namespace CollectionsDB.Persistence.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "IX_card_embeddings_UserId",
+                schema: "collections",
                 table: "card_embeddings",
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_cards_CollectionId_Rank",
+                schema: "collections",
                 table: "cards",
                 columns: new[] { "CollectionId", "Rank" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_cards_UserId_version",
+                schema: "collections",
                 table: "cards",
                 columns: new[] { "UserId", "version" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_collections_UserId_Inbox",
+                schema: "collections",
                 table: "collections",
                 column: "UserId",
                 unique: true,
@@ -124,88 +137,41 @@ namespace CollectionsDB.Persistence.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "IX_collections_UserId_version",
+                schema: "collections",
                 table: "collections",
                 columns: new[] { "UserId", "version" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_tombstones_deleted_at",
+                schema: "collections",
                 table: "tombstones",
                 column: "deleted_at");
 
             migrationBuilder.CreateIndex(
                 name: "IX_tombstones_UserId_version",
+                schema: "collections",
                 table: "tombstones",
                 columns: new[] { "UserId", "version" });
-
-            // Invisible to EF: per-user counter, plus triggers that stamp versions and write tombstones.
-            // The counter row lock serializes one user's writes until commit, so commit order = version order.
-            migrationBuilder.Sql("""
-                -- purged_before: highest tombstone version the purge job deleted; a client syncing from below it must reset.
-                CREATE TABLE user_versions (user_id text PRIMARY KEY, version bigint NOT NULL, purged_before bigint NOT NULL DEFAULT 0);
-
-                CREATE FUNCTION next_user_version(uid text) RETURNS bigint LANGUAGE sql AS $$
-                    INSERT INTO user_versions (user_id, version) VALUES (uid, 1)
-                    ON CONFLICT (user_id) DO UPDATE SET version = user_versions.version + 1
-                    RETURNING version;
-                $$;
-
-                CREATE FUNCTION stamp_version() RETURNS trigger LANGUAGE plpgsql AS $$
-                BEGIN
-                    NEW.version := next_user_version(NEW."UserId");
-                    RETURN NEW;
-                END $$;
-
-                CREATE FUNCTION write_card_tombstone() RETURNS trigger LANGUAGE plpgsql AS $$
-                BEGIN
-                    INSERT INTO tombstones ("UserId", kind, entity_id, collection_id, version)
-                    VALUES (OLD."UserId", 'card', OLD."Id", OLD."CollectionId", next_user_version(OLD."UserId"));
-                    RETURN OLD;
-                END $$;
-
-                CREATE FUNCTION write_collection_tombstone() RETURNS trigger LANGUAGE plpgsql AS $$
-                BEGIN
-                    INSERT INTO tombstones ("UserId", kind, entity_id, collection_id, version)
-                    VALUES (OLD."UserId", 'collection', OLD."Id", NULL, next_user_version(OLD."UserId"));
-                    RETURN OLD;
-                END $$;
-
-                CREATE TRIGGER collections_version BEFORE INSERT OR UPDATE ON collections
-                    FOR EACH ROW EXECUTE FUNCTION stamp_version();
-                CREATE TRIGGER cards_version BEFORE INSERT OR UPDATE ON cards
-                    FOR EACH ROW EXECUTE FUNCTION stamp_version();
-                CREATE TRIGGER collections_tombstone AFTER DELETE ON collections
-                    FOR EACH ROW EXECUTE FUNCTION write_collection_tombstone();
-                CREATE TRIGGER cards_tombstone AFTER DELETE ON cards
-                    FOR EACH ROW EXECUTE FUNCTION write_card_tombstone();
-                """);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql("""
-                DROP TRIGGER cards_tombstone ON cards;
-                DROP TRIGGER collections_tombstone ON collections;
-                DROP TRIGGER cards_version ON cards;
-                DROP TRIGGER collections_version ON collections;
-                DROP FUNCTION write_card_tombstone();
-                DROP FUNCTION write_collection_tombstone();
-                DROP FUNCTION stamp_version();
-                DROP FUNCTION next_user_version(text);
-                DROP TABLE user_versions;
-                """);
+            migrationBuilder.DropTable(
+                name: "card_embeddings",
+                schema: "collections");
 
             migrationBuilder.DropTable(
-                name: "card_embeddings");
+                name: "tombstones",
+                schema: "collections");
 
             migrationBuilder.DropTable(
-                name: "tombstones");
+                name: "cards",
+                schema: "collections");
 
             migrationBuilder.DropTable(
-                name: "cards");
-
-            migrationBuilder.DropTable(
-                name: "collections");
+                name: "collections",
+                schema: "collections");
         }
     }
 }

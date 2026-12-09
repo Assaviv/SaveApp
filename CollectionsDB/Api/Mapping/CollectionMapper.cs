@@ -1,5 +1,5 @@
-using CollectionsDB.Api.Contracts.Collections;
-using CollectionsDB.Api.Contracts.Cards;
+using System.Text.Json;
+using SaveApp.Contracts;
 using CollectionsDB.Domain.Cards;
 using CollectionsDB.Domain.Collections;
 
@@ -17,43 +17,48 @@ public static class CollectionMapper
 
     public static Card ToDomain(this CardRequest request) => new()
     {
-        Id = request.Id,
-        CollectionId = request.CollectionId,
+        Id = request.Id ?? "",
         Key = request.Key,
-        Value = request.Value,
-        CardType = (CardType)request.CardType,
-        IsFavorite = request.IsFavorite,
-        IsArchived = request.IsArchived,
+        Value = request.Value as JsonElement?,
+        CardType = request.CardType,
+        IsFavorite = request.IsFavorite ?? false,
+        IsArchived = request.IsArchived ?? false,
         Rank = request.Rank ?? ""
     };
 
-    public static CollectionResponse ToResponse(this Collection collection) => new(
-        collection.Id,
-        collection.Title,
-        collection.Description,
-        collection.Emoji,
-        collection.Kind.ToString(),
-        collection.Cards.Select(ToResponse).ToList(),
-        collection.Version,
-        collection.Ordinal);
+    public static CollectionResponse ToResponse(this Collection collection) => new()
+    {
+        Id = collection.Id,
+        Title = collection.Title,
+        Description = collection.Description,
+        Emoji = collection.Emoji,
+        Kind = collection.Kind,
+        Cards = collection.Cards.Select(ToResponse).ToList(),
+        Version = collection.Version,
+        Ordinal = collection.Ordinal
+    };
 
-    public static CollectionMetadataResponse ToMetadataResponse(this Collection collection) => new(
-        collection.Id,
-        collection.Title,
-        collection.Description,
-        collection.Emoji,
-        collection.Kind.ToString(),
-        collection.Version,
-        collection.Ordinal);
+    public static CollectionMetadataResponse ToMetadataResponse(this Collection collection) => new()
+    {
+        Id = collection.Id,
+        Title = collection.Title,
+        Description = collection.Description,
+        Emoji = collection.Emoji,
+        Kind = collection.Kind,
+        Version = collection.Version,
+        Ordinal = collection.Ordinal
+    };
 
-    public static CardResponse ToResponse(this Card card) => new(
-        card.Id,
-        card.CollectionId,
-        card.Key,
-        card.Value,
-        (CardTypeContract)card.CardType,
-        card.IsFavorite,
-        card.IsArchived,
-        card.Rank,
-        card.Version);
+    public static CardResponse ToResponse(this Card card) => new()
+    {
+        Id = card.Id,
+        CollectionId = card.CollectionId,
+        Key = card.Key,
+        Value = card.Value!, // null (no value) is valid: the generated type is just object
+        CardType = card.CardType,
+        IsFavorite = card.IsFavorite,
+        IsArchived = card.IsArchived,
+        Rank = card.Rank,
+        Version = card.Version
+    };
 }

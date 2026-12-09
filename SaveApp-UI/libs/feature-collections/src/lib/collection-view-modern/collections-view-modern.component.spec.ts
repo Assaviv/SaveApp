@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { CollectionsFacade } from '@save-app/data-access';
 import { CollectionSelection } from '@save-app/feature-collections';
-import { Collection, CollectionType } from '@save-app/models';
+import { CollectionKind, CollectionMetadataResponse } from '@save-app/contracts';
 import { firstValueFrom, of } from 'rxjs';
 import { CollectionViewModernComponent } from './collections-view-modern.component';
 
@@ -9,9 +9,9 @@ describe('CollectionViewModernComponent', () => {
   let component: CollectionViewModernComponent;
   let facade: { syncNow: jest.Mock };
   let selection: { selectedId: jest.Mock };
-  const collections: Collection[] = [
-    { id: 'one', title: 'Books', description: 'Things to read', emoji: '📚', collectionType: CollectionType.ANY },
-    { id: 'two', title: 'Films', description: 'Watch later', emoji: '🎬', collectionType: CollectionType.ANY },
+  const collections: CollectionMetadataResponse[] = [
+    { id: 'one', title: 'Books', description: 'Things to read', emoji: '📚', kind: CollectionKind.NORMAL, version: 1, ordinal: 0 },
+    { id: 'two', title: 'Films', description: 'Watch later', emoji: '🎬', kind: CollectionKind.NORMAL, version: 1, ordinal: 0 },
   ];
 
   beforeEach(() => {

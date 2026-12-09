@@ -1,5 +1,4 @@
-using CollectionsDB.Api.Contracts.Cards;
-using CollectionsDB.Api.Contracts.Suggest;
+using SaveApp.Contracts;
 using CollectionsDB.Services.Llm;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -18,7 +17,7 @@ public sealed class SuggestController(
     public async Task<ActionResult<SuggestResponse>> Suggest([FromBody] SuggestRequest request)
     {
         var limits = options.Value;
-        if (request.CardType is not (CardTypeContract.KEY_VALUE or CardTypeContract.STORY))
+        if (request.CardType is not (CardType.KEY_VALUE or CardType.STORY))
             return BadRequest("Suggestions support KEY_VALUE and STORY cards only.");
 
         var value = request.Value ?? "";
@@ -45,7 +44,7 @@ public sealed class SuggestController(
                 TextLimits.Truncate(request.Collection?.Description, limits.MaxDescriptionChars),
                 examples,
                 HttpContext.RequestAborted);
-            return new SuggestResponse(text);
+            return new SuggestResponse { Text = text };
         }
         catch (Exception) when (HttpContext.RequestAborted.IsCancellationRequested)
         {

@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { of } from 'rxjs';
 import { CollectionsFacade, DATA_ACCESS_CONFIG, SYNC_ACTIVE } from '@save-app/data-access';
 import { CollectionSelection } from '@save-app/feature-collections';
-import { CardType } from '@save-app/models';
+import { CardType } from '@save-app/contracts';
 import { CardSuggestService } from './card-suggest.service';
 
 describe('CardSuggestService', () => {

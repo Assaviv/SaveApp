@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, inject, OnDestroy } from '@angular/core';
 import { BehaviorSubject, combineLatest, distinctUntilChanged, map, Observable, of, shareReplay, switchMap } from 'rxjs';
-import { Card } from '@save-app/models';
+import { CardResponse } from '@save-app/contracts';
 import { CollectionsFacade } from '@save-app/data-access';
 import { CollectionSelection } from '@save-app/feature-collections';
 import { InputsManagmentService } from '@save-app/feature-inputs';
@@ -38,7 +38,7 @@ export class MobileViewModernComponent {
   readonly selectedCollectionTitle$ = combineLatest([this.genericCollections, this.selectedId$]).pipe(
     map(([collections, selectedId]) => collections.find((collection) => collection.id === selectedId)?.title ?? 'Cards'),
   );
-  readonly cards$ = this.selectedId$.pipe(switchMap((id) => id ? this.facade.cards$(id) : of([] as Card[])));
+  readonly cards$ = this.selectedId$.pipe(switchMap((id) => id ? this.facade.cards$(id) : of([] as CardResponse[])));
   activeSection: MobileSection = 'collections';
   themesExpanded = false;
   readonly navItems: NavItem<MobileSection>[] = [

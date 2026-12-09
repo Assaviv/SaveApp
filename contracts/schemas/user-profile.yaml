@@ -1,0 +1,18 @@
+openapi: 3.1.0
+info:
+  title: User profile schema
+  version: '1'
+paths: {}
+components:
+  schemas:
+    UserProfile:
+      description: >-
+        JSON value of the X-Profile header. The gateway sets it from the validated JWT
+        (id = sub, name = name or preferred_username) and drops any value the client sent.
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+        name:
+          type: string

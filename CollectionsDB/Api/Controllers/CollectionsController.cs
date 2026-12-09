@@ -1,10 +1,7 @@
-using CollectionsDB.Application.Collections;
-using CollectionsDB.Domain.Cards;
-using CollectionsDB.Domain.Collections;
-using Microsoft.AspNetCore.Mvc;
-using CollectionsDB.Api.Contracts.Collections;
-using CollectionsDB.Api.Contracts.Cards;
+using SaveApp.Contracts;
 using CollectionsDB.Api.Mapping;
+using CollectionsDB.Application.Collections;
+using Microsoft.AspNetCore.Mvc;
 
 namespace CollectionsDB.Controllers;
 
@@ -83,7 +80,7 @@ public class CollectionsController : ControllerBase
     [HttpDelete("{id:length(36)}/Cards")]
     public async Task<IActionResult> DeleteCardFromCollection([FromRoute] string id, [FromBody] DeleteCardRequest cardId)
     {
-        await _collectionsService.DeleteCardAsync(id, cardId.cardId);
+        await _collectionsService.DeleteCardAsync(id, cardId.CardId);
         return Ok();
     }
 

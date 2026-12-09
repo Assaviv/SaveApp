@@ -12,11 +12,23 @@
   },
   "targetDefaults": {
     "build": {
-      "dependsOn": ["^build"],
+      "dependsOn": [
+        "^build",
+        {
+          "projects": ["contracts"],
+          "target": "generate"
+        }
+      ],
       "inputs": ["production", "^production"]
     },
     "test": {
-      "inputs": ["default", "^production", "{workspaceRoot}/jest.preset.js"]
+      "inputs": ["default", "^production", "{workspaceRoot}/jest.preset.js"],
+      "dependsOn": [
+        {
+          "projects": ["contracts"],
+          "target": "generate"
+        }
+      ]
     },
     "e2e": {
       "inputs": ["default", "^production"]
@@ -26,12 +38,32 @@
         "default",
         "{workspaceRoot}/.eslintrc.json",
         "{workspaceRoot}/.eslintignore"
+      ],
+      "dependsOn": [
+        {
+          "projects": ["contracts"],
+          "target": "generate"
+        }
       ]
     },
     "@angular-devkit/build-angular:application": {
       "cache": true,
-      "dependsOn": ["^build"],
+      "dependsOn": [
+        "^build",
+        {
+          "projects": ["contracts"],
+          "target": "generate"
+        }
+      ],
       "inputs": ["production", "^production"]
+    },
+    "serve": {
+      "dependsOn": [
+        {
+          "projects": ["contracts"],
+          "target": "generate"
+        }
+      ]
     }
   },
   "namedInputs": {

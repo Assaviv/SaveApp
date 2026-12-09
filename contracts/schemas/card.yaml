@@ -1,0 +1,60 @@
+openapi: 3.1.0
+info:
+  title: Card schemas
+  version: '1'
+paths: {}
+components:
+  schemas:
+    CardType:
+      description: Picks the card's display component and the shape of its value. Travels as its name.
+      type: string
+      enum: [SUBJECT, STORY, KEY_VALUE, CHECKBOX, LINK, IMAGE]
+
+    CardResponse:
+      type: object
+      required: [id, collectionId, key, value, cardType, isFavorite, isArchived, rank, version]
+      properties:
+        id:
+          type: string
+        collectionId:
+          type: string
+          description: The collection the card is in now.
+        key:
+          type: string
+        value:
+          description: Any JSON (string, bool, array, ...), stored as jsonb. Its shape depends on cardType.
+        cardType:
+          $ref: '#/components/schemas/CardType'
+        isFavorite:
+          type: boolean
+        isArchived:
+          type: boolean
+        rank:
+          type: string
+          description: Fractional-index rank. Cards sort by (rank, id) in code unit order.
+        version:
+          type: integer
+          format: int64
+          description: Per-user change counter, set by the server on every write.
+
+    CardRequest:
+      description: Body of card create and update. Update changes content only, never the rank.
+      type: object
+      required: [key, cardType]
+      properties:
+        id:
+          type: string
+          description: Chosen by the client. A missing or blank id gets a new GUID.
+        key:
+          type: string
+        value:
+          description: Any JSON, see CardResponse.value.
+        cardType:
+          $ref: '#/components/schemas/CardType'
+        isFavorite:
+          type: boolean
+        isArchived:
+          type: boolean
+        rank:
+          type: string
+          description: Chosen by the client. Stored on create, ignored on update.

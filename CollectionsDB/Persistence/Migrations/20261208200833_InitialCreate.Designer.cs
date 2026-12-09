@@ -14,7 +14,7 @@ using Pgvector;
 namespace CollectionsDB.Persistence.Migrations
 {
     [DbContext(typeof(CollectionsDBContext))]
-    [Migration("20261130100605_InitialCreate")]
+    [Migration("20261208200833_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -22,6 +22,7 @@ namespace CollectionsDB.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("collections")
                 .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -75,7 +76,7 @@ namespace CollectionsDB.Persistence.Migrations
 
                     b.HasIndex("UserId", "Version");
 
-                    b.ToTable("cards", (string)null);
+                    b.ToTable("cards", "collections");
                 });
 
             modelBuilder.Entity("CollectionsDB.Domain.Cards.CardEmbedding", b =>
@@ -95,7 +96,7 @@ namespace CollectionsDB.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("card_embeddings", (string)null);
+                    b.ToTable("card_embeddings", "collections");
                 });
 
             modelBuilder.Entity("CollectionsDB.Domain.Collections.Collection", b =>
@@ -145,7 +146,7 @@ namespace CollectionsDB.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("\"Kind\" = 'INBOX'");
 
-                    b.ToTable("collections", (string)null);
+                    b.ToTable("collections", "collections");
                 });
 
             modelBuilder.Entity("CollectionsDB.Domain.Sync.Tombstone", b =>
@@ -191,7 +192,7 @@ namespace CollectionsDB.Persistence.Migrations
 
                     b.HasIndex("UserId", "Version");
 
-                    b.ToTable("tombstones", null, t =>
+                    b.ToTable("tombstones", "collections", t =>
                         {
                             t.HasCheckConstraint("CK_tombstones_kind", "kind IN ('card', 'collection')");
                         });

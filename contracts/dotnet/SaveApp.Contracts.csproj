@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Wire models generated from ../*.yaml (the source of truth) into obj/ on every build that changed them. Nothing here is hand-written. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SaveApp.Contracts</RootNamespace>
+    <ContractsDir>$(MSBuildProjectDirectory)/..</ContractsDir>
+    <ContractsCode>$(BaseIntermediateOutputPath)Contracts.g.cs</ContractsCode>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NSwag.MSBuild" Version="14.8.0" PrivateAssets="all" IncludeAssets="build; buildtransitive" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ContractFile Include="$(ContractsDir)/*.yaml;$(ContractsDir)/schemas/*.yaml" />
+    <Compile Include="$(ContractsCode)" />
+  </ItemGroup>
+
+  <Target Name="GenerateContracts" BeforeTargets="CoreCompile" Inputs="@(ContractFile);$(MSBuildProjectFile)" Outputs="$(ContractsCode)">
+    <Exec Command="$(NSwagExe_Net100) openapi2csclient /input:&quot;$(ContractsDir)/collections-api.yaml&quot; /output:&quot;$(ContractsCode)&quot; /namespace:SaveApp.Contracts /GenerateDtoTypes:true /GenerateClientClasses:false /GenerateExceptionClasses:false /ClassStyle:Poco /JsonLibrary:SystemTextJson /GenerateNullableReferenceTypes:true /GenerateOptionalPropertiesAsNullable:true /GenerateDataAnnotations:false" StandardOutputImportance="low" />
+  </Target>
+
+</Project>

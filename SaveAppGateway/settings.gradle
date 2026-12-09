@@ -1,1 +1,4 @@
 rootProject.name = 'saveapp'
+
+// Wire models, generated from contracts/ (see contracts/java).
+includeBuild('../contracts/java')

@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto'; // Dexie's liveQuery only runs when a global indexedDB exists
 import { TestBed } from '@angular/core/testing';
+import { randomUUID } from 'node:crypto';
 import { deserialize, serialize } from 'node:v8';
-import { Card, CardType } from '@save-app/models';
+import { CardResponse, CardType, CollectionKind, CollectionMetadataResponse } from '@save-app/contracts';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { BehaviorSubject, Subject, Subscription } from 'rxjs';
 import { REMOTE_COLLECTIONS_API } from './collections-api';
@@ -11,11 +12,16 @@ import { SYNC_ACTIVE } from './sync-active';
 
 // jsdom has no structuredClone, which fake-indexeddb needs.
 globalThis.structuredClone ??= <T>(value: T): T => deserialize(serialize(value));
+// jsdom's crypto has no randomUUID, which the store uses for a card without an id.
+if (!globalThis.crypto.randomUUID) Object.defineProperty(globalThis.crypto, 'randomUUID', { value: randomUUID });
 
-const card = (id: string, rank: string, key = id): Card => ({ id, key, cardType: CardType.SUBJECT, rank, version: 1 });
-const row = (collectionId: string, c: Card) => ({ id: c.id, collectionId, rank: c.rank ?? '', version: c.version ?? 0, card: c });
-const collectionRow = (id: string, position: number) =>
-  ({ id, title: id, description: '', emoji: '', position, version: 1, cardsLoaded: true });
+const card = (id: string, rank: string, key = id, collectionId = 'A'): CardResponse =>
+  ({ id, collectionId, key, value: null, cardType: CardType.SUBJECT, isFavorite: false, isArchived: false, rank, version: 1 });
+/** A stored card row: the server's card, in `collectionId`. */
+const row = (collectionId: string, c: CardResponse): CardResponse => ({ ...c, collectionId });
+const meta = (id: string, position: number): CollectionMetadataResponse =>
+  ({ id, title: id, description: '', emoji: '', kind: CollectionKind.NORMAL, version: 1, ordinal: position });
+const collectionRow = (id: string, position: number) => ({ ...meta(id, position), position, cardsLoaded: true });
 /** Long enough for a liveQuery to re-run after a write. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -60,10 +66,7 @@ describe('DexieCollectionsDB live queries', () => {
   it('emits metadata only, in position order', async () => {
     const lists = record(store.collections$());
     await settle();
-    expect(lists.at(-1)).toEqual([
-      { id: 'A', title: 'A', description: '', emoji: '', version: 1 },
-      { id: 'B', title: 'B', description: '', emoji: '', version: 1 },
-    ]);
+    expect(lists.at(-1)).toEqual([meta('A', 0), meta('B', 1)]);
   });
 
   it("emits a collection's cards in (rank, id) order, and again after a change in it", async () => {
@@ -84,12 +87,23 @@ describe('DexieCollectionsDB live queries', () => {
     await settle();
     const [aBefore, listsBefore] = [aCards.length, lists.length];
 
-    await store.updateCardFromCollection('B', { ...card('b0', 'a0'), key: 'edited' });
+    await store.updateCardFromCollection('B', { ...card('b0', 'a0', 'b0', 'B'), key: 'edited' });
     await settle();
 
     expect(bCards.at(-1)?.[0].key).toBe('edited'); // the write was observed
     expect(aCards).toHaveLength(aBefore);
     expect(lists).toHaveLength(listsBefore);
+  });
+
+  it('stores a new card as a full server-shaped row: a new id, a rank at the end, "not synced yet" values', async () => {
+    await store.createCardByCollectionId('A', { key: 'New', cardType: CardType.SUBJECT });
+
+    const created = (await db.cards.where('collectionId').equals('A').toArray()).find((c) => c.key === 'New')!;
+    expect(created).toMatchObject({ collectionId: 'A', value: null, isFavorite: false, isArchived: false, version: 0 });
+    expect(created.id).toBeTruthy();
+    expect(created.rank > 'a1').toBe(true); // after the last card of A
+    const [queued] = await db.outbox.toArray();
+    expect(queued.card).toMatchObject({ id: created.id, rank: created.rank }); // the server gets the same id and order
   });
 
   it('renaming or adding a collection emits from the collection list but from no cards stream', async () => {
@@ -106,6 +120,7 @@ describe('DexieCollectionsDB live queries', () => {
 
     expect(lists).toHaveLength(listsBefore + 2);
     expect(lists.at(-1)?.map((c) => [c.id, c.title])).toEqual([['A', 'Renamed'], ['B', 'B'], ['C', 'C']]);
+    expect(lists.at(-1)?.[2]).toMatchObject({ kind: CollectionKind.NORMAL, version: 0, ordinal: 2 }); // not synced yet
     expect(aCards).toHaveLength(aBefore);
     expect(bCards).toHaveLength(bBefore);
   });

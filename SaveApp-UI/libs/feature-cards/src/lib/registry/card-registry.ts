@@ -1,4 +1,4 @@
-import { CardType } from "@save-app/models";
+import { CardType } from "@save-app/contracts";
 import { CardBuilderComponent } from "../card/card-builder-component/card-builder-component";
 import { CheckboxCardComponent } from "../types/checkbox-card/checkbox-card.component";
 import { ImageCardComponent } from "../types/image-card/image-card.component";

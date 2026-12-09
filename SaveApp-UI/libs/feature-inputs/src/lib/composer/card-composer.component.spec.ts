@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { finalize, Subject } from 'rxjs';
-import { CardType } from '@save-app/models';
+import { CardType } from '@save-app/contracts';
 import { SettingsPreferences } from '@save-app/feature-settings';
 import { CardCreator } from '../input/card-creator';
 import { CardSuggestService } from '../input/card-suggest.service';

@@ -1,12 +1,13 @@
 using System.Text.Json;
 
+using SaveApp.Contracts;
 using CollectionsDB.Application.Users;
 
 namespace CollectionsDB.Api.Users;
 
 /// <summary>
 /// Scoped user of the current unit of work. On HTTP requests it comes from the
-/// X-Profile header the gateway sets. Background work calls <see cref="Set"/>
+/// X-Profile header the gateway sets (<see cref="UserProfile"/>, contracts/schemas/user-profile.yaml). Background work calls <see cref="Set"/>
 /// with the user id taken from the message it is processing.
 /// </summary>
 public class CurrentUser : IUserContext
@@ -16,9 +17,7 @@ public class CurrentUser : IUserContext
         PropertyNameCaseInsensitive = true
     };
 
-    private sealed record HeaderProfile(string? id, string? name);
-
-    private HeaderProfile? _profile;
+    private UserProfile? _profile;
 
     public CurrentUser(IHttpContextAccessor accessor, ILogger<CurrentUser> logger)
     {
@@ -26,26 +25,26 @@ public class CurrentUser : IUserContext
     }
 
     public string UserId =>
-        !string.IsNullOrWhiteSpace(_profile?.id)
-            ? _profile!.id!
+        !string.IsNullOrWhiteSpace(_profile?.Id)
+            ? _profile.Id
             : throw new UnauthorizedAccessException("No user id on the request.");
 
-    public string Username => _profile?.name ?? string.Empty;
+    public string Username => _profile?.Name ?? string.Empty;
 
     public void Set(string userId, string? username = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
-        _profile = new HeaderProfile(userId, username);
+        _profile = new UserProfile { Id = userId, Name = username };
     }
 
-    private static HeaderProfile? ReadProfile(HttpContext? context, ILogger logger)
+    private static UserProfile? ReadProfile(HttpContext? context, ILogger logger)
     {
         var header = context?.Request.Headers["X-Profile"].FirstOrDefault();
         if (string.IsNullOrWhiteSpace(header)) return null;
 
         try
         {
-            return JsonSerializer.Deserialize<HeaderProfile>(header, JsonOptions);
+            return JsonSerializer.Deserialize<UserProfile>(header, JsonOptions);
         }
         catch (JsonException ex)
         {

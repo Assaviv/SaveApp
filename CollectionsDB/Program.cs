@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using CollectionsDB.Api.Users;
 using CollectionsDB.Application.Collections;
 using CollectionsDB.Application.Rag;
@@ -7,20 +8,19 @@ using CollectionsDB.Configuration;
 using CollectionsDB.Persistence;
 using CollectionsDB.Persistence.Repositories;
 using CollectionsDB.Services.Embeddings;
-using CollectionsDB.Api.Contracts.Search;
-using Microsoft.OpenApi;
 using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using CollectionsDB.Services.Llm;
 using CollectionsDB.Services.Sync;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults(); // OpenTelemetry (ASP.NET Core, HttpClient, Npgsql, runtime) + health checks
 
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(options =>
-    options.MapType<SearchCardsRequest>(() => new OpenApiSchema { Type = JsonSchemaType.String }));
-builder.Services.AddControllers();
+// Enums travel by name, as contracts/ declares them.
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.Configure<CollectionsDBSettings>(builder.Configuration.GetSection("CollectionsDB"));
 
@@ -33,7 +33,9 @@ builder.Services.AddScoped<IUserContext>(sp => sp.GetRequiredService<CurrentUser
 builder.Services.AddDbContext<CollectionsDBContext>((sp, options) =>
 {
     var settings = sp.GetRequiredService<IOptions<CollectionsDBSettings>>().Value;
-    options.UseNpgsql(settings.ConnectionString, o => o.UseVector());
+    options.UseNpgsql(settings.ConnectionString, o => o
+        .UseVector()
+        .MigrationsHistoryTable("__EFMigrationsHistory", CollectionsDBContext.Schema));
 });
 
 builder.Services.AddScoped<ICollectionsRepository, EfCollectionsRepository>();
@@ -60,6 +62,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<CollectionsDBContext>();
     db.Database.Migrate();
+    db.Database.ApplySqlScripts();
 }
 
 app.MapControllers();
@@ -67,8 +70,15 @@ app.MapHealthChecks("/health");
 
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    // The docs are the contract itself: Swagger UI reads contracts/collections-api.yaml (copied to the output by the csproj).
+    var contentTypes = new FileExtensionContentTypeProvider { Mappings = { [".yaml"] = "application/yaml" } };
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new PhysicalFileProvider(Path.Combine(AppContext.BaseDirectory, "contracts")),
+        RequestPath = "/contracts",
+        ContentTypeProvider = contentTypes
+    });
+    app.UseSwaggerUI(o => o.SwaggerEndpoint("/contracts/collections-api.yaml", "CollectionsService"));
 }
 
 // app.UseHttpsRedirection();

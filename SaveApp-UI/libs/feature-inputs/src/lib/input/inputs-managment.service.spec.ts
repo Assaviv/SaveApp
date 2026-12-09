@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { CardType } from '@save-app/models';
+import { CardType } from '@save-app/contracts';
 import { InputsManagmentService } from './inputs-managment.service';
 
 describe('InputsManagmentService', () => {

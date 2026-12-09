@@ -3,7 +3,7 @@ import { App } from '@capacitor/app';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { distinctUntilChanged, map } from 'rxjs';
 import { CollectionsFacade } from '@save-app/data-access';
-import { CardDraft, CardType } from '@save-app/models';
+import { CardRequest, CardType } from '@save-app/contracts';
 
 /** An item queued natively by ShareReceiverActivity. */
 export interface SharedItem {
@@ -22,7 +22,7 @@ interface ShareInboxPlugin {
 
 const ShareInbox = registerPlugin<ShareInboxPlugin>('ShareInbox');
 
-export function toCardDraft(item: SharedItem): CardDraft {
+export function toCardDraft(item: SharedItem): CardRequest {
   if (item.type === 'link' && item.url) {
     return { cardType: CardType.LINK, key: item.key ?? item.url, value: item.url };
   }

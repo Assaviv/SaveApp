@@ -1,0 +1,90 @@
+openapi: 3.1.0
+info:
+  title: Collection schemas
+  version: '1'
+paths: {}
+components:
+  schemas:
+    CollectionKind:
+      description: Set by the server. Each user has exactly one INBOX, pinned first, which can't be deleted.
+      type: string
+      enum: [NORMAL, INBOX]
+
+    CollectionMetadataResponse:
+      description: A collection without its cards.
+      type: object
+      required: [id, title, description, emoji, kind, version, ordinal]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        emoji:
+          type: string
+        kind:
+          $ref: '#/components/schemas/CollectionKind'
+        version:
+          type: integer
+          format: int64
+          description: Per-user change counter, set by the server on every write.
+        ordinal:
+          type: integer
+          format: int64
+          description: Insertion order. Every device sorts collections by it.
+
+    CollectionResponse:
+      description: A collection with all its cards, in (rank, id) order.
+      type: object
+      required: [id, title, description, emoji, kind, cards, version, ordinal]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        emoji:
+          type: string
+        kind:
+          $ref: '#/components/schemas/CollectionKind'
+        cards:
+          type: array
+          items:
+            $ref: './card.yaml#/components/schemas/CardResponse'
+        version:
+          type: integer
+          format: int64
+        ordinal:
+          type: integer
+          format: int64
+
+    CreateCollectionRequest:
+      description: Metadata only. Cards are created one by one.
+      type: object
+      required: [id, title, description, emoji]
+      properties:
+        id:
+          type: string
+          minLength: 36
+          maxLength: 36
+          description: GUID chosen by the client.
+        title:
+          type: string
+        description:
+          type: string
+        emoji:
+          type: string
+
+    UpdateCollectionRequest:
+      description: Metadata only. The id comes from the route.
+      type: object
+      required: [title, description, emoji]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        emoji:
+          type: string

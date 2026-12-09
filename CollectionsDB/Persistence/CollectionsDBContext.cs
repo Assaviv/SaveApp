@@ -5,6 +5,7 @@ using CollectionsDB.Domain.Sync;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using SaveApp.Contracts;
 
 namespace CollectionsDB.Persistence;
 
@@ -27,9 +28,14 @@ public sealed class CollectionsDBContext : DbContext
         _currentUser = currentUser;
     }
 
+    /// <summary>The Postgres schema this service owns; only it reads or writes there.</summary>
+    public const string Schema = "collections";
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // Emits CREATE EXTENSION IF NOT EXISTS vector in the migration.
+        modelBuilder.HasDefaultSchema(Schema);
+
+        // The shared DB's init script creates the extension in public; this IF NOT EXISTS no-op keeps a bare dev DB working.
         modelBuilder.HasPostgresExtension("vector");
 
         modelBuilder.Entity<Collection>(e =>
@@ -131,7 +137,7 @@ public sealed class CollectionsDBContext : DbContext
         });
     }
 
-    // The version triggers and user_versions table are raw SQL at the end of the InitialCreate migration; EF can't see them.
+    // The version triggers and user_versions table are raw SQL in Persistence/Sql/sync_versioning.sql, run at startup; EF can't see them.
     private static void MapVersion(PropertyBuilder<long> version)
     {
         version.HasColumnName("version").HasDefaultValue(0L).ValueGeneratedOnAddOrUpdate();

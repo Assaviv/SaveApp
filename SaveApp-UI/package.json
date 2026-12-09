@@ -5,7 +5,9 @@
   "scripts": {
     "start": "nx serve",
     "build": "nx build",
-    "test": "nx test"
+    "test": "nx test",
+    "gen:api": "openapi-typescript ../contracts/collections-api.yaml --enum --root-types --root-types-no-schema-prefix -o libs/shared/contracts/src/api.generated.ts && prettier --write libs/shared/contracts/src/api.generated.ts",
+    "postinstall": "npm run --silent gen:api"
   },
   "private": true,
   "dependencies": {
@@ -79,6 +81,7 @@
     "jest-preset-angular": "14.1.0",
     "nx": "19.2.3",
     "nx-cloud": "19.0.0",
+    "openapi-typescript": "^7.13.0",
     "prettier": "^3.3.2",
     "ts-jest": "29.1.4",
     "ts-node": "10.9.2",

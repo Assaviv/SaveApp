@@ -7,14 +7,25 @@ var isSecure = configMap.GetValue<bool>("AuthenticationEnabled").ToString().ToLo
 var isPersistent = configMap.GetValue<bool>("IsPersistent");
 
 
-// DATABSASES: postgres
+// DATABSASES: postgres, shared by every backend service.
+// Each service logs in as its own role and owns only its own schema; Postgres/init creates the roles
+// and schemas (fresh volume only). Services get each other's data through their APIs.
+// No special characters, so the password needs no escaping in the connection string.
+var collectionsServicePassword = builder.AddParameter("collections-service-password",
+    new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true, persist: true);
+
 var postgres = builder.AddPostgres("postgres")
     .WithImageRegistry(null)
     .WithImage("postgres-vector")
     .WithImageTag("latest")
+    .WithInitFiles("./Postgres/init")
+    .WithEnvironment("COLLECTIONS_SERVICE_PASSWORD", collectionsServicePassword)
     .WithPgAdmin();
 
 var collectionsDb = postgres.AddDatabase("collections");
+// The service's own least-privilege login, not the superuser (so no WithReference(collectionsDb)).
+var collectionsServiceConnection = ReferenceExpression.Create(
+    $"Host={postgres.Resource.Host};Port={postgres.Resource.Port};Database={collectionsDb.Resource.DatabaseName};Username=collections_service;Password={collectionsServicePassword}");
 
 
 // MODELS: nomic-embed-text + answer model
@@ -34,10 +45,9 @@ var answerModel = ollama.AddModel(answerModelName);
 
 // BACKEND: collections-service
 var server = builder.AddDotnetProject("collections-service", "../CollectionsDB/CollectionsService.csproj")
-    .WithReference(collectionsDb)
     // Unproxied: Aspire's proxy doesn't pass a client abort on, so a dropped suggestion kept Ollama busy.
     .WithEndpoint("http", e => e.IsProxied = false)
-    .WithEnvironment("CollectionsDB__ConnectionString", collectionsDb.Resource.ConnectionStringExpression)
+    .WithEnvironment("CollectionsDB__ConnectionString", collectionsServiceConnection)
     .WithEnvironment("Embedding__Endpoint",
         ReferenceExpression.Create($"{ollama.GetEndpoint("http")}/v1/embeddings"))
     .WithEnvironment("Embedding__Model", "nomic-embed-text")

@@ -1,0 +1,9 @@
+# Config for `npx @redocly/cli lint` (run from this folder, or by scripts/gen-schemas.sh).
+apis:
+  collections:
+    root: collections-api.yaml
+extends:
+  - recommended
+rules:
+  info-license: off
+  operation-4xx-response: off

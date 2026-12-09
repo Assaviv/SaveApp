@@ -7,7 +7,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
@@ -15,12 +14,24 @@
     <PackageReference Include="Npgsql" Version="10.0.3" /> <!-- Match major version 10 if using Npgsql 10 ecosystem, or keep 9.x if compatible -->
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
     <PackageReference Include="Pgvector.EntityFrameworkCore" Version="0.3.0" />
-    <PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.3.1" />
     <PackageReference Include="OllamaSharp" Version="5.5.2" />
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Raw SQL EF can't see; SqlScripts.ApplySqlScripts() runs every file after Migrate(). -->
+    <EmbeddedResource Include="Persistence/Sql/*.sql" LogicalName="Sql/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- Swagger UI (Development) serves the spec files themselves. -->
+  <ItemGroup>
+    <None Include="../contracts/**/*.yaml" Exclude="../contracts/dotnet/**;../contracts/java/**" Link="contracts/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\SaveApp.ServiceDefaults\SaveApp.ServiceDefaults.csproj" />
+    <!-- Wire models, generated from contracts/. -->
+    <ProjectReference Include="..\contracts\dotnet\SaveApp.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

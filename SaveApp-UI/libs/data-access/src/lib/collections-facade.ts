@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { distinctUntilChanged, firstValueFrom, map, Observable, shareReplay, switchMap } from 'rxjs';
-import { Card, CardDraft, Collection, CollectionMetadata, CollectionType } from '@save-app/models';
+import { CardRequest, CardResponse, CollectionKind, CollectionMetadataResponse, UpdateCollectionRequest } from '@save-app/contracts';
 import { CollectionsApi } from './collections-api';
 import { isValidRank, rankBetween, ranksBetween } from './rank';
 
@@ -8,23 +8,23 @@ import { isValidRank, rankBetween, ranksBetween } from './rank';
 export class CollectionsFacade {
   private readonly api = inject(CollectionsApi);
 
-  readonly collections$: Observable<CollectionMetadata[]> = this.api
+  readonly collections$: Observable<CollectionMetadataResponse[]> = this.api
     .collections$()
     .pipe(
       map(pinInboxFirst),
       shareReplay({ bufferSize: 1, refCount: false }),
     );
 
-  readonly inbox$: Observable<CollectionMetadata | null> = this.collections$.pipe(
+  readonly inbox$: Observable<CollectionMetadataResponse | null> = this.collections$.pipe(
     map((all) => all.find(isInbox) ?? null),
   );
 
-  readonly collectionList$: Observable<Collection[]> = this.collections$.pipe(
-    map((all) => all.map(this.toCollection)),
-    distinctUntilChanged(this.sameCollectionDetails),
+  /** `collections$` without the emissions where only versions changed, for views that show the details. */
+  readonly collectionList$: Observable<CollectionMetadataResponse[]> = this.collections$.pipe(
+    distinctUntilChanged(sameCollectionDetails),
   );
 
-  cards$(collectionId: string): Observable<Card[]> {
+  cards$(collectionId: string): Observable<CardResponse[]> {
     return this.api.cards$(collectionId);
   }
 
@@ -37,12 +37,12 @@ export class CollectionsFacade {
     shareReplay({ bufferSize: 1, refCount: true }),
   );
 
-  createCard(collectionId: string, draft: CardDraft): Promise<void> {
-    const card: Card = { ...draft, id: crypto.randomUUID() };
+  /** A card without an `id` gets a new one. */
+  createCard(collectionId: string, card: CardRequest): Promise<void> {
     return this.api.createCardByCollectionId(collectionId, card);
   }
 
-  updateCard(collectionId: string, card: Card): Promise<void> {
+  updateCard(collectionId: string, card: CardResponse): Promise<void> {
     return this.api.updateCardFromCollection(collectionId, card);
   }
 
@@ -60,7 +60,7 @@ export class CollectionsFacade {
    * Moves `cards[from]` to index `to`. Only that card changes: it gets a rank between its new neighbours
    * and is sent as a move within the same collection.
    */
-  async reorderCards(collectionId: string, cards: Card[], from: number, to: number): Promise<void> {
+  async reorderCards(collectionId: string, cards: CardResponse[], from: number, to: number): Promise<void> {
     if (from === to) return;
     const ordered = [...cards];
     const [moved] = ordered.splice(from, 1);
@@ -80,16 +80,10 @@ export class CollectionsFacade {
     }
   }
 
-  async insertCollection(
-    draft: Pick<Collection, 'title' | 'description' | 'emoji'>,
-  ): Promise<string> {
+  /** Creates an empty collection with these details (title, description, emoji) and a new id, which is returned. */
+  async insertCollection(collection: UpdateCollectionRequest): Promise<string> {
     const id = crypto.randomUUID();
-    await this.api.insert({
-      id,
-      title: draft.title,
-      description: draft.description,
-      emoji: draft.emoji,
-    });
+    await this.api.insert({ ...collection, id });
     return id;
   }
 
@@ -109,39 +103,29 @@ export class CollectionsFacade {
     return this.api.loadCards(collectionId);
   }
 
-  toCollection(c: CollectionMetadata): Collection {
-    return {
-      id: c.id,
-      title: c.title,
-      description: c.description,
-      emoji: c.emoji,
-      collectionType: CollectionType.ANY,
-      ...(c.kind ? { kind: c.kind } : {}),
-    };
-  }
-
-  private sameCollectionDetails(a: Collection[], b: Collection[]): boolean {
-    return (
-      a.length === b.length &&
-      a.every((x, i) =>
-        x.id === b[i].id && x.title === b[i].title && x.description === b[i].description &&
-        x.emoji === b[i].emoji && x.backgroundColor === b[i].backgroundColor && x.kind === b[i].kind)
-    );
-  }
 }
 
-function isInbox(c: Pick<CollectionMetadata, 'kind'>): boolean {
-  return c.kind === 'INBOX';
+function sameCollectionDetails(a: CollectionMetadataResponse[], b: CollectionMetadataResponse[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((x, i) =>
+      x.id === b[i].id && x.title === b[i].title && x.description === b[i].description &&
+      x.emoji === b[i].emoji && x.kind === b[i].kind)
+  );
+}
+
+function isInbox(c: CollectionMetadataResponse): boolean {
+  return c.kind === CollectionKind.INBOX;
 }
 
 /** Keeps the inbox pinned at the top; the rest stay in their original order. */
-function pinInboxFirst(all: CollectionMetadata[]): CollectionMetadata[] {
+function pinInboxFirst(all: CollectionMetadataResponse[]): CollectionMetadataResponse[] {
   const inbox = all.find(isInbox);
   return inbox ? [inbox, ...all.filter((c) => c !== inbox)] : all;
 }
 
 /** True when a rank strictly between the two neighbours exists (a missing neighbour = open end). */
-function canRankBetween(before: Card | undefined, after: Card | undefined): boolean {
+function canRankBetween(before: CardResponse | undefined, after: CardResponse | undefined): boolean {
   if (before && !isValidRank(before.rank)) return false;
   if (after && !isValidRank(after.rank)) return false;
   return !before || !after || before.rank! < after.rank!;

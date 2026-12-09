@@ -3,6 +3,7 @@ using CollectionsDB.Domain.Cards;
 using CollectionsDB.Domain.Collections;
 using CollectionsDB.Persistence.Repositories;
 using CollectionsDB.Services.Embeddings;
+using SaveApp.Contracts;
 
 namespace CollectionsDB.Application.Collections;
 

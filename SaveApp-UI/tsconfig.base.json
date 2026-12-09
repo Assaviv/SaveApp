@@ -21,6 +21,7 @@
       "@save-app/feature-chat": ["./libs/feature-chat/src/index.ts"],
       "@save-app/feature-collections": ["./libs/feature-collections/src/index.ts"],
       "@save-app/feature-inputs": ["./libs/feature-inputs/src/index.ts"],
+      "@save-app/contracts": ["./libs/shared/contracts/src/api.generated.ts"],
       "@save-app/models": ["./libs/shared/models/src/index.ts"],
       "@save-app/ui": ["./libs/ui/src/index.ts"],
       "@save-app/feature-security": ["./libs/feature-security/src/index.ts"],

@@ -40,7 +40,9 @@ flowchart TD
     CU -.->|UserId| Ctx
 ```
 
-Layers: **Api** (controllers, DTO contracts, `CollectionMapper`), then **Application** (use cases), then **Persistence** (EF Core). The `Services/` layer wraps the AI calls.
+Layers: **Api** (controllers, `CollectionMapper`), then **Application** (use cases), then **Persistence** (EF Core). The `Services/` layer wraps the AI calls.
+
+**Wire DTOs are generated.** They live in the `SaveApp.Contracts` project ([`../contracts/dotnet`](../contracts/README.md), a `ProjectReference`): `NSwag.MSBuild` turns `contracts/collections-api.yaml` into C# (namespace `SaveApp.Contracts`, in its `obj/`, not committed) on build. The Domain uses the generated `CardType` and `CollectionKind` enums. `CollectionMapper` / `SyncMapper` map them to the Domain classes (the EF entities), enums by name. Enums travel as strings (`JsonStringEnumConverter`). `CurrentUser` reads `X-Profile` into the generated `UserProfile`. `POST api/RAG/search` binds its bare JSON string body to a `string`.
 
 ## Data model
 
@@ -95,13 +97,15 @@ erDiagram
     }
 ```
 
+All of these tables live in the Postgres schema `collections` (`HasDefaultSchema`, EF history in `collections."__EFMigrationsHistory"`), owned by the `collections_service` login role the service connects as. The Postgres is shared with future services; each writes only its own schema, and none reads another's tables (they call the API).
+
 - **Multi-tenancy.** Global query filters on all four tables (`collections`, `cards`, `card_embeddings`, `tombstones`) restrict every query to `ICurrentUser.UserId`. `SaveChanges` stamps the owner on new rows. Repositories never filter by user.
 - **Background work.** `CurrentUser` also implements `IUserContext`. Code without an HTTP request (future Kafka consumers) creates a DI scope and calls `Set(userId)`, so the same query filters apply.
 - **Inbox.** Each user has one inbox (`Kind = INBOX`). Its ID is a deterministic UUIDv5 of the user ID (`Domain/Collections/InboxId.cs`). `EnsureInboxAsync` creates it lazily on a sync reset (`GET api/Sync/changes?since=0`); every device starts with one, so a delta never needs the check. The inbox is returned first and can't be deleted (DELETE is a no-op returning 204, so the client outbox doesn't get stuck). The `Kind` value sent by the client is ignored.
 - **Card order.** Cards sort by `(Rank, Id)` with byte order (`COLLATE "C"`). Ranks are fractional-index keys, always picked by the client and stored as sent; the server never generates one. Content updates never change them, only create and move.
 - **Embeddings** are kept in a separate table, so ordinary reads don't load the vectors. The embedded text is `"{Key}: {Value}"`. If embedding fails, the error is logged and the card is still saved without a vector. Each row carries its owner's `UserId`, so search reads only that user's rows through the `UserId` index and ranks them exactly by cosine distance (no vector index).
 - **Sync versions.** Every insert or update of a collection or card gets the next value of its owner's counter (`user_versions`) in `version`, and every delete (cascades included) writes a `tombstones` row with its own version. So "what changed since V" is `version > V` on the three tables. Taking the counter row lock serializes one user's writes until commit, so commit order equals version order. `version` is read-only for EF (read back with `RETURNING`).
-- **Gotcha: the triggers are invisible to EF.** `user_versions`, `next_user_version()`, the `BEFORE INSERT OR UPDATE` trigger (`stamp_version`) and the `AFTER DELETE` triggers (`write_card_tombstone`, `write_collection_tombstone`) are raw SQL at the end of the `InitialCreate` migration. EF doesn't know about them, so they also fire for `ExecuteUpdate/ExecuteDelete` and raw SQL. Regenerating `InitialCreate` drops them, so re-append the SQL block, and give any new versioned table the same triggers.
+- **Gotcha: the triggers are invisible to EF.** `user_versions`, `next_user_version()`, the `BEFORE INSERT OR UPDATE` trigger (`stamp_version`) and the `AFTER DELETE` triggers (`write_card_tombstone`, `write_collection_tombstone`) are raw SQL in `Persistence/Sql/sync_versioning.sql` (every name schema-qualified, so they work whatever the `search_path`), not in a migration. `Persistence/SqlScripts.cs` (`ApplySqlScripts()`, called from `Program.cs`) runs every embedded `Persistence/Sql/*.sql` file after `Migrate()` on each startup, straight on the connection (not `ExecuteSqlRaw`, which would choke on `{` `}` in a literal), so regenerating `InitialCreate` can't drop them; keep the files idempotent (they run in name order, so `views.sql` comes after `sync_versioning.sql`). EF doesn't know about them, so they also fire for `ExecuteUpdate/ExecuteDelete` and raw SQL. Give any new versioned table the same triggers there.
 - **Tombstone purge.** `TombstonePurgeService` (a `BackgroundService`, shortly after startup and then every `Sync:TombstonePurgeInterval`, default 1 day) deletes tombstones whose `deleted_at` (indexed) is older than `Sync:TombstoneRetentionDays` (default 90) in one set-based raw SQL statement for all users, and raises each affected user's `user_versions.purged_before` to the highest version it deleted. It is a system job with no current user, so it bypasses the query filters on purpose.
 - Migrations are in `Persistence/Migrations` and run automatically at startup.
 
@@ -171,13 +175,17 @@ Calling the API directly needs an `X-Profile: {"id":"…","name":"…"}` header.
 ## Run
 
 ```bash
-dotnet run                     # Swagger at /swagger (Development)
-dotnet tool restore && dotnet ef migrations add <Name> -o Persistence/Migrations
+dotnet run                     # Swagger UI at /swagger (Development): it serves contracts/collections-api.yaml itself
+dotnet tool restore && dotnet ef migrations remove && dotnet ef migrations add InitialCreate -o Persistence/Migrations --namespace CollectionsDB.Persistence.Migrations
 ```
+
+There is one squashed `InitialCreate`, regenerated on a schema change (no production yet). `--namespace` is needed because the project has no `RootNamespace` (EF would use `CollectionsService.…`). Upgrade rules per layer: [contracts/README.md](../contracts/README.md#upgrade-rules-one-per-layer).
 
 Telemetry comes from `builder.AddServiceDefaults()` ([SaveApp.ServiceDefaults](../SaveApp.ServiceDefaults/README.md)): ASP.NET Core, HttpClient, Npgsql and runtime traces/metrics, exported over OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Each answer adds an `llm.answer` span with Ollama's timings (`llm.load_ms`, `llm.prompt_eval_ms`, `llm.prompt_tokens`, `llm.eval_ms`, `llm.eval_tokens`, `llm.first_token_ms`) and logs the same numbers.
 
 `LlmWarmupService` loads the answer model in the background at startup (and evaluates the system prompt), so the first search doesn't pay the load. Requests send `keep_alive="-1m"` (Ollama rejects the bare string `"-1"`) and a fixed `num_ctx` (default 4096); the warm-up sends the same `num_ctx`, because Ollama reloads the model when it changes. All constant instructions live in the system prompt, which Ollama keeps cached, so each search only evaluates the memories and the question. A failed warm-up is only logged.
+
+Outside Aspire, point `CollectionsDB:ConnectionString` at any Postgres with pgvector. As a superuser on a bare DB, EF creates the `collections` schema itself (no role then); against a DB from the AppHost's init script, log in as `collections_service`.
 
 Configuration: `CollectionsDB:ConnectionString`, `Embedding:Endpoint|Model`, and one section per LLM service, validated at startup:
 

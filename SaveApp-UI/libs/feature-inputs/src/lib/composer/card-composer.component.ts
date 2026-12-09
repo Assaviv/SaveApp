@@ -3,7 +3,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { catchError, debounceTime, defer, filter, finalize, map, merge, of, Subject, switchMap, tap } from 'rxjs';
-import { CardType } from '@save-app/models';
+import { CardType } from '@save-app/contracts';
 import { SettingsPreferences } from '@save-app/feature-settings';
 import { CardCreator } from '../input/card-creator';
 import { CardSuggestService, MAX_SUGGEST_INPUT, SUGGEST_CARD_TYPES } from '../input/card-suggest.service';
