@@ -1,0 +1,51 @@
+// Wire models generated from ../*.yaml (the source of truth) into build/ before every compile. Nothing here is hand-written.
+// A Java service uses it with includeBuild('../contracts/java') in settings.gradle and
+// implementation 'com.aviv.saveapp:contracts:0.0.1' in build.gradle.
+plugins {
+	id 'java-library'
+	id 'org.openapi.generator' version '7.28.0'
+}
+
+group = 'com.aviv.saveapp'
+version = '0.0.1'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	// The generated models carry Jackson annotations. The service's Spring Boot BOM picks the version it runs with.
+	api 'com.fasterxml.jackson.core:jackson-annotations:2.20'
+	// Annotations the 'spring' templates add (@Generated, @Nullable). Compile-time only: the Spring service has them anyway.
+	compileOnly 'jakarta.annotation:jakarta.annotation-api:3.0.0'
+	compileOnly 'org.springframework:spring-core:7.0.0'
+}
+
+def generatedDir = layout.buildDirectory.dir('generated/contracts')
+openApiGenerate {
+	generatorName = 'spring'
+	inputSpec = file('../collections-api.yaml').path
+	outputDir = generatedDir.get().asFile.path
+	modelPackage = 'com.aviv.saveapp.contracts'
+	globalProperties = [models: '', modelDocs: 'false', modelTests: 'false']
+	configOptions = [
+		useSpringBoot3         : 'true',
+		useBeanValidation      : 'false',
+		documentationProvider  : 'none',
+		annotationLibrary      : 'none',
+		openApiNullable        : 'false',
+		hideGenerationTimestamp: 'true',
+		generateJsonIncludeAnnotations: 'false',
+		generateJsonSetterNullsAnnotations: 'false',
+	]
+}
+// Regenerate when a YAML file changes.
+tasks.named('openApiGenerate') { inputs.files(fileTree('..') { include '*.yaml', 'schemas/*.yaml' }) }
+sourceSets.main.java.srcDir(generatedDir.map { it.dir('src/main/java') })
+tasks.named('compileJava') { dependsOn 'openApiGenerate' }
