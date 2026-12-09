@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 namespace CollectionsDB.Persistence;
 
 /// <summary>
-/// Runs the embedded Persistence/Sql/*.sql files (triggers, views: what EF can't model), in name order.
+/// Runs the embedded Persistence/Sql/*.sql files (triggers: what EF can't model), in name order.
 /// Kept out of migrations so regenerating InitialCreate can't drop them. They run after Migrate() on
 /// every startup, so each file must be idempotent (CREATE OR REPLACE, IF NOT EXISTS).
 /// </summary>

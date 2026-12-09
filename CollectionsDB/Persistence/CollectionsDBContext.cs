@@ -28,7 +28,7 @@ public sealed class CollectionsDBContext : DbContext
         _currentUser = currentUser;
     }
 
-    /// <summary>The Postgres schema this service owns; only it writes there. Readers use collections_read views.</summary>
+    /// <summary>The Postgres schema this service owns; only it reads or writes there.</summary>
     public const string Schema = "collections";
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

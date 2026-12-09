@@ -33,19 +33,18 @@ flowchart LR
     UI -.->|login| KC
 ```
 
-Startup order: `collections-service` waits for the database, and `gateway` waits for Keycloak. A future service that reads `collections_read` views must `WaitFor(server)` (collections-service), which creates them at startup.
+Startup order: `collections-service` waits for the database, and `gateway` waits for Keycloak.
 
 ### Postgres (shared by all services)
 
-One Postgres instance for every backend service. Each service logs in as its own role and writes only its own schema; other services read its data only through its user-scoped `*_read` views. `WithInitFiles("./Postgres/init")` copies `Postgres/init/10-collections.sh` into `/docker-entrypoint-initdb.d`, which runs **only when the data volume is empty**:
+One Postgres instance for every backend service. Each service logs in as its own role and owns only its own schema; other services get its data through its API. `WithInitFiles("./Postgres/init")` copies `Postgres/init/10-collections.sh` into `/docker-entrypoint-initdb.d`, which runs **only when the data volume is empty**:
 
 | Object | What |
 |---|---|
 | database `collections` | The one `AddDatabase("collections")` names (Aspire skips its own `CREATE` when it exists). `vector` extension in `public`. |
-| role `collections_service` (LOGIN) | Owns schemas `collections` (tables) and `collections_read` (views). Password: the `collections-service-password` parameter (generated, saved in user secrets). The service gets a connection string with this role, not the superuser. |
-| role `shared_reader` (NOLOGIN) | `USAGE` on `collections_read` and, by default privileges, `SELECT` on every view the service creates there. Nothing on `collections`. A reader service's login role gets `GRANT shared_reader TO <role>` in this script. |
+| role `collections_service` (LOGIN) | Owns the schema `collections` (tables, EF history, triggers). Password: the `collections-service-password` parameter (generated, saved in user secrets). The service gets a connection string with this role, not the superuser. |
 
-A new service adds its own schema, role and grants here. With `IsPersistent: true` the volume keeps the old state, so after changing the script (or on a volume from before it) run `docker volume rm collections-pgdata` once.
+A new service adds its own schema and role here. With `IsPersistent: true` the volume keeps the old state, so after changing the script (or on a volume from before it) run `docker volume rm collections-pgdata` once.
 
 ### Ollama
 
