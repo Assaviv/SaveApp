@@ -1,4 +1,4 @@
-using CollectionsDB.Api.Contracts;
+using SaveApp.Contracts;
 using CollectionsDB.Application.Sync;
 using CollectionsDB.Domain.Sync;
 

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SaveApp.Contracts;
 
 namespace CollectionsDB.Domain.Cards;
 
@@ -24,6 +25,7 @@ public class Card
     // accepts whatever shape the Angular app sends (string, bool, array, ...).
     public JsonElement? Value { get; set; }
 
+    // The generated enum (contracts/schemas/card.yaml); stored as its name.
     public CardType CardType { get; set; }
 
     public bool IsFavorite { get; set; } = false;
@@ -47,14 +49,4 @@ public class Card
     public string ToEmbeddingText() => $"{Key}: {Value}";
 
     public override string ToString() => $"Card(Id={Id}, Key={Key}, Value={Value})";
-}
-
-public enum CardType
-{
-    SUBJECT,
-    STORY,
-    KEY_VALUE,
-    CHECKBOX,
-    LINK,
-    IMAGE
 }

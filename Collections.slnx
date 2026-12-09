@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="CollectionsDB/CollectionsService.csproj" />
   <Project Path="SaveApp.AppHost/SaveApp.AppHost.csproj" />
+  <Project Path="contracts/dotnet/SaveApp.Contracts.csproj" />
   <Project Path="SaveApp.ServiceDefaults/SaveApp.ServiceDefaults.csproj" />
 </Solution>

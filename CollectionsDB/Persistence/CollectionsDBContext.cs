@@ -5,6 +5,7 @@ using CollectionsDB.Domain.Sync;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using SaveApp.Contracts;
 
 namespace CollectionsDB.Persistence;
 

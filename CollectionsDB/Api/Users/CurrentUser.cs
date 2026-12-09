@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-using CollectionsDB.Api.Contracts;
+using SaveApp.Contracts;
 using CollectionsDB.Application.Users;
 
 namespace CollectionsDB.Api.Users;
