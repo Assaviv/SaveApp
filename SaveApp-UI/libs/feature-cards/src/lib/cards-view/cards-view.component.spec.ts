@@ -78,10 +78,11 @@ describe('CardsViewComponent', () => {
       document.elementFromPoint = elementFromPoint;
     });
 
-    it('moves the card to the tile it is released over', () => {
+    it('moves the card to the tile it is released over', async () => {
       component.trackDropTarget({ x: 1, y: 1 });
       expect(tile.classList).toContain('card-drop-hover');
       drop();
+      await Promise.resolve(); // the move waits for the vacuum effect (none here, so one microtask)
       expect(facade.moveCard).toHaveBeenCalledWith('collection-1', 'collection-2', 'a');
       expect(facade.reorderCards).not.toHaveBeenCalled();
     });

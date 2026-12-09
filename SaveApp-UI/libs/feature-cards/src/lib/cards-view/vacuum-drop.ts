@@ -36,13 +36,14 @@ export function leanToward(target: HTMLElement | null, pointerX: number): void {
  * Plays the "vacuum" drop: a copy of the drag preview resists, funnels toward the target (the edge facing
  * it shrinks first, as if pulled into a nozzle) and is slurped in; the target's hover class (its open
  * lid) is removed once the card is in.
- * The copy goes next to the preview (inside the list, see cdkDragPreviewContainer) so it keeps the inherited styles.
- * The real preview should be hidden by the caller.
+ * The copy goes into the drop list element (see cdkDragPreviewContainer) so it keeps the inherited styles. Not next to
+ * the preview: that wrapper is removed when the last card leaves, which would cut the animation off.
+ * The real preview should be hidden by the caller. Resolves once the card is in.
  */
-export function suckInto(preview: HTMLElement, target: HTMLElement): void {
+export function suckInto(preview: HTMLElement, target: HTMLElement): Promise<void> {
   if (reducedMotion()) {
     target.classList.remove(CARD_DROP_HOVER_CLASS);
-    return;
+    return Promise.resolve();
   }
   const from = preview.getBoundingClientRect();
   const to = target.getBoundingClientRect();
@@ -67,7 +68,7 @@ export function suckInto(preview: HTMLElement, target: HTMLElement): void {
     zIndex: '1000',
     transition: 'none',
   });
-  preview.after(ghost);
+  (preview.closest('.cdk-drop-list') ?? preview.parentElement)?.append(ghost);
 
   const dx = to.left + to.width / 2 - (from.left + from.width / 2);
   const dy = to.top + to.height / 2 - (from.top + from.height / 2);
@@ -100,10 +101,13 @@ export function suckInto(preview: HTMLElement, target: HTMLElement): void {
     { duration: 750 },
   );
   // Keep the target's lid open until the card is in, then let it snap shut.
-  suck.onfinish = suck.oncancel = () => {
-    ghost.remove();
-    target.classList.remove(CARD_DROP_HOVER_CLASS);
-  };
+  return new Promise((resolve) => {
+    suck.onfinish = suck.oncancel = () => {
+      ghost.remove();
+      target.classList.remove(CARD_DROP_HOVER_CLASS);
+      resolve();
+    };
+  });
 }
 
 /** Closes the gap a card leaves in the list. Cancel the returned animation to show it again. */

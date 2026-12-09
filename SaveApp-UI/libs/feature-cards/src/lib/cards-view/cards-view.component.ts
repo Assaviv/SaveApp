@@ -1,5 +1,5 @@
 import { Component, forwardRef, inject, Input, OnChanges, SimpleChanges } from '@angular/core';
-import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
+import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { CardResponse } from '@save-app/contracts';
 import { CollectionsFacade } from '@save-app/data-access';
 import { CardActions } from '../card-actions';
@@ -24,6 +24,8 @@ export class CardsViewComponent implements CardActions, OnChanges {
   private readonly facade = inject(CollectionsFacade);
   /** The collection tile under the pointer while dragging. Only the pointer decides the target. */
   private dropTarget: HTMLElement | null = null;
+  /** Ends when the vacuum effect started on release is done (set by releaseCard, read by dropCard). */
+  private vacuumDone: Promise<void> | null = null;
 
   /** Opening a collection (web and mobile) downloads its cards the first time; later opens do nothing. */
   ngOnChanges(changes: SimpleChanges): void {
@@ -57,7 +59,7 @@ export class CardsViewComponent implements CardActions, OnChanges {
       this.dropTarget.classList.remove(CARD_DROP_HOVER_CLASS);
       return;
     }
-    suckInto(preview, this.dropTarget); // closes the target's lid when the card is in
+    this.vacuumDone = suckInto(preview, this.dropTarget); // closes the target's lid when the card is in
     preview.classList.add('vacuum-hidden'); // no transition, so CDK removes it at once
   }
 
@@ -69,8 +71,13 @@ export class CardsViewComponent implements CardActions, OnChanges {
     const toId = target?.getAttribute(CARD_DROP_TARGET_ATTR);
     if (toId) {
       const leaving = collapse(event.item.element.nativeElement);
-      this.facade
-        .moveCard(this.collectionId, toId, event.item.data.id)
+      const fromId = this.collectionId;
+      // Move only once the vacuum ends: the move destroys the card's component, and when it is the last of its
+      // type Angular removes that component's styles, which the ghost (a DOM copy of the card) still uses.
+      const vacuumDone = this.vacuumDone ?? Promise.resolve();
+      this.vacuumDone = null;
+      vacuumDone
+        .then(() => this.facade.moveCard(fromId, toId, event.item.data.id))
         .catch((err) => {
           leaving.cancel(); // show the card again
           console.error('[move] could not move card', err);
@@ -81,6 +88,11 @@ export class CardsViewComponent implements CardActions, OnChanges {
     void this.facade.reorderCards(
       this.collectionId, this.cards, event.previousIndex, event.currentIndex,
     );
+    // CDK drops its transforms now, but the store's new order arrives a few frames later:
+    // show it at once so the list doesn't flash the old order. The next emission replaces this copy.
+    const reordered = [...this.cards];
+    moveItemInArray(reordered, event.previousIndex, event.currentIndex);
+    this.cards = reordered;
   }
 
   trackByCardId(_: number, card: CardResponse): string {
