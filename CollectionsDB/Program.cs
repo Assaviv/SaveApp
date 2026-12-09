@@ -62,14 +62,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<CollectionsDBContext>();
     db.Database.Migrate();
-
-    // Kept out of migrations so regenerating InitialCreate can't drop it; each file is idempotent.
-    var assembly = typeof(Program).Assembly;
-    foreach (var name in assembly.GetManifestResourceNames().Where(n => n.StartsWith("Sql/")).Order())
-    {
-        using var reader = new StreamReader(assembly.GetManifestResourceStream(name)!);
-        db.Database.ExecuteSqlRaw(reader.ReadToEnd());
-    }
+    db.Database.ApplySqlScripts();
 }
 
 app.MapControllers();
