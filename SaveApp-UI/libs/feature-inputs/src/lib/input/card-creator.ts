@@ -1,5 +1,5 @@
-import { CardDraft } from "@save-app/models";
+import { CardRequest } from "@save-app/contracts";
 
 export abstract class CardCreator {
-  abstract create(draft: CardDraft): void;
+  abstract create(draft: CardRequest): void;
 }

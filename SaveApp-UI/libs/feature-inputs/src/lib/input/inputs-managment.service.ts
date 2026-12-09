@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
-import { CardType } from '@save-app/models';
+import { CardType } from '@save-app/contracts';
 
 // The ➕ cycles through the types in the contract's order.
 const CARD_TYPES = Object.values(CardType);

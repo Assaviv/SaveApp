@@ -1,6 +1,6 @@
 import { Component, inject, Input } from '@angular/core';
 import { BehaviorSubject, combineLatest, map, Observable } from 'rxjs';
-import { Collection } from '@save-app/models';
+import { CollectionMetadataResponse } from '@save-app/contracts';
 import { CollectionsFacade } from '@save-app/data-access';
 import { CollectionModernComponent, CollectionSelection } from '@save-app/feature-collections';
 import { CommonModule } from '@angular/common';
@@ -24,9 +24,9 @@ private readonly facade = inject(CollectionsFacade);
   searchQuery = '';
   editMode = false;
   showCreateForm = false;
-  filteredCollections$!: Observable<Collection[]>;
+  filteredCollections$!: Observable<CollectionMetadataResponse[]>;
 
-    @Input() set collections(value: Observable<Collection[]>) {
+    @Input() set collections(value: Observable<CollectionMetadataResponse[]>) {
       this.filteredCollections$ = combineLatest([value, this.searchQuery$]).pipe(
         map(([collections, query]) => {
           const normalizedQuery = query.trim().toLocaleLowerCase();
@@ -56,7 +56,7 @@ private readonly facade = inject(CollectionsFacade);
       return this.selection.selectedId() ?? '';
     }
 
-    trackById(_: number, collection: Collection): string {
+    trackById(_: number, collection: CollectionMetadataResponse): string {
       return collection.id;
     }
 }

@@ -1,5 +1,5 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { Card } from '@save-app/models';
+import { CardResponse } from '@save-app/contracts';
 import { CardsViewComponent } from '@save-app/feature-cards';
 import { CardComposerComponent } from '@save-app/feature-inputs';
 import { SwipeDirective } from '../../touch-gesture/swipe.directive';
@@ -13,7 +13,7 @@ import { SwipeDirective } from '../../touch-gesture/swipe.directive';
 })
 export class MobileCardsSectionComponent {
   @Input() collectionId: string | null = null;
-  @Input() cards: Card[] = [];
+  @Input() cards: CardResponse[] = [];
   @Input() wavesEnabled = false;
   @Output() swipeLeft = new EventEmitter<void>();
   @Output() swipeRight = new EventEmitter<void>();

@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { of, switchMap } from 'rxjs';
-import { Card } from '@save-app/models';
+import { CardResponse } from '@save-app/contracts';
 import { CollectionsFacade } from '@save-app/data-access';
 import { CollectionSelection, CollectionViewModernComponent } from '@save-app/feature-collections';
 import { NavItem, NavTabsComponent, ThemeService } from '@save-app/ui';
@@ -46,7 +46,7 @@ export class DesktopViewModernComponent {
   readonly genericCollections = this.facade.collectionList$;
   readonly selectedId$ = this.selection.selectedId$;
   readonly cards$ = this.selectedId$.pipe(
-    switchMap((id) => (id ? this.facade.cards$(id) : of([] as Card[]))),
+    switchMap((id) => (id ? this.facade.cards$(id) : of([] as CardResponse[]))),
   );
 
   setSidePanel(view: SideBarView): void {

@@ -1,15 +1,15 @@
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { CollectionsFacade } from '@save-app/data-access';
 import { CollectionSelection } from '@save-app/feature-collections';
-import { Collection } from '@save-app/models';
+import { CollectionKind, CollectionMetadataResponse } from '@save-app/contracts';
 import { CollectionModernComponent } from './collection-modern.component';
 
 describe('CollectionModernComponent', () => {
   let component: CollectionModernComponent;
   let facade: { deleteCollection: jest.Mock };
   let selection: { select: jest.Mock };
-  const collection: Collection = {
-    id: 'collection-id', title: 'Reading', description: 'Books', emoji: '📚',
+  const collection: CollectionMetadataResponse = {
+    id: 'collection-id', title: 'Reading', description: 'Books', emoji: '📚', kind: CollectionKind.NORMAL, version: 1, ordinal: 0,
   };
 
   beforeEach(() => {

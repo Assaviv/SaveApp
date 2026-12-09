@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, Input } from '@angular/core';
 import { BehaviorSubject, combineLatest, map, Observable } from 'rxjs';
-import { Collection } from '@save-app/models';
+import { CollectionMetadataResponse } from '@save-app/contracts';
 import { CollectionsFacade } from '@save-app/data-access';
 import { CollectionSelection } from '@save-app/feature-collections';
 import { AuthService } from '@save-app/feature-security';
@@ -22,7 +22,7 @@ export class MobileCollectionsViewComponent {
   readonly auth = inject(AuthService);
   private readonly query$ = new BehaviorSubject('');
 
-  @Input({ required: true }) set collections(source: Observable<Collection[]>) {
+  @Input({ required: true }) set collections(source: Observable<CollectionMetadataResponse[]>) {
     this.filteredCollections$ = combineLatest([source, this.query$]).pipe(
       map(([items, query]) => {
         const term = query.trim().toLocaleLowerCase();
@@ -31,7 +31,7 @@ export class MobileCollectionsViewComponent {
     );
   }
 
-  filteredCollections$!: Observable<Collection[]>;
+  filteredCollections$!: Observable<CollectionMetadataResponse[]>;
   @Input() wavesEnabled = false;
   searchQuery = '';
   editMode = false;
@@ -42,5 +42,5 @@ export class MobileCollectionsViewComponent {
   sync(): void { this.facade.syncNow(); }
   toggleCreate(): void { this.createFormOpen = !this.createFormOpen; }
   closeCreate(): void { this.createFormOpen = false; }
-  trackById(_: number, collection: Collection): string { return collection.id; }
+  trackById(_: number, collection: CollectionMetadataResponse): string { return collection.id; }
 }

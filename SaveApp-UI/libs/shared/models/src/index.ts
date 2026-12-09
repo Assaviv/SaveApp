@@ -1,4 +1,2 @@
-export * from './lib/card.model';
-export * from './lib/collection.model';
-export * from './lib/database.types';
+// UI-only types. Wire models (cards, collections, sync) come from `@save-app/contracts`, generated from contracts/.
 export * from './lib/ui.types';

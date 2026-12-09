@@ -1,6 +1,6 @@
 import { Component, inject, Input, OnInit } from '@angular/core';
 import { animate, state, style, transition, trigger } from '@angular/animations';
-import { Collection } from '@save-app/models';
+import { CollectionMetadataResponse } from '@save-app/contracts';
 import { CollectionsFacade } from '@save-app/data-access';
 import { CollectionSelection } from '@save-app/feature-collections';
 import { CardControlsComponent } from '@save-app/ui';
@@ -24,7 +24,7 @@ export class MobileCollectionComponent implements OnInit {
   private readonly facade = inject(CollectionsFacade);
   private readonly selection = inject(CollectionSelection);
 
-  @Input({ required: true }) collection!: Collection;
+  @Input({ required: true }) collection!: CollectionMetadataResponse;
   @Input() wavesEnabled = false;
   state: 'visible' | 'hidden' = 'hidden';
 

@@ -6,7 +6,8 @@
     "start": "nx serve",
     "build": "nx build",
     "test": "nx test",
-    "gen:api": "openapi-typescript ../contracts/collections-api.yaml --enum -o libs/shared/models/src/lib/api.generated.ts && prettier --write libs/shared/models/src/lib/api.generated.ts"
+    "gen:api": "openapi-typescript ../contracts/collections-api.yaml --enum --root-types --root-types-no-schema-prefix -o libs/shared/contracts/src/api.generated.ts && prettier --write libs/shared/contracts/src/api.generated.ts",
+    "postinstall": "npm run --silent gen:api"
   },
   "private": true,
   "dependencies": {

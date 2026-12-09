@@ -1,5 +1,5 @@
 import { Component, ElementRef, NgZone, inject, ViewChild } from '@angular/core';
-import { Card } from '@save-app/models';
+import { CardResponse } from '@save-app/contracts';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DATA_ACCESS_CONFIG } from '@save-app/data-access';
@@ -8,7 +8,7 @@ import { AuthService, LoginRequiredComponent } from '@save-app/feature-security'
 type ChatMessage = {
   role: 'user' | 'assistant';
   text: string;
-  cards?: Card[];
+  cards?: CardResponse[];
 };
 
 @Component({
@@ -44,7 +44,7 @@ export class VectorSearchComponent {
     void this.streamSearch(text, assistantMessage);
   }
 
-  formatCardValue(card: Card): string {
+  formatCardValue(card: CardResponse): string {
     if (card.value === undefined || card.value === null) return '';
     return typeof card.value === 'string'
       ? card.value
@@ -125,7 +125,7 @@ export class VectorSearchComponent {
 
     const payload = data.join('\n');
     if (eventName === 'cards') {
-      const cards = JSON.parse(payload) as Card[];
+      const cards = JSON.parse(payload) as CardResponse[];
       this.zone.run(() => {
         message.cards = cards.slice(0, 3);
         this.loadingStatus = 'Generating answer…';

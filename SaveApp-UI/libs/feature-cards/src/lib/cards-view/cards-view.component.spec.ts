@@ -1,16 +1,16 @@
 import { SimpleChange } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
-import { Card, CardType } from '@save-app/models';
+import { CardResponse, CardType } from '@save-app/contracts';
 import { CollectionsFacade } from '@save-app/data-access';
 import { CardsViewComponent } from './cards-view.component';
 
 describe('CardsViewComponent', () => {
   let component: CardsViewComponent;
   let facade: { updateCard: jest.Mock; deleteCard: jest.Mock; reorderCards: jest.Mock; moveCard: jest.Mock; loadCards: jest.Mock };
-  const cards: Card[] = [
-    { id: 'a', key: 'A', cardType: CardType.SUBJECT },
-    { id: 'b', key: 'B', cardType: CardType.SUBJECT },
+  const cards: CardResponse[] = [
+    { id: 'a', collectionId: 'c1', key: 'A', value: null, cardType: CardType.SUBJECT, isFavorite: false, isArchived: false, rank: 'a0', version: 1 },
+    { id: 'b', collectionId: 'c1', key: 'B', value: null, cardType: CardType.SUBJECT, isFavorite: false, isArchived: false, rank: 'a1', version: 1 },
   ];
 
   beforeEach(() => {
@@ -42,16 +42,16 @@ describe('CardsViewComponent', () => {
     component.collectionId = null;
     component.update(cards[0]);
     component.remove('a');
-    component.dropCard({ previousIndex: 0, currentIndex: 1 } as CdkDragDrop<Card[]>);
+    component.dropCard({ previousIndex: 0, currentIndex: 1 } as CdkDragDrop<CardResponse[]>);
     component.collectionId = 'collection-1';
-    component.dropCard({ previousIndex: 1, currentIndex: 1 } as CdkDragDrop<Card[]>);
+    component.dropCard({ previousIndex: 1, currentIndex: 1 } as CdkDragDrop<CardResponse[]>);
     expect(facade.updateCard).not.toHaveBeenCalled();
     expect(facade.deleteCard).not.toHaveBeenCalled();
     expect(facade.reorderCards).not.toHaveBeenCalled();
   });
 
   it('delegates a reordered drop and tracks cards by id', () => {
-    component.dropCard({ previousIndex: 0, currentIndex: 1 } as CdkDragDrop<Card[]>);
+    component.dropCard({ previousIndex: 0, currentIndex: 1 } as CdkDragDrop<CardResponse[]>);
     expect(facade.reorderCards).toHaveBeenCalledWith('collection-1', cards, 0, 1);
     expect(component.trackByCardId(0, cards[1])).toBe('b');
   });
@@ -62,7 +62,7 @@ describe('CardsViewComponent', () => {
     const elementFromPoint = document.elementFromPoint;
     const drop = (previousIndex = 0, currentIndex = 0) =>
       component.dropCard({ previousIndex, currentIndex, item: { element: { nativeElement: item }, data: cards[0] } } as
-        unknown as CdkDragDrop<Card[], Card[], Card>);
+        unknown as CdkDragDrop<CardResponse[], CardResponse[], CardResponse>);
 
     beforeEach(() => {
       tile = document.createElement('div');

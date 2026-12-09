@@ -4,7 +4,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Card, CardType } from '@save-app/models';
+import { CardResponse, CardType } from '@save-app/contracts';
 import { DATA_ACCESS_CONFIG } from '@save-app/data-access';
 import { VectorSearchComponent } from './vector-search.component';
 
@@ -13,11 +13,13 @@ describe('VectorSearchComponent', () => {
   let component: VectorSearchComponent;
   let http: HttpTestingController;
 
-  const cards: Card[] = [1, 2, 3, 4].map((number) => ({
+  const cards: CardResponse[] = [1, 2, 3, 4].map((number) => ({
     id: `card-${number}`,
     key: `Card ${number}`,
     value: `Value ${number}`,
     cardType: CardType.KEY_VALUE,
+    collectionId: 'collection-1',
+    isFavorite: false, isArchived: false, rank: 'a0', version: 1,
   }));
 
   beforeEach(async () => {
