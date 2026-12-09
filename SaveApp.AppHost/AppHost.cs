@@ -8,9 +8,8 @@ var isPersistent = configMap.GetValue<bool>("IsPersistent");
 
 
 // DATABSASES: postgres, shared by every backend service.
-// Each service logs in as its own role and writes only its own schema; Postgres/init creates the roles,
-// schemas and grants (fresh volume only). Readers of another service's data use its *_read views and
-// WaitFor that service, so the views exist first.
+// Each service logs in as its own role and owns only its own schema; Postgres/init creates the roles
+// and schemas (fresh volume only). Services get each other's data through their APIs.
 // No special characters, so the password needs no escaping in the connection string.
 var collectionsServicePassword = builder.AddParameter("collections-service-password",
     new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true, persist: true);

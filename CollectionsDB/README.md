@@ -97,9 +97,8 @@ erDiagram
     }
 ```
 
-All of these tables live in the Postgres schema `collections` (`HasDefaultSchema`, EF history in `collections."__EFMigrationsHistory"`), owned by the `collections_service` login role the service connects as. The Postgres is shared with future services; each writes only its own schema.
+All of these tables live in the Postgres schema `collections` (`HasDefaultSchema`, EF history in `collections."__EFMigrationsHistory"`), owned by the `collections_service` login role the service connects as. The Postgres is shared with future services; each writes only its own schema, and none reads another's tables (they call the API).
 
-- **Read views for other services.** `Persistence/Sql/views.sql` defines `collections_read.collections_v1` (`id, title, description, emoji, kind, version, ordinal`) and `collections_read.cards_v1` (`id, collection_id, key, value, card_type, is_favorite, is_archived, rank, version`): the wire fields in snake_case, no `UserId`, no embeddings. Contract: [`contracts/db/collections_read.yaml`](../contracts/db/collections_read.yaml), checked by `scripts/check-db-contracts.sh`. Each view is `security_barrier` and keeps only `"UserId" = current_setting('app.user_id', true)`, so a reader that didn't `SET LOCAL app.user_id` sees nothing. Members of `shared_reader` get `SELECT` on them (default privileges from the AppHost's init script) and nothing on `collections`. Add columns only at the end (`CREATE OR REPLACE VIEW` allows nothing else); a breaking change is a new `*_v2`.
 - **Multi-tenancy.** Global query filters on all four tables (`collections`, `cards`, `card_embeddings`, `tombstones`) restrict every query to `ICurrentUser.UserId`. `SaveChanges` stamps the owner on new rows. Repositories never filter by user.
 - **Background work.** `CurrentUser` also implements `IUserContext`. Code without an HTTP request (future Kafka consumers) creates a DI scope and calls `Set(userId)`, so the same query filters apply.
 - **Inbox.** Each user has one inbox (`Kind = INBOX`). Its ID is a deterministic UUIDv5 of the user ID (`Domain/Collections/InboxId.cs`). `EnsureInboxAsync` creates it lazily on a sync reset (`GET api/Sync/changes?since=0`); every device starts with one, so a delta never needs the check. The inbox is returned first and can't be deleted (DELETE is a no-op returning 204, so the client outbox doesn't get stuck). The `Kind` value sent by the client is ignored.
@@ -186,7 +185,7 @@ Telemetry comes from `builder.AddServiceDefaults()` ([SaveApp.ServiceDefaults](.
 
 `LlmWarmupService` loads the answer model in the background at startup (and evaluates the system prompt), so the first search doesn't pay the load. Requests send `keep_alive="-1m"` (Ollama rejects the bare string `"-1"`) and a fixed `num_ctx` (default 4096); the warm-up sends the same `num_ctx`, because Ollama reloads the model when it changes. All constant instructions live in the system prompt, which Ollama keeps cached, so each search only evaluates the memories and the question. A failed warm-up is only logged.
 
-Outside Aspire, point `CollectionsDB:ConnectionString` at any Postgres with pgvector. As a superuser on a bare DB, EF and `views.sql` create the schemas themselves (no roles or grants then); against a DB from the AppHost's init script, log in as `collections_service`.
+Outside Aspire, point `CollectionsDB:ConnectionString` at any Postgres with pgvector. As a superuser on a bare DB, EF creates the `collections` schema itself (no role then); against a DB from the AppHost's init script, log in as `collections_service`.
 
 Configuration: `CollectionsDB:ConnectionString`, `Embedding:Endpoint|Model`, and one section per LLM service, validated at startup:
 
