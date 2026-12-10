@@ -1,0 +1,99 @@
+// Colors derive from the card's text color, so every theme works.
+.player {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.75rem;
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
+
+  svg {
+    width: 1.6rem;
+    fill: currentColor;
+  }
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.title {
+  margin: 0;
+  font-weight: bold;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.seek {
+  width: 100%;
+  margin: 0;
+  accent-color: currentColor;
+  touch-action: none; // a drag seeks instead of scrolling or swiping
+}
+
+.time,
+.error {
+  margin: 0;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  color: inherit;
+  background-color: color-mix(in srgb, currentColor 15%, transparent);
+
+  svg {
+    width: 1.4rem;
+    fill: currentColor;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.4;
+  }
+}
+
+.edit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.key {
+  width: 100%;
+  box-sizing: border-box;
+  font-weight: bold;
+  resize: none;
+}
+
+.browse {
+  cursor: pointer;
+  border-radius: 0.5rem;
+  color: white;
+  background-color: rgb(50, 120, 230);
+  border: 0.1rem solid black;
+  padding: 0.1rem 0.4rem;
+}
