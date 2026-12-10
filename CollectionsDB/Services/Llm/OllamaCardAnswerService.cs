@@ -121,7 +121,7 @@ public sealed class OllamaCardAnswerService
         sb.AppendLine("<memories>");
 
         for (var i = 0; i < results.Count; i++)
-            sb.AppendLine($"[{i + 1}] {results[i].Key}: {TextLimits.Truncate(results[i].Value?.ToString(), _options.MaxCardChars)}");
+            sb.AppendLine($"[{i + 1}] {TextLimits.Truncate(results[i].ToText(), _options.MaxCardChars)}");
 
         sb.AppendLine("</memories>");
         sb.AppendLine();

@@ -44,9 +44,9 @@ public class Card
     [JsonIgnore]
     public List<float>? Embedding { get; set; }
 
-    // Text that gets embedded. Deliberately excludes Id so the random Guid
-    // doesn't pollute the vector.
-    public string ToEmbeddingText() => $"{Key}: {Value}";
+    // The card's text, used for its embedding and the RAG answer prompt. Excludes Id so the random
+    // Guid doesn't pollute the vector. A media value is a base64 data URL, so only its key counts.
+    public string ToText() => CardType is CardType.IMAGE or CardType.AUDIO ? Key : $"{Key}: {Value}";
 
     public override string ToString() => $"Card(Id={Id}, Key={Key}, Value={Value})";
 }

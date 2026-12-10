@@ -82,7 +82,7 @@ public sealed class CollectionsService(
     {
         try
         {
-            return await embeddingService.GetDocumentEmbeddingAsync(card.ToEmbeddingText());
+            return await embeddingService.GetDocumentEmbeddingAsync(card.ToText());
         }
         catch (Exception ex)
         {
