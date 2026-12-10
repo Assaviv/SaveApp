@@ -69,6 +69,7 @@ classDiagram
         CHECKBOX
         LINK
         IMAGE
+        AUDIO
     }
     CollectionMetadataResponse "1" .. "*" CardResponse : cards$(id)
     CardResponse --> CardType
@@ -88,6 +89,8 @@ Cards are displayed through a registry and created through one composer:
 | `TYPE_OPTIONS` | `feature-inputs/composer/card-composer.component.ts` | The composer's chip, placeholders and fields per `CardType` (creates a card) |
 
 To add a card type: add it to `CardType` in `contracts/schemas/card.yaml` (every stack uses the generated enum), then add a card component to `cardToComponentMap` and its option, validators and fields to the composer.
+
+**Audio card (`feature-cards/types/audio-card`).** `AudioCardComponent` shows an `AUDIO` card (`value` is a data URL or an audio URL) as a compact player, like a phone's media notification: an icon, the title, play/pause, a seek bar and `m:ss / m:ss`. Each card owns a hidden `<audio preload="metadata">`. Starting one pauses every other `<audio>` on the page (a capture-phase `play` listener, no service). A source that fails shows "Can't play this". Edit mode replaces the file through a file input (`accept="audio/*"`).
 
 **Card composer (`feature-inputs`).** Both apps create cards with `<save-app-card-composer>` (`composer/card-composer.component.ts`): a chip row picks the type, and the fields below change with it (title, plus value text, link, "done" toggle or image). The type lives in `InputsManagmentService`, so the mobile ➕ button cycles types. Typing a character while nothing has focus starts a new card's title. The title and value grow with their text (a hidden mirror behind each textarea, 4 rows, then scroll). Enter submits, and Shift+Enter adds a line.
 
