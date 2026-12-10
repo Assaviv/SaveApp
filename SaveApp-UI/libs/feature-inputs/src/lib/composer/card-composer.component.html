@@ -6,8 +6,8 @@
           type="button"
           role="radio"
           class="type-chip"
-          [class.selected]="type() === t.type"
-          [attr.aria-checked]="type() === t.type"
+          [class.selected]="chipType() === t.type"
+          [attr.aria-checked]="chipType() === t.type"
           (click)="selectType(t.type)"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="t.icon" /></svg>
@@ -49,14 +49,18 @@
             <input type="checkbox" formControlName="valueInput" aria-label="Already done" />
           </label>
         }
-        @if (type() === CardType.IMAGE) {
-          <div class="inline-extra image-pick">
+        @if (isMedia) {
+          <div class="inline-extra media-pick">
             @if (inputForm.value.valueInput) {
-              <img class="preview" [src]="inputForm.value.valueInput" alt="Selected image" />
-              <button type="button" class="link-button" (click)="clearImage()">Remove</button>
+              @if (type() === CardType.AUDIO) {
+                <audio class="audio-preview" controls preload="metadata" [src]="inputForm.value.valueInput" aria-label="Selected audio"></audio>
+              } @else {
+                <img class="preview" [src]="inputForm.value.valueInput" alt="Selected image" />
+              }
+              <button type="button" class="link-button" (click)="clearMedia()">Remove</button>
             } @else {
               <label class="upload-button">
-                <input type="file" accept="image/*" (change)="pickImage($event)" />
+                <input type="file" accept="image/*,audio/*" aria-label="Upload an image or audio file" (change)="pickMedia($event)" />
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg>
                 Upload
               </label>
@@ -65,6 +69,25 @@
         }
       </div>
 
+      @if (isMedia && !isMediaFile) {
+        <input
+          type="url"
+          inputmode="url"
+          class="field"
+          aria-label="Image or audio link"
+          [placeholder]="option.valuePlaceholder"
+          [formControl]="mediaLink"
+          (keydown.enter)="$event.preventDefault(); submit()"
+        />
+        @if (mediaLink.hasError('musicService')) {
+          <small class="hint error" role="alert">Links from {{ mediaLink.getError('musicService') }} are coming soon.</small>
+        } @else if (mediaLink.touched && mediaLink.hasError('url')) {
+          <small class="hint error" role="alert">That doesn't look like a link.</small>
+        }
+      }
+      @if (mediaError()) {
+        <small class="hint error" role="alert">{{ mediaError() }}</small>
+      }
       @if (type() === CardType.LINK) {
         <input
           type="url"

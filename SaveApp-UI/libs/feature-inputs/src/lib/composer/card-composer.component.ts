@@ -1,6 +1,6 @@
-import { Component, DestroyRef, ElementRef, HostListener, inject, OnInit, signal, ViewChild } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, HostListener, inject, OnInit, signal, ViewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { catchError, debounceTime, defer, filter, finalize, map, merge, of, Subject, switchMap, tap } from 'rxjs';
 import { CardType } from '@save-app/contracts';
@@ -10,6 +10,7 @@ import { CardSuggestService, MAX_SUGGEST_INPUT, SUGGEST_CARD_TYPES } from '../in
 import { InputsManagmentService } from '../input/inputs-managment.service';
 import { canReadClipboard, readClipboardText } from './clipboard';
 import { normalizeUrl, urlValidator } from './link-url';
+import { mediaTypeFromFile, mediaTypeFromUrl, musicServiceValidator } from './media-type';
 
 interface TypeOption {
   type: CardType;
@@ -26,8 +27,15 @@ const TYPE_OPTIONS: TypeOption[] = [
   { type: CardType.KEY_VALUE, label: 'Key · Value', icon: 'M8 15a3 3 0 1 1 2.8-4H20v3h-2v2h-3v-2h-4.2A3 3 0 0 1 8 15z', keyPlaceholder: 'Key, e.g. Favorite color', valuePlaceholder: 'Value' },
   { type: CardType.CHECKBOX, label: 'To-do', icon: 'M5 5h14v14H5zM8.5 12l2.5 2.5 4.5-5', keyPlaceholder: 'Something to do…', valuePlaceholder: '' },
   { type: CardType.LINK, label: 'Link', icon: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1', keyPlaceholder: 'What is this link?', valuePlaceholder: 'https://…' },
-  { type: CardType.IMAGE, label: 'Image', icon: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01', keyPlaceholder: 'Caption', valuePlaceholder: '' },
+  { type: CardType.IMAGE, label: 'Media', icon: 'M4 5h16v14H4zM10 9v6l5-3z', keyPlaceholder: 'Caption', valuePlaceholder: 'Or paste an image or audio link…' },
 ];
+
+/** The Media chip picks one of these from the file or link. */
+const MEDIA_TYPES: CardType[] = [CardType.IMAGE, CardType.AUDIO];
+
+// shortcut: size cap until uploads go to MinIO
+// As base64 a file grows by a third; this keeps the outbox POST under Kestrel's 30 MB body limit.
+const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
 
 /** AI text shown after the value typed so far; Tab or Enter appends it. */
 interface Ghost {
@@ -68,6 +76,12 @@ export class CardComposerComponent implements OnInit {
   readonly loading = signal(false);
   /** Shown only where one click reads the clipboard without a browser "Paste" popup. */
   readonly canPaste = signal(false);
+  /** The chip shown active: the Media chip stands for IMAGE and AUDIO. */
+  readonly chipType = computed(() => (this.type() === CardType.AUDIO ? CardType.IMAGE : this.type()));
+  /** A valid media link becomes the value; a picked file clears it, so only one of them is the value. */
+  readonly mediaLink = new FormControl('', { nonNullable: true, validators: [urlValidator, musicServiceValidator] });
+  /** Why the last picked file was refused, or ''. */
+  readonly mediaError = signal('');
 
   readonly inputForm = inject(FormBuilder).group({
     keyInput: ['', Validators.required],
@@ -81,7 +95,16 @@ export class CardComposerComponent implements OnInit {
   private lastField: HTMLTextAreaElement | HTMLInputElement | null = null;
 
   get option(): TypeOption {
-    return TYPE_OPTIONS.find((o) => o.type === this.type()) ?? TYPE_OPTIONS[0];
+    return TYPE_OPTIONS.find((o) => o.type === this.chipType()) ?? TYPE_OPTIONS[0];
+  }
+
+  get isMedia(): boolean {
+    return MEDIA_TYPES.includes(this.type());
+  }
+
+  /** The value is a picked file, not a link. */
+  get isMediaFile(): boolean {
+    return this.currentValue().startsWith('data:');
   }
 
   get hasValueText(): boolean {
@@ -97,11 +120,19 @@ export class CardComposerComponent implements OnInit {
       value.setValidators(valueValidators(type));
       value.reset(type === CardType.CHECKBOX ? false : '', { emitEvent: false });
       this.ghost.set(null);
+      if (!MEDIA_TYPES.includes(type)) this.resetMedia();
+    });
+    this.mediaLink.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((link) => {
+      this.mediaError.set('');
+      const valid = !!link.trim() && this.mediaLink.valid;
+      if (valid) this.setMediaType(mediaTypeFromUrl(link));
+      this.inputForm.patchValue({ valueInput: valid ? link : '' });
     });
     this.startSuggestions();
   }
 
   selectType(type: CardType): void {
+    this.resetMedia();
     this.inputs.changeInput(type);
     this.keyInputRef?.nativeElement.focus();
   }
@@ -115,6 +146,7 @@ export class CardComposerComponent implements OnInit {
       value: normalizeValue(this.type(), valueInput),
     });
     this.inputForm.reset({ keyInput: '', valueInput: this.type() === CardType.CHECKBOX ? false : '' });
+    this.resetMedia();
     this.ghost.set(null);
   }
 
@@ -199,7 +231,7 @@ export class CardComposerComponent implements OnInit {
     return typeof value === 'string' ? value : '';
   }
 
-  // --- Paste, image and keyboard focus ---
+  // --- Paste, media and keyboard focus ---
 
   // Paste goes to the text field edited last, at its caret.
   @HostListener('focusin', ['$event'])
@@ -224,18 +256,39 @@ export class CardComposerComponent implements OnInit {
     el.dispatchEvent(new Event('input', { bubbles: true })); // let the form control see it
   }
 
-  pickImage(event: Event): void {
+  pickMedia(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
+    input.value = ''; // the same file can be picked again
     if (!file) return;
+    if (file.size > MAX_MEDIA_BYTES) {
+      this.mediaError.set('That file is over 20 MB.');
+      return;
+    }
+    this.resetMedia();
+    this.setMediaType(mediaTypeFromFile(file));
+    if (!this.inputForm.controls.keyInput.value?.trim()) {
+      this.inputForm.patchValue({ keyInput: file.name.replace(/\.[^.]+$/, '') });
+    }
     const reader = new FileReader();
     reader.onload = () => this.inputForm.patchValue({ valueInput: reader.result });
     reader.readAsDataURL(file);
-    input.value = ''; // the same file can be picked again
   }
 
-  clearImage(): void {
+  clearMedia(): void {
+    this.resetMedia();
+    this.setMediaType(CardType.IMAGE);
     this.inputForm.patchValue({ valueInput: '' });
+  }
+
+  /** Call before setting the value: a type change resets it (see ngOnInit). */
+  private setMediaType(type: CardType): void {
+    if (type !== this.type()) this.inputs.changeInput(type);
+  }
+
+  private resetMedia(): void {
+    this.mediaLink.reset('', { emitEvent: false });
+    this.mediaError.set('');
   }
 
   /** Typing a character while nothing has focus starts a new card's title. */
@@ -282,6 +335,10 @@ function normalizeValue(type: CardType, value: unknown): unknown {
       return !!value;
     case CardType.LINK:
       return normalizeUrl(String(value));
+    case CardType.IMAGE:
+    case CardType.AUDIO:
+      // A picked file is a data URL and passes unchanged; a link gets its scheme.
+      return typeof value === 'string' && !value.startsWith('data:') ? normalizeUrl(value) : value;
     default:
       return value;
   }
