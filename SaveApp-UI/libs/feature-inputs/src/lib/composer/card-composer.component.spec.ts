@@ -100,6 +100,83 @@ describe('CardComposerComponent', () => {
     expect(component.inputForm.value.valueInput).toBe('');
   });
 
+  describe('media', () => {
+    const pick = async (file: File) => {
+      component.pickMedia({ target: { files: [file], value: '' } } as unknown as Event);
+      for (let i = 0; i < 50 && !component.inputForm.value.valueInput; i++) await new Promise((r) => setTimeout(r, 5));
+    };
+
+    beforeEach(() => component.selectType(CardType.IMAGE));
+
+    it('sets AUDIO from an audio file, keeps it as the value and prefills an empty title', async () => {
+      await pick(new File(['abc'], 'My Song.mp3', { type: 'audio/mpeg' }));
+      fixture.detectChanges();
+
+      expect(component.type()).toBe(CardType.AUDIO);
+      expect(component.inputForm.value.keyInput).toBe('My Song');
+      expect(component.inputForm.value.valueInput).toMatch(/^data:audio\/mpeg;base64,/);
+      expect(chip('Media').nativeElement.getAttribute('aria-checked')).toBe('true');
+      expect(fixture.debugElement.query(By.css('audio.audio-preview'))).toBeTruthy();
+
+      const value = component.inputForm.value.valueInput;
+      component.submit();
+      expect(create).toHaveBeenCalledWith({ cardType: CardType.AUDIO, key: 'My Song', value });
+    });
+
+    it('sets IMAGE from an image file and keeps a typed title', async () => {
+      TestBed.inject(InputsManagmentService).changeInput(CardType.AUDIO);
+      component.inputForm.patchValue({ keyInput: 'Cat' });
+      await pick(new File(['abc'], 'cat.png', { type: 'image/png' }));
+
+      expect(component.type()).toBe(CardType.IMAGE);
+      expect(component.inputForm.value.keyInput).toBe('Cat');
+      expect(component.inputForm.value.valueInput).toMatch(/^data:image\/png;base64,/);
+    });
+
+    it('refuses a file over the size cap', async () => {
+      const file = new File(['abc'], 'long.mp3', { type: 'audio/mpeg' });
+      Object.defineProperty(file, 'size', { value: 21 * 1024 * 1024 });
+      await pick(file);
+
+      expect(component.inputForm.value.valueInput).toBe('');
+      expect(component.type()).toBe(CardType.IMAGE);
+      expect(component.mediaError()).toContain('20 MB');
+    });
+
+    it('picks the type from a link and normalizes it', () => {
+      component.inputForm.patchValue({ keyInput: 'Song' });
+      component.mediaLink.setValue('example.com/song.mp3');
+      expect(component.type()).toBe(CardType.AUDIO);
+      component.submit();
+      expect(create).toHaveBeenCalledWith({ cardType: CardType.AUDIO, key: 'Song', value: 'https://example.com/song.mp3' });
+
+      component.mediaLink.setValue('https://example.com/cat.png');
+      expect(component.type()).toBe(CardType.IMAGE);
+      expect(component.inputForm.value.valueInput).toBe('https://example.com/cat.png');
+    });
+
+    it('refuses a Spotify link with a hint', () => {
+      component.inputForm.patchValue({ keyInput: 'Song' });
+      component.mediaLink.setValue('https://open.spotify.com/track/1');
+      fixture.detectChanges();
+
+      expect(component.inputForm.value.valueInput).toBe('');
+      expect(component.inputForm.invalid).toBe(true);
+      expect(fixture.nativeElement.textContent).toContain('Links from Spotify are coming soon');
+    });
+
+    it('clears the value on Remove and returns to IMAGE', () => {
+      component.mediaLink.setValue('example.com/song.mp3');
+      fixture.detectChanges();
+      const remove = fixture.debugElement.queryAll(By.css('.link-button')).find((b) => b.nativeElement.textContent.includes('Remove'));
+      remove?.nativeElement.click();
+
+      expect(component.type()).toBe(CardType.IMAGE);
+      expect(component.inputForm.value.valueInput).toBe('');
+      expect(component.mediaLink.value).toBe('');
+    });
+  });
+
   it('does not create a card from an invalid form', () => {
     component.submit();
     expect(create).not.toHaveBeenCalled();
