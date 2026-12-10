@@ -31,41 +31,43 @@
       @if (meta) {
         <p class="meta">{{ meta }}</p>
       }
-      @if (failed()) {
-        <p class="error">Can't play this</p>
-      } @else {
-        <input
-          class="seek"
-          type="range"
-          min="0"
-          step="0.1"
-          [max]="duration()"
-          [value]="current()"
-          aria-label="Seek"
-          [attr.aria-valuetext]="formatTime(current())"
-          (input)="seek($event)"
-        />
-        <span class="time"
-          >{{ formatTime(current()) }} / {{ formatTime(duration()) }}</span
+      <!-- The button sits in the seek row, so the title and meta lines get the full width. -->
+      <div class="controls">
+        <button
+          type="button"
+          class="play"
+          [disabled]="failed()"
+          [attr.aria-label]="playing() ? 'Pause' : 'Play'"
+          (click)="toggle()"
         >
-      }
-    </div>
-
-    <button
-      type="button"
-      class="play"
-      [disabled]="failed()"
-      [attr.aria-label]="playing() ? 'Pause' : 'Play'"
-      (click)="toggle()"
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        @if (playing()) {
-          <path d="M6 5h4v14H6zM14 5h4v14h-4z" />
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            @if (playing()) {
+              <path d="M6 5h4v14H6zM14 5h4v14h-4z" />
+            } @else {
+              <path d="M8 5v14l11-7z" />
+            }
+          </svg>
+        </button>
+        @if (failed()) {
+          <p class="error">Can't play this</p>
         } @else {
-          <path d="M8 5v14l11-7z" />
+          <input
+            class="seek"
+            type="range"
+            min="0"
+            step="0.1"
+            [max]="duration()"
+            [value]="current()"
+            aria-label="Seek"
+            [attr.aria-valuetext]="formatTime(current())"
+            (input)="seek($event)"
+          />
+          <span class="time"
+            >{{ formatTime(current()) }} / {{ formatTime(duration()) }}</span
+          >
         }
-      </svg>
-    </button>
+      </div>
+    </div>
   </div>
 
   <!-- Card's data container edit mode -->
