@@ -2,7 +2,7 @@ import { Component, computed, DestroyRef, ElementRef, HostListener, inject, OnIn
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 import { animate, style, transition, trigger } from '@angular/animations';
-import { catchError, debounceTime, defer, filter, finalize, map, merge, of, Subject, switchMap, tap } from 'rxjs';
+import { catchError, debounceTime, defer, EMPTY, filter, finalize, map, merge, of, Subject, switchMap, tap } from 'rxjs';
 import { AudioCardValue, CardType } from '@save-app/contracts';
 import { SettingsPreferences } from '@save-app/feature-settings';
 import { readAudioFile } from '@save-app/ui';
@@ -11,7 +11,7 @@ import { CardSuggestService, MAX_SUGGEST_INPUT, SUGGEST_CARD_TYPES } from '../in
 import { InputsManagmentService } from '../input/inputs-managment.service';
 import { canReadClipboard, readClipboardText } from './clipboard';
 import { normalizeUrl, urlValidator } from './link-url';
-import { mediaTypeFromFile, mediaTypeFromUrl, musicServiceValidator } from './media-type';
+import { imageLoads, mediaTypeFromFile, mediaTypeFromUrl, musicServiceValidator } from './media-type';
 
 interface TypeOption {
   type: CardType;
@@ -137,12 +137,26 @@ export class CardComposerComponent implements OnInit {
       this.ghost.set(null);
       if (!MEDIA_TYPES.includes(type)) this.resetMedia();
     });
-    this.mediaLink.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((link) => {
-      this.mediaError.set('');
-      const valid = !!link.trim() && this.mediaLink.valid;
-      if (valid) this.setMediaType(mediaTypeFromUrl(link));
-      this.inputForm.patchValue({ valueInput: valid ? link : '' });
-    });
+    // A link becomes the value only once it is known to be media: an image link must load as an image.
+    this.mediaLink.valueChanges
+      .pipe(
+        tap(() => {
+          this.mediaError.set('');
+          this.inputForm.patchValue({ valueInput: '' });
+        }),
+        switchMap((link) => {
+          if (!link.trim() || this.mediaLink.invalid) return EMPTY;
+          const type = mediaTypeFromUrl(link);
+          return (type === CardType.AUDIO ? of(true) : imageLoads(link)).pipe(map((ok) => ({ link, type, ok })));
+        }),
+        filter(({ link }) => link === this.mediaLink.value), // Remove resets the link without an event
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(({ link, type, ok }) => {
+        if (!ok) return this.mediaError.set("That link isn't an image.");
+        this.setMediaType(type);
+        this.inputForm.patchValue({ valueInput: link });
+      });
     this.startSuggestions();
   }
 

@@ -1,10 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { finalize, Subject } from 'rxjs';
+import { finalize, of, Subject } from 'rxjs';
 import { CardType } from '@save-app/contracts';
 import { SettingsPreferences } from '@save-app/feature-settings';
 import { readAudioFile } from '@save-app/ui';
+import { imageLoads } from './media-type';
 import { CardCreator } from '../input/card-creator';
 import { CardSuggestService } from '../input/card-suggest.service';
 import { InputsManagmentService } from '../input/inputs-managment.service';
@@ -12,6 +13,10 @@ import { CardComposerComponent } from './card-composer.component';
 
 jest.mock('@save-app/ui', () => ({ ...jest.requireActual('@save-app/ui'), readAudioFile: jest.fn() }));
 const readAudio = readAudioFile as jest.MockedFunction<typeof readAudioFile>;
+// jsdom never loads images, so the link check is mocked: links load unless a test says otherwise.
+jest.mock('./media-type', () => ({ ...jest.requireActual('./media-type'), imageLoads: jest.fn() }));
+const imageLoad = imageLoads as jest.MockedFunction<typeof imageLoads>;
+beforeEach(() => imageLoad.mockReturnValue(of(true)));
 const AUDIO_SRC = 'data:audio/mpeg;base64,YWJj';
 
 describe('CardComposerComponent', () => {
@@ -186,6 +191,18 @@ describe('CardComposerComponent', () => {
       component.mediaLink.setValue('https://example.com/cat.png');
       expect(component.type()).toBe(CardType.IMAGE);
       expect(component.inputForm.value.valueInput).toBe('https://example.com/cat.png');
+    });
+
+    it('refuses a link that does not load as an image', () => {
+      imageLoad.mockReturnValue(of(false));
+      component.inputForm.patchValue({ keyInput: 'Cat' });
+      component.mediaLink.setValue('https://example.com/article');
+      fixture.detectChanges();
+      component.submit();
+
+      expect(create).not.toHaveBeenCalled();
+      expect(component.inputForm.value.valueInput).toBe('');
+      expect(fixture.nativeElement.textContent).toContain("That link isn't an image.");
     });
 
     it('refuses a Spotify link with a hint', () => {

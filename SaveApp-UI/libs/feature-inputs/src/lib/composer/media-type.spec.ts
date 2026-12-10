@@ -1,6 +1,12 @@
 import { FormControl } from '@angular/forms';
 import { CardType } from '@save-app/contracts';
-import { mediaTypeFromFile, mediaTypeFromUrl, musicService, musicServiceValidator } from './media-type';
+import {
+  imageLoads,
+  mediaTypeFromFile,
+  mediaTypeFromUrl,
+  musicService,
+  musicServiceValidator,
+} from './media-type';
 
 describe('media-type', () => {
   it('picks the type from a file', () => {
@@ -10,10 +16,18 @@ describe('media-type', () => {
   });
 
   it('picks the type from the extension of a link path', () => {
-    expect(mediaTypeFromUrl('https://example.com/song.mp3')).toBe(CardType.AUDIO);
-    expect(mediaTypeFromUrl('example.com/a/Track.FLAC?x=1')).toBe(CardType.AUDIO);
-    expect(mediaTypeFromUrl('https://example.com/cat.png')).toBe(CardType.IMAGE);
-    expect(mediaTypeFromUrl('https://example.com/song.mp3.html')).toBe(CardType.IMAGE);
+    expect(mediaTypeFromUrl('https://example.com/song.mp3')).toBe(
+      CardType.AUDIO,
+    );
+    expect(mediaTypeFromUrl('example.com/a/Track.FLAC?x=1')).toBe(
+      CardType.AUDIO,
+    );
+    expect(mediaTypeFromUrl('https://example.com/cat.png')).toBe(
+      CardType.IMAGE,
+    );
+    expect(mediaTypeFromUrl('https://example.com/song.mp3.html')).toBe(
+      CardType.IMAGE,
+    );
   });
 
   it('knows music-service hosts', () => {
@@ -25,7 +39,23 @@ describe('media-type', () => {
   });
 
   it('refuses music-service links in the validator', () => {
-    expect(musicServiceValidator(new FormControl('https://music.apple.com/x'))).toEqual({ musicService: 'Apple Music' });
-    expect(musicServiceValidator(new FormControl('https://example.com/cat.png'))).toBeNull();
+    expect(
+      musicServiceValidator(new FormControl('https://music.apple.com/x')),
+    ).toEqual({ musicService: 'Apple Music' });
+    expect(
+      musicServiceValidator(new FormControl('https://example.com/cat.png')),
+    ).toBeNull();
+  });
+});
+
+describe('imageLoads', () => {
+  it('gives up after 10 s when the link never loads', () => {
+    jest.useFakeTimers();
+    const results: boolean[] = [];
+    imageLoads('https://example.com/never').subscribe((ok) => results.push(ok));
+    jest.advanceTimersByTime(10_000);
+    jest.useRealTimers();
+
+    expect(results).toEqual([false]);
   });
 });
