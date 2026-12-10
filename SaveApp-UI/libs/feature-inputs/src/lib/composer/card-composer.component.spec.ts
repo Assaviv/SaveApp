@@ -144,6 +144,18 @@ describe('CardComposerComponent', () => {
       expect(fixture.debugElement.query(By.css('input[type=url]'))).toBeNull(); // a file, not a link
     });
 
+    it('drops a tag read that finishes after Remove', async () => {
+      let finish!: (tags: Awaited<ReturnType<typeof readAudioFile>>) => void;
+      readAudio.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+      component.pickMedia({ target: { files: [new File(['abc'], 'slow.mp3', { type: 'audio/mpeg' })], value: '' } } as unknown as Event);
+      component.clearMedia();
+      finish({ value: { src: AUDIO_SRC } });
+      await new Promise((r) => setTimeout(r));
+
+      expect(component.inputForm.value.valueInput).toBe('');
+      expect(component.type()).toBe(CardType.IMAGE);
+    });
+
     it('sets IMAGE from an image file and keeps a typed title', async () => {
       TestBed.inject(InputsManagmentService).changeInput(CardType.AUDIO);
       component.inputForm.patchValue({ keyInput: 'Cat' });

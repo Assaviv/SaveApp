@@ -83,6 +83,8 @@ export class CardComposerComponent implements OnInit {
   readonly mediaLink = new FormControl('', { nonNullable: true, validators: [urlValidator, musicServiceValidator] });
   /** Why the last picked file was refused, or ''. */
   readonly mediaError = signal('');
+  /** Bumped by every reset, so a slow tag read can tell it was overtaken. */
+  private mediaPick = 0;
 
   readonly inputForm = inject(FormBuilder).group({
     keyInput: ['', Validators.required],
@@ -283,7 +285,9 @@ export class CardComposerComponent implements OnInit {
     this.setMediaType(type);
     const fileName = file.name.replace(/\.[^.]+$/, '');
     if (type === CardType.AUDIO) {
+      const pick = this.mediaPick;
       const { value, title } = await readAudioFile(file);
+      if (pick !== this.mediaPick) return; // Remove, another pick or a type change came first
       this.prefillKey(title || fileName);
       this.inputForm.patchValue({ valueInput: value });
       return;
@@ -310,6 +314,7 @@ export class CardComposerComponent implements OnInit {
   }
 
   private resetMedia(): void {
+    this.mediaPick++;
     this.mediaLink.reset('', { emitEvent: false });
     this.mediaError.set('');
   }
