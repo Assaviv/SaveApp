@@ -82,6 +82,10 @@
   opacity: 0.75;
 }
 
+.error {
+  flex: 1; // keeps the button at the right end when the bar is replaced
+}
+
 .play {
   flex: none;
   display: grid;
