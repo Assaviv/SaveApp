@@ -6,7 +6,7 @@
 | 01b | [Media cards embed only their key](01-audio-card-type.md) (steps 2–3) | Backend | 01a | ⬜ Not started | |
 | 02 | [Music card display](02-music-card-display.md) | Client | 01a | ⬜ Not started | |
 | 03 | [Media composer](03-media-composer.md) | Client | 01a (manual check needs 02 and 01b) | ⬜ Not started | |
-| 04 | [Audio tags: cover, title, artist, album](04-audio-metadata.md) | Contract + Client + Backend | 03 | 🟨 In progress | |
+| 04 | [Audio tags: cover, title, artist, album](04-audio-metadata.md) | Contract + Client + Backend | 03 | 🟨 Merged into `feat/media-cards-04-audio-metadata`, manual checks pending | |
 
 01b, 02 and 03 touch separate folders (`CollectionsDB/`, `libs/feature-cards/`, `libs/feature-inputs/`) and run in parallel.
 
