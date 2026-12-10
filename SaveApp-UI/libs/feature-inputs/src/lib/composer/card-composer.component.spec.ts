@@ -4,10 +4,15 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { finalize, Subject } from 'rxjs';
 import { CardType } from '@save-app/contracts';
 import { SettingsPreferences } from '@save-app/feature-settings';
+import { readAudioFile } from '@save-app/ui';
 import { CardCreator } from '../input/card-creator';
 import { CardSuggestService } from '../input/card-suggest.service';
 import { InputsManagmentService } from '../input/inputs-managment.service';
 import { CardComposerComponent } from './card-composer.component';
+
+jest.mock('@save-app/ui', () => ({ ...jest.requireActual('@save-app/ui'), readAudioFile: jest.fn() }));
+const readAudio = readAudioFile as jest.MockedFunction<typeof readAudioFile>;
+const AUDIO_SRC = 'data:audio/mpeg;base64,YWJj';
 
 describe('CardComposerComponent', () => {
   let fixture: ComponentFixture<CardComposerComponent>;
@@ -106,7 +111,10 @@ describe('CardComposerComponent', () => {
       for (let i = 0; i < 50 && !component.inputForm.value.valueInput; i++) await new Promise((r) => setTimeout(r, 5));
     };
 
-    beforeEach(() => component.selectType(CardType.IMAGE));
+    beforeEach(() => {
+      readAudio.mockResolvedValue({ value: { src: AUDIO_SRC } });
+      component.selectType(CardType.IMAGE);
+    });
 
     it('sets AUDIO from an audio file, keeps it as the value and prefills an empty title', async () => {
       await pick(new File(['abc'], 'My Song.mp3', { type: 'audio/mpeg' }));
@@ -114,13 +122,26 @@ describe('CardComposerComponent', () => {
 
       expect(component.type()).toBe(CardType.AUDIO);
       expect(component.inputForm.value.keyInput).toBe('My Song');
-      expect(component.inputForm.value.valueInput).toMatch(/^data:audio\/mpeg;base64,/);
+      expect(component.inputForm.value.valueInput).toEqual({ src: AUDIO_SRC });
       expect(chip('Media').nativeElement.getAttribute('aria-checked')).toBe('true');
       expect(fixture.debugElement.query(By.css('audio.audio-preview'))).toBeTruthy();
 
       const value = component.inputForm.value.valueInput;
       component.submit();
       expect(create).toHaveBeenCalledWith({ cardType: CardType.AUDIO, key: 'My Song', value });
+    });
+
+    it('takes an audio file\'s tags: the value with its cover, and the key from its title', async () => {
+      const value = { src: AUDIO_SRC, artist: 'Queen', album: 'A Night at the Opera', cover: 'data:image/jpeg;base64,eHl6' };
+      readAudio.mockResolvedValue({ value, title: 'Bohemian Rhapsody' });
+      await pick(new File(['abc'], 'track01.mp3', { type: 'audio/mpeg' }));
+      fixture.detectChanges();
+
+      expect(component.inputForm.value.keyInput).toBe('Bohemian Rhapsody');
+      expect(component.inputForm.value.valueInput).toEqual(value);
+      expect(fixture.debugElement.query(By.css('audio.audio-preview')).nativeElement.getAttribute('src')).toBe(AUDIO_SRC);
+      expect(fixture.debugElement.query(By.css('img.preview')).nativeElement.getAttribute('src')).toBe(value.cover);
+      expect(fixture.debugElement.query(By.css('input[type=url]'))).toBeNull(); // a file, not a link
     });
 
     it('sets IMAGE from an image file and keeps a typed title', async () => {
@@ -148,7 +169,7 @@ describe('CardComposerComponent', () => {
       component.mediaLink.setValue('example.com/song.mp3');
       expect(component.type()).toBe(CardType.AUDIO);
       component.submit();
-      expect(create).toHaveBeenCalledWith({ cardType: CardType.AUDIO, key: 'Song', value: 'https://example.com/song.mp3' });
+      expect(create).toHaveBeenCalledWith({ cardType: CardType.AUDIO, key: 'Song', value: { src: 'https://example.com/song.mp3' } });
 
       component.mediaLink.setValue('https://example.com/cat.png');
       expect(component.type()).toBe(CardType.IMAGE);

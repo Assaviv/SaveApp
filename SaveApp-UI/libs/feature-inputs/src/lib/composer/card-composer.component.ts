@@ -3,8 +3,9 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { catchError, debounceTime, defer, filter, finalize, map, merge, of, Subject, switchMap, tap } from 'rxjs';
-import { CardType } from '@save-app/contracts';
+import { AudioCardValue, CardType } from '@save-app/contracts';
 import { SettingsPreferences } from '@save-app/feature-settings';
+import { readAudioFile } from '@save-app/ui';
 import { CardCreator } from '../input/card-creator';
 import { CardSuggestService, MAX_SUGGEST_INPUT, SUGGEST_CARD_TYPES } from '../input/card-suggest.service';
 import { InputsManagmentService } from '../input/inputs-managment.service';
@@ -104,7 +105,19 @@ export class CardComposerComponent implements OnInit {
 
   /** The value is a picked file, not a link. */
   get isMediaFile(): boolean {
-    return this.currentValue().startsWith('data:');
+    return this.mediaSrc().startsWith('data:');
+  }
+
+  /** The media value's URL: an AUDIO value is an AudioCardValue, an IMAGE value a string. */
+  mediaSrc(): string {
+    const value = this.inputForm.controls.valueInput.value;
+    return typeof value === 'string' ? value : ((value as AudioCardValue | null)?.src ?? '');
+  }
+
+  /** The cover read from an uploaded audio file's tags, or ''. */
+  mediaCover(): string {
+    const value = this.inputForm.controls.valueInput.value;
+    return typeof value === 'object' ? ((value as AudioCardValue | null)?.cover ?? '') : '';
   }
 
   get hasValueText(): boolean {
@@ -256,7 +269,7 @@ export class CardComposerComponent implements OnInit {
     el.dispatchEvent(new Event('input', { bubbles: true })); // let the form control see it
   }
 
-  pickMedia(event: Event): void {
+  async pickMedia(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = ''; // the same file can be picked again
@@ -266,13 +279,23 @@ export class CardComposerComponent implements OnInit {
       return;
     }
     this.resetMedia();
-    this.setMediaType(mediaTypeFromFile(file));
-    if (!this.inputForm.controls.keyInput.value?.trim()) {
-      this.inputForm.patchValue({ keyInput: file.name.replace(/\.[^.]+$/, '') });
+    const type = mediaTypeFromFile(file);
+    this.setMediaType(type);
+    const fileName = file.name.replace(/\.[^.]+$/, '');
+    if (type === CardType.AUDIO) {
+      const { value, title } = await readAudioFile(file);
+      this.prefillKey(title || fileName);
+      this.inputForm.patchValue({ valueInput: value });
+      return;
     }
+    this.prefillKey(fileName);
     const reader = new FileReader();
     reader.onload = () => this.inputForm.patchValue({ valueInput: reader.result });
     reader.readAsDataURL(file);
+  }
+
+  private prefillKey(key: string): void {
+    if (!this.inputForm.controls.keyInput.value?.trim()) this.inputForm.patchValue({ keyInput: key });
   }
 
   clearMedia(): void {
@@ -336,9 +359,11 @@ function normalizeValue(type: CardType, value: unknown): unknown {
     case CardType.LINK:
       return normalizeUrl(String(value));
     case CardType.IMAGE:
-    case CardType.AUDIO:
       // A picked file is a data URL and passes unchanged; a link gets its scheme.
       return typeof value === 'string' && !value.startsWith('data:') ? normalizeUrl(value) : value;
+    case CardType.AUDIO:
+      // A picked file is already an AudioCardValue; a link becomes one.
+      return typeof value === 'string' ? ({ src: normalizeUrl(value) } satisfies AudioCardValue) : value;
     default:
       return value;
   }

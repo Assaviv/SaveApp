@@ -53,9 +53,12 @@
           <div class="inline-extra media-pick">
             @if (inputForm.value.valueInput) {
               @if (type() === CardType.AUDIO) {
-                <audio class="audio-preview" controls preload="metadata" [src]="inputForm.value.valueInput" aria-label="Selected audio"></audio>
+                @if (mediaCover()) {
+                  <img class="preview" [src]="mediaCover()" alt="Cover art" />
+                }
+                <audio class="audio-preview" controls preload="metadata" [src]="mediaSrc()" aria-label="Selected audio"></audio>
               } @else {
-                <img class="preview" [src]="inputForm.value.valueInput" alt="Selected image" />
+                <img class="preview" [src]="mediaSrc()" alt="Selected image" />
               }
               <button type="button" class="link-button" (click)="clearMedia()">Remove</button>
             } @else {
