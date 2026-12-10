@@ -7,6 +7,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { AudioCardValue } from '@save-app/contracts';
+import { readAudioFile } from '@save-app/ui';
 import { CardBuilderComponent } from '../../card/card-builder-component/card-builder-component';
 
 /** Seconds as `m:ss`. */
@@ -36,8 +38,26 @@ export class AudioCardComponent
   readonly fileInputId = `audio-file-${nextId++}`;
   readonly formatTime = formatTime;
 
+  get value(): Partial<AudioCardValue> {
+    return (this.card.value as AudioCardValue | undefined) ?? {};
+  }
+
   get src(): string {
-    return typeof this.card.value === 'string' ? this.card.value : '';
+    return this.value.src ?? '';
+  }
+
+  get cover(): string | undefined {
+    return this.value.cover;
+  }
+
+  /** `artist · album`, whichever exist. */
+  get meta(): string {
+    return [this.value.artist, this.value.album].filter(Boolean).join(' · ');
+  }
+
+  // A style binding (no sanitizer bypass); JSON quotes the data URL as a CSS string.
+  get coverImage(): string | null {
+    return this.cover ? `url(${JSON.stringify(this.cover)})` : null;
   }
 
   // `play` doesn't bubble, so listen in the capture phase to pause every other card's audio.
@@ -76,15 +96,11 @@ export class AudioCardComponent
     this.duration.set(Number.isFinite(audio.duration) ? audio.duration : 0);
   }
 
-  handleAudioInput(event: Event) {
+  async handleAudioInput(event: Event) {
     const file = (event.target as HTMLInputElement).files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        this.card.value = reader.result as string;
-        this.failed.set(false);
-      };
-      reader.readAsDataURL(file);
-    }
+    if (!file) return;
+    // The whole value is replaced, so a new song never keeps the old one's tags.
+    this.card.value = (await readAudioFile(file)).value;
+    this.failed.set(false);
   }
 }

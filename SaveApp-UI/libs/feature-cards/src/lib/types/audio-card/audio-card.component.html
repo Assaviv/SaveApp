@@ -1,6 +1,11 @@
 <save-app-card-builder [card]="card">
   <!-- Card's data container view mode -->
-  <div view-mode class="player">
+  <div
+    view-mode
+    class="player"
+    [class.has-cover]="!!cover"
+    [style.--cover]="coverImage"
+  >
     <audio
       #audio
       preload="metadata"
@@ -13,14 +18,19 @@
       (error)="failed.set(true)"
     ></audio>
 
-    <div class="icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24">
-        <path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z" />
-      </svg>
-    </div>
+    @if (!cover) {
+      <div class="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z" />
+        </svg>
+      </div>
+    }
 
     <div class="main">
       <p class="title">{{ card.key }}</p>
+      @if (meta) {
+        <p class="meta">{{ meta }}</p>
+      }
       @if (failed()) {
         <p class="error">Can't play this</p>
       } @else {

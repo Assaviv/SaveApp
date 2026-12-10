@@ -4,6 +4,22 @@
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
+
+  // The cover fills the card body (cancelling its padding) under a dark gradient, so light text reads in any theme.
+  &.has-cover {
+    margin: -1.5rem;
+    padding: 1.5rem;
+    border-radius: 0.5rem;
+    color: white;
+    background-image: linear-gradient(
+        to right,
+        rgba(0, 0, 0, 0.75),
+        rgba(0, 0, 0, 0.45)
+      ),
+      var(--cover);
+    background-size: cover;
+    background-position: center;
+  }
 }
 
 .icon {
@@ -29,12 +45,21 @@
   gap: 0.2rem;
 }
 
-.title {
+.title,
+.meta {
   margin: 0;
-  font-weight: bold;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.title {
+  font-weight: bold;
+}
+
+.meta {
+  font-size: 0.85rem;
+  opacity: 0.8;
 }
 
 .seek {
