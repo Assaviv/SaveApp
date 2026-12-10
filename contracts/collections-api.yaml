@@ -257,6 +257,8 @@ components:
       $ref: './schemas/card.yaml#/components/schemas/CardResponse'
     CardRequest:
       $ref: './schemas/card.yaml#/components/schemas/CardRequest'
+    AudioCardValue:
+      $ref: './schemas/card.yaml#/components/schemas/AudioCardValue'
     CollectionKind:
       $ref: './schemas/collection.yaml#/components/schemas/CollectionKind'
     CollectionMetadataResponse:
