@@ -3,10 +3,10 @@
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
 | 01a | `AUDIO` in the `CardType` enum (step 1 of [01](01-audio-card-type.md)) | Contract | – | ✅ Done (on `feat/media-cards`) | |
-| 01b | [Media cards embed only their key](01-audio-card-type.md) (steps 2–3) | Backend | 01a | ⬜ Not started || [#69](https://github.com/Assaviv/SaveApp/pull/69) |
-| 02 | [Music card display](02-music-card-display.md) | Client | 01a | ⬜ Not started || [#70](https://github.com/Assaviv/SaveApp/pull/70) |
-| 03 | [Media composer](03-media-composer.md) | Client | 01a (manual check needs 02 and 01b) | ⬜ Not started || [#71](https://github.com/Assaviv/SaveApp/pull/71) |
-| 04 | [Audio tags: cover, title, artist, album](04-audio-metadata.md) | Contract + Client + Backend | 03 | 🟨 In review || [#72](https://github.com/Assaviv/SaveApp/pull/72) |
+| 01b | [Media cards embed only their key](01-audio-card-type.md) (steps 2–3) | Backend | 01a | 🟨 In review | [#69](https://github.com/Assaviv/SaveApp/pull/69) |
+| 02 | [Music card display](02-music-card-display.md) | Client | 01a | 🟨 In review | [#70](https://github.com/Assaviv/SaveApp/pull/70) |
+| 03 | [Media composer](03-media-composer.md) | Client | 01a (manual check needs 02 and 01b) | 🟨 In review | [#71](https://github.com/Assaviv/SaveApp/pull/71) |
+| 04 | [Audio tags: cover, title, artist, album](04-audio-metadata.md) | Contract + Client + Backend | 03 | 🟨 In review | [#72](https://github.com/Assaviv/SaveApp/pull/72) |
 
 01b, 02 and 03 touch separate folders (`CollectionsDB/`, `libs/feature-cards/`, `libs/feature-inputs/`) and run in parallel.
 
