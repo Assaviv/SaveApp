@@ -8,7 +8,7 @@ components:
     CardType:
       description: Picks the card's display component and the shape of its value. Travels as its name.
       type: string
-      enum: [SUBJECT, STORY, KEY_VALUE, CHECKBOX, LINK, IMAGE]
+      enum: [SUBJECT, STORY, KEY_VALUE, CHECKBOX, LINK, IMAGE, AUDIO]
 
     CardResponse:
       type: object
@@ -58,3 +58,19 @@ components:
         rank:
           type: string
           description: Chosen by the client. Stored on create, ignored on update.
+
+    AudioCardValue:
+      description: The value of an AUDIO card. Tags are read from the file when it is picked; all but src are optional.
+      type: object
+      required: [src]
+      properties:
+        src:
+          type: string
+          description: A data URL of the uploaded file, or an audio file's URL.
+        artist:
+          type: string
+        album:
+          type: string
+        cover:
+          type: string
+          description: The embedded cover art, shrunk, as a data URL.

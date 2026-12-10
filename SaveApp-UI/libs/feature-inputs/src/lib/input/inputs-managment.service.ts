@@ -3,7 +3,8 @@ import { BehaviorSubject } from 'rxjs';
 import { CardType } from '@save-app/contracts';
 
 // The ➕ cycles through the types in the contract's order.
-const CARD_TYPES = Object.values(CardType);
+// AUDIO has no chip: the Media chip picks it.
+const CARD_TYPES = Object.values(CardType).filter((t) => t !== CardType.AUDIO);
 
 @Injectable({
   providedIn: 'root',
@@ -22,7 +23,7 @@ export class InputsManagmentService {
   public changeInput(cardType: CardType) {
     if (cardType == null) return;
 
-    this.cardTypeIndex = CARD_TYPES.indexOf(cardType);
+    this.cardTypeIndex = CARD_TYPES.indexOf(cardType === CardType.AUDIO ? CardType.IMAGE : cardType);
     this.inputCardBehaviorSubject.next(cardType);
   }
 

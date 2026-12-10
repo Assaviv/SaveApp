@@ -1,23 +1,19 @@
 <save-app-card-builder [card]="card">
   <!-- Card's data container view mode -->
-  <div
-    view-mode
-    class="image"
-    [ngStyle]="{ 'background-image': 'url(' + card.value + ')' }"
-  >
-    <p class="topic key">{{ card.key }}</p>
+  <div view-mode class="photo" [style.--photo]="photoImage">
+    <p class="title">{{ card.key }}</p>
   </div>
 
   <!-- Card's data container edit mode -->
-  <div edit-mode>
-    <textarea class="topic key" [(ngModel)]="card.key"></textarea>
+  <div edit-mode class="edit">
+    <textarea class="key" [(ngModel)]="card.key"></textarea>
+    <label class="browse" [for]="fileInputId">Replace…</label>
     <input
       type="file"
-      id="image"
+      [id]="fileInputId"
       style="display: none"
       accept="image/*"
       (change)="handleImageInput($event)"
     />
-    <label for="image" class="browse">Browse...</label>
   </div>
 </save-app-card-builder>

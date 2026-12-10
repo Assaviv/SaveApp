@@ -41,4 +41,15 @@ describe('InputsManagmentService', () => {
     service.changeToNextInput();
     expect(service.currentInput).toBe(CardType.SUBJECT);
   });
+
+  it('never lands on AUDIO, which the Media chip picks', () => {
+    for (let i = 0; i < 2 * Object.values(CardType).length; i++) {
+      service.changeToNextInput();
+      expect(service.currentInput).not.toBe(CardType.AUDIO);
+    }
+
+    service.changeInput(CardType.AUDIO);
+    service.changeToNextInput();
+    expect(service.currentInput).toBe(CardType.SUBJECT);
+  });
 });
