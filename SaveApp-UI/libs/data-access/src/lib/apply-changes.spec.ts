@@ -1,3 +1,4 @@
+import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { deserialize, serialize } from 'node:v8';
 import { CardResponse, CardType, ChangesResponse, CollectionKind, CollectionMetadataResponse, CollectionResponse, CreateCollectionRequest, TombstoneKind } from '@save-app/contracts';
@@ -272,6 +273,37 @@ describe('DexieCollectionsDB sync', () => {
     response.complete();
     await first;
     expect(remote.collection).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a queued change once when two tabs sync the same database', async () => {
+    // A minimal Web Locks API: callbacks for one name run one after another, like navigator.locks across tabs.
+    let held: Promise<unknown> = Promise.resolve();
+    const locks = {
+      request: (_name: string, pass: () => Promise<unknown>) => {
+        const run = held.then(pass);
+        held = run.catch(() => undefined);
+        return run;
+      },
+    };
+    Object.defineProperty(navigator, 'locks', { value: locks, configurable: true });
+    try {
+      const sent = jest.fn(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+      Object.assign(remote, { deleteCardFromCollection: sent });
+      await db.outbox.add({ kind: 'deleteCard', collectionId: 'c1', cardId: 'a' });
+      // A second store instance on the same database stands in for another tab.
+      const otherTab = Injector.create({
+        providers: [{ provide: DexieCollectionsDB }],
+        parent: TestBed.inject(Injector),
+      }).get(DexieCollectionsDB);
+
+      await Promise.all([store.syncNow(), otherTab.syncNow()]);
+      await new Promise((resolve) => setTimeout(resolve, 100)); // both tabs' passes, one after the other
+
+      expect(sent).toHaveBeenCalledTimes(1);
+      expect(await db.outbox.count()).toBe(0);
+    } finally {
+      delete (navigator as { locks?: unknown }).locks;
+    }
   });
 
   it('sets cardsLoaded back to false when the load fails, and retries it after the next sync pass', async () => {
