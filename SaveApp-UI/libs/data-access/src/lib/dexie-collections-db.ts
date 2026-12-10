@@ -9,7 +9,7 @@ import { CollectionsApi, REMOTE_COLLECTIONS_API } from './collections-api';
 import { SYNC_CONFIG } from './config';
 import { isValidRank, rankBetween } from './rank';
 import { SYNC_ACTIVE } from './sync-active';
-import { describeError, SYNC_REQUEST_TIMEOUT_MS } from './sync-utils';
+import { describeError, SYNC_REQUEST_TIMEOUT_MS, withSyncLock } from './sync-utils';
 
 type ChangeKind = 'insertCollection' | 'deleteCollection' | 'createCard' | 'deleteCard' | 'updateCard' | 'moveCard';
 
@@ -285,7 +285,10 @@ export class DexieCollectionsDB implements CollectionsApi {
       .subscribe(() => void this.syncWithServer());
   }
 
-  /** One sync at a time; a request made while one runs triggers exactly one more pass afterwards. */
+  /**
+   * One sync at a time, across tabs too (see withSyncLock); a request made while one runs in this tab
+   * triggers exactly one more pass afterwards.
+   */
   private async syncWithServer(): Promise<void> {
     if (!this.active) return; // the change waits in the outbox; becoming active runs a pass
     if (this.syncInProgress) {
@@ -294,8 +297,10 @@ export class DexieCollectionsDB implements CollectionsApi {
     }
     this.syncInProgress = true;
     try {
-      await this.uploadPendingChanges();
-      await this.pullChanges();
+      await withSyncLock(this.db.name, async () => {
+        await this.uploadPendingChanges();
+        await this.pullChanges();
+      });
       // The inbox loads right away (share drain, drop targets); a no-op once loaded.
       const inbox = await this.db.collections.filter((c) => c.kind === CollectionKind.INBOX).first();
       if (inbox) this.pendingLoads.add(inbox.id);
