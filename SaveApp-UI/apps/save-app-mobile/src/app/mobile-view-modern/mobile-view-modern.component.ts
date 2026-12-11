@@ -4,6 +4,7 @@ import { BehaviorSubject, combineLatest, distinctUntilChanged, map, Observable, 
 import { CardResponse } from '@save-app/contracts';
 import { CollectionsFacade } from '@save-app/data-access';
 import { CollectionSelection } from '@save-app/feature-collections';
+import { CardHighlight } from '@save-app/feature-cards';
 import { InputsManagmentService } from '@save-app/feature-inputs';
 import { VectorSearchComponent } from '@save-app/feature-chat';
 import { AuthService, LoginRequiredComponent } from '@save-app/feature-security';
@@ -28,6 +29,7 @@ type MobileSection = 'collections' | 'cards' | 'search' | 'analytics' | 'setting
 export class MobileViewModernComponent {
   private readonly facade = inject(CollectionsFacade);
   readonly selection = inject(CollectionSelection);
+  private readonly cardHighlight = inject(CardHighlight);
   readonly input = inject(InputsManagmentService);
   readonly theme = inject(ThemeService);
   readonly auth = inject(AuthService);
@@ -62,6 +64,13 @@ export class MobileViewModernComponent {
     );
   setSection(section: MobileSection): void {
      this.activeSection = section;
+  }
+
+  /** A chat source opens its card: select its collection, flash the card and switch to Cards (no input focus on mobile). */
+  openCard(card: CardResponse): void {
+    this.selection.select(card.collectionId);
+    this.cardHighlight.id.set(card.id);
+    this.setSection('cards');
   }
 
   login(): void {

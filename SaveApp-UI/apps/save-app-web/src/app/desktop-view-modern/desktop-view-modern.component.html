@@ -21,8 +21,10 @@
   />
 
   <save-app-vector-search
+    #chat
     class="collections"
     [class.panel-hidden]="activeSidePanel !== 'search'"
+    (openCard)="openCard($event)"
   />
 
   <div *ngIf="activeSidePanel === 'settings'" class="collections settings">

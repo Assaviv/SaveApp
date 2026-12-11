@@ -10,3 +10,4 @@ export * from './lib/types/subject-card/subject-card.component';
 export * from './lib/card/card-builder-component/card-builder-component';
 export * from './lib/card/card-component';
 export * from './lib/cards-view/cards-view.component'
+export * from './lib/cards-view/card-highlight';
