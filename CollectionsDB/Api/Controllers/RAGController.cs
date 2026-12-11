@@ -1,5 +1,6 @@
 using System.Text.Json;
 using SaveApp.Contracts;
+using CollectionsDB.Api.Mapping;
 using CollectionsDB.Application.Rag;
 using Microsoft.AspNetCore.Mvc;
 
@@ -27,19 +28,8 @@ public sealed class RAGController(IRagService ragService) : ControllerBase
         }
 
         var results = await ragService.SearchCardsAsync(query);
-        // TODO: use CollectionMapper, and get the related collection Id as well
-        var cards = results.Select(card => new CardResponse
-        {
-            Id = card.Id,
-            CollectionId = "",
-            Key = card.Key,
-            Value = card.Value!,
-            CardType = CardType.SUBJECT,
-            IsFavorite = false,
-            IsArchived = false,
-            Rank = "",
-            Version = card.Version
-        }).ToList();
+        // The real collectionId and cardType: the chat opens a source in its collection and previews it by type.
+        var cards = results.Select(CollectionMapper.ToResponse).ToList();
 
         Response.StatusCode = StatusCodes.Status200OK;
         Response.ContentType = "text/event-stream";
