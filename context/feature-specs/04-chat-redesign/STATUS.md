@@ -2,8 +2,8 @@
 
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
-| 01 | [Chat panel redesign](01-chat-panel.md) | Client (`libs/feature-chat/`, mobile host styles) | – | ⬜ Not started | |
-| 02 | [Open a source card](02-open-source-card.md) | Client (`libs/feature-cards/` + both apps) | 01 (the `openCard` output) | ⬜ Not started | |
+| 01 | [Chat panel redesign](01-chat-panel.md) | Client (`libs/feature-chat/`, mobile host styles) + RAG `cards` fix | – | 🟨 In review | [#74](https://github.com/Assaviv/SaveApp/pull/74) |
+| 02 | [Open a source card](02-open-source-card.md) | Client (`libs/feature-cards/` + both apps) | 01 (the `openCard` output) | 🟨 In review | [#75](https://github.com/Assaviv/SaveApp/pull/75) |
 
 Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred
 
