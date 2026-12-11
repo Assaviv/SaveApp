@@ -1,157 +1,178 @@
-import { provideHttpClient } from '@angular/common/http';
-import {
-  HttpTestingController,
-  provideHttpClientTesting,
-} from '@angular/common/http/testing';
+import { TextDecoder, TextEncoder } from 'util';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CardResponse, CardType } from '@save-app/contracts';
 import { DATA_ACCESS_CONFIG } from '@save-app/data-access';
+import { AuthService } from '@save-app/feature-security';
 import { VectorSearchComponent } from './vector-search.component';
 
+// The real module pulls in keycloak-js (ESM), which this lib's Jest setup doesn't transform
+jest.mock('@save-app/feature-security', () => {
+  const { Component, Input } = jest.requireActual('@angular/core');
+  class LoginRequiredComponent {
+    feature = '';
+  }
+  Input()(LoginRequiredComponent.prototype, 'feature');
+  return {
+    AuthService: class {},
+    LoginRequiredComponent: Component({
+      selector: 'save-app-login-required',
+      standalone: true,
+      template: '',
+    })(LoginRequiredComponent),
+  };
+});
+
+// jsdom has neither
+Object.assign(globalThis, { TextEncoder, TextDecoder });
+
+type WithWebFetch = { CapacitorWebFetch?: typeof fetch };
+
+function sseResponse(body: string): Response {
+  const bytes = new TextEncoder().encode(body);
+  return {
+    ok: true,
+    status: 200,
+    body: {
+      getReader: () => {
+        let sent = false;
+        return {
+          read: async () =>
+            sent
+              ? { done: true, value: undefined }
+              : ((sent = true), { done: false, value: bytes }),
+        };
+      },
+    },
+  } as unknown as Response;
+}
+
 describe('VectorSearchComponent', () => {
+  const win = window as unknown as WithWebFetch;
   let fixture: ComponentFixture<VectorSearchComponent>;
   let component: VectorSearchComponent;
-  let http: HttpTestingController;
+  let el: HTMLElement;
 
-  const cards: CardResponse[] = [1, 2, 3, 4].map((number) => ({
+  const cards: CardResponse[] = [1, 2].map((number) => ({
     id: `card-${number}`,
     key: `Card ${number}`,
     value: `Value ${number}`,
     cardType: CardType.KEY_VALUE,
     collectionId: 'collection-1',
-    isFavorite: false, isArchived: false, rank: 'a0', version: 1,
+    isFavorite: false,
+    isArchived: false,
+    rank: 'a0',
+    version: 1,
   }));
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
+  const stream = (answer: string) =>
+    `event: cards\ndata: ${JSON.stringify(cards)}\n\n` +
+    `event: token\ndata: ${JSON.stringify(answer)}\n\nevent: done\ndata: {}\n\n`;
+
+  const settle = async () => {
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    win.CapacitorWebFetch = jest
+      .fn()
+      .mockResolvedValue(sseResponse(stream('See [1] and [2].')));
+    Element.prototype.scrollIntoView = jest.fn();
+    TestBed.configureTestingModule({
       imports: [VectorSearchComponent],
       providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
         { provide: DATA_ACCESS_CONFIG, useValue: { apiBaseUrl: '/api/' } },
+        {
+          provide: AuthService,
+          useValue: { getToken: async () => 'tok', hasAccess: true },
+        },
       ],
-    }).compileComponents();
-
+    });
     fixture = TestBed.createComponent(VectorSearchComponent);
     component = fixture.componentInstance;
-    http = TestBed.inject(HttpTestingController);
+    el = fixture.nativeElement;
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
-
-  it('renders the initial empty state and a disabled send button', () => {
-    expect(fixture.nativeElement.textContent).toContain(
-      'Ask a question to find relevant cards in your collections.',
-    );
-    expect(fixture.nativeElement.querySelector('button').disabled).toBe(true);
+  afterEach(() => {
+    delete win.CapacitorWebFetch;
+    TestBed.resetTestingModule();
   });
 
-  it('ignores blank messages and does not send a second request while loading', () => {
-    component.draft = '   ';
-    component.sendMessage();
+  it('shows the greeting and suggestions, no header and no New chat, when empty', () => {
+    expect(el.textContent).not.toContain('Ask your collections');
+    expect(el.textContent).toContain('What do you want to remember?');
+    expect(el.querySelectorAll('.chat-suggestion')).toHaveLength(3);
+    expect(el.querySelector('[aria-label="New chat"]')).toBeNull();
+    expect(
+      el.querySelector<HTMLButtonElement>('[aria-label="Send message"]')
+        ?.disabled,
+    ).toBe(true);
+  });
+
+  it('sends a suggestion through ask() and hides the suggestions', async () => {
+    el.querySelector<HTMLButtonElement>('.chat-suggestion')?.click();
+    expect(win.CapacitorWebFetch).toHaveBeenCalledWith(
+      '/api/RAG/search',
+      expect.objectContaining({
+        body: JSON.stringify('What songs did I save?'),
+      }),
+    );
+    await settle();
+
+    expect(component.messages[0]).toEqual({
+      role: 'user',
+      text: 'What songs did I save?',
+    });
+    expect(el.querySelectorAll('.chat-suggestion')).toHaveLength(0);
+    expect(el.textContent).toContain('What do you want to remember?');
+  });
+
+  it('renders source chips and citation badges, and a chip click emits openCard', async () => {
+    const opened: CardResponse[] = [];
+    component.openCard.subscribe((card) => opened.push(card));
+    component.ask('q');
+    await settle();
+
+    const chips = el.querySelectorAll<HTMLButtonElement>('.chat-source');
+    expect(chips).toHaveLength(2);
+    expect(chips[1].id).toBe('src-1-2');
+    expect(chips[1].textContent).toContain('Value 2');
+    expect(el.querySelectorAll('.chat-cite')).toHaveLength(2);
+
+    chips[1].click();
+    expect(opened).toEqual([cards[1]]);
+  });
+
+  it('flashes the source chip when its citation is clicked', async () => {
+    component.ask('q');
+    await settle();
+
+    el.querySelector<HTMLButtonElement>('[aria-label="Source 2"]')?.click();
+    const chip = el.querySelector('#src-1-2') as HTMLElement;
+    expect(chip.scrollIntoView).toHaveBeenCalled();
+    expect(chip.classList).toContain('chat-source--flash');
+  });
+
+  it('newChat() clears the chat, but not while loading', async () => {
+    component.ask('q');
+    component.newChat();
+    expect(component.messages).toHaveLength(2); // still loading
+    await settle();
+
+    component.draft = 'half typed';
+    el.querySelector<HTMLButtonElement>('[aria-label="New chat"]')?.click();
+    fixture.detectChanges();
     expect(component.messages).toEqual([]);
-    http.expectNone('/api/Collections/search');
-
-    component.draft = '  Where is my note?  ';
-    component.sendMessage();
-    component.draft = 'another question';
-    component.sendMessage();
-
-    const request = http.expectOne('/api/Collections/search');
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toBe('"Where is my note?"');
-    expect(request.request.headers.get('Content-Type')).toBe('application/json');
-    expect(component.messages).toEqual([{ role: 'user', text: 'Where is my note?' }]);
-    expect(component.draft).toBe('another question');
-    expect(component.loading).toBe(true);
-
-    request.flush({ response: 'Found it' });
-    expect(component.loading).toBe(false);
+    expect(component.draft).toBe('');
+    expect(el.querySelectorAll('.chat-suggestion')).toHaveLength(3);
   });
 
-  it('adds a text response and limits returned cards to three', () => {
-    component.draft = 'find cards';
-    component.sendMessage();
-    http.expectOne('/api/Collections/search').flush({
-      response: 'Here are the matches',
-      cards,
-    });
-
-    expect(component.messages[1]).toEqual({
-      role: 'assistant',
-      text: 'Here are the matches',
-      cards: cards.slice(0, 3),
-    });
-    expect(component.loading).toBe(false);
-  });
-
-  it('accepts an array of cards and shows the standard introduction', () => {
-    component.draft = 'find cards';
-    component.sendMessage();
-    http.expectOne('/api/Collections/search').flush(cards);
-
-    expect(component.messages[1]).toEqual({
-      role: 'assistant',
-      text: 'I found these cards for you:',
-      cards: cards.slice(0, 3),
-    });
-  });
-
-  it.each(['message', 'answer', 'text', 'result'])(
-    'uses the %s response field when response is absent',
-    (field) => {
-      component.draft = 'ask';
-      component.sendMessage();
-      http.expectOne('/api/Collections/search').flush({ [field]: 'A reply' });
-
-      expect(component.messages[1]).toEqual({ role: 'assistant', text: 'A reply', cards: [] });
-    },
-  );
-
-  it('uses the first available response field and falls back when the response is empty', () => {
-    component.draft = 'ask';
-    component.sendMessage();
-    http.expectOne('/api/Collections/search').flush({ response: 'Primary', message: 'Secondary' });
-    expect(component.messages[1].text).toBe('Primary');
-
-    component.draft = 'ask again';
-    component.sendMessage();
-    http.expectOne('/api/Collections/search').flush({ response: ' ' });
-    expect(component.messages[3]).toEqual({ role: 'assistant', text: "Sorry I'm offline" });
-  });
-
-  it('shows an offline reply when the request fails', () => {
-    component.draft = 'ask';
-    component.sendMessage();
-    http.expectOne('/api/Collections/search').flush('Unavailable', {
-      status: 500,
-      statusText: 'Server Error',
-    });
-
-    expect(component.messages[1]).toEqual({ role: 'assistant', text: "Sorry I'm offline" });
-    expect(component.loading).toBe(false);
-  });
-
-  it('formats card values for display', () => {
-    expect(component.formatCardValue(cards[0])).toBe('Value 1');
-    expect(component.formatCardValue({ ...cards[0], value: { count: 2 } })).toBe('{"count":2}');
-    expect(component.formatCardValue({ ...cards[0], value: null })).toBe('');
-    expect(component.formatCardValue({ ...cards[0], value: undefined })).toBe('');
-  });
-
-  it('submits the compose form and renders assistant cards', () => {
-    component.draft = 'show results';
+  it('shows typing dots and the status while loading', () => {
+    component.ask('q');
     fixture.detectChanges();
 
-    (fixture.nativeElement.querySelector('form') as HTMLFormElement).dispatchEvent(
-      new Event('submit'),
-    );
-    http.expectOne('/api/Collections/search').flush([cards[0]]);
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelectorAll('.chat-result-card')).toHaveLength(1);
-    expect(fixture.nativeElement.textContent).toContain('Card 1');
-    expect(fixture.nativeElement.textContent).toContain('Value 1');
+    expect(el.querySelector('.chat__dots')).not.toBeNull();
+    expect(el.textContent).toContain('Searching your memories…');
   });
 });
