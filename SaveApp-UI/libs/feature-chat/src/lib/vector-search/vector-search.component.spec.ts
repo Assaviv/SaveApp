@@ -99,11 +99,11 @@ describe('VectorSearchComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('shows the greeting and suggestions, no header and no New chat, when empty', () => {
+  it('shows the greeting and suggestions, no header, New chat disabled, when empty', () => {
     expect(el.textContent).not.toContain('Ask your collections');
     expect(el.textContent).toContain('What do you want to remember?');
     expect(el.querySelectorAll('.chat-suggestion')).toHaveLength(3);
-    expect(el.querySelector('[aria-label="New chat"]')).toBeNull();
+    expect(el.querySelector<HTMLButtonElement>('[aria-label="New chat"]')?.disabled).toBe(true);
     expect(
       el.querySelector<HTMLButtonElement>('[aria-label="Send message"]')
         ?.disabled,
