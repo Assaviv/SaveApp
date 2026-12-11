@@ -174,5 +174,7 @@ describe('VectorSearchComponent', () => {
 
     expect(el.querySelector('.chat__dots')).not.toBeNull();
     expect(el.textContent).toContain('Searching your memories…');
+    // The input stays enabled (and so keeps focus) while the bot answers.
+    expect(el.querySelector<HTMLTextAreaElement>('textarea')?.disabled).toBe(false);
   });
 });
