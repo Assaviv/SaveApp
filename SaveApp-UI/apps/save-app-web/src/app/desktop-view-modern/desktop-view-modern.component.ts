@@ -1,11 +1,11 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { of, switchMap } from 'rxjs';
 import { CardResponse } from '@save-app/contracts';
 import { CollectionsFacade } from '@save-app/data-access';
 import { CollectionSelection, CollectionViewModernComponent } from '@save-app/feature-collections';
 import { NavItem, NavTabsComponent, ThemeService } from '@save-app/ui';
-import { CardsViewComponent } from '@save-app/feature-cards';
+import { CardHighlight, CardsViewComponent } from '@save-app/feature-cards';
 import { CardComposerComponent } from '@save-app/feature-inputs';
 import { VectorSearchComponent } from '@save-app/feature-chat';
 import { SettingsComponent } from '@save-app/feature-settings';
@@ -33,7 +33,9 @@ import { SideBarView } from '../types';
 export class DesktopViewModernComponent {
   private readonly facade = inject(CollectionsFacade);
   private readonly selection = inject(CollectionSelection);
+  private readonly cardHighlight = inject(CardHighlight);
   readonly theme = inject(ThemeService);
+  @ViewChild('chat') private readonly chat?: VectorSearchComponent;
 
   activeSidePanel: SideBarView = 'collections';
   readonly navItems: NavItem<SideBarView>[] = [
@@ -51,5 +53,13 @@ export class DesktopViewModernComponent {
 
   setSidePanel(view: SideBarView): void {
     this.activeSidePanel = view;
+    // The chat stays mounted; focus once the panel is no longer display:none.
+    if (view === 'search') setTimeout(() => this.chat?.focusInput());
+  }
+
+  /** A chat source opens its card in the main area; the chat panel stays open. */
+  openCard(card: CardResponse): void {
+    this.selection.select(card.collectionId);
+    this.cardHighlight.id.set(card.id);
   }
 }
