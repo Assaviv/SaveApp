@@ -53,7 +53,10 @@ export class CardsViewComponent implements CardActions, OnChanges {
       const row = this.host.nativeElement.querySelector<HTMLElement>(`[data-card-id="${id}"]`);
       if (!row) return;
       this.highlight.id.set(null);
-      row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      // Instant: a smooth scroll is cancelled by the re-render of a collection switch.
+      row.scrollIntoView({ block: 'center' });
+      row.classList.remove(HIGHLIGHT_CLASS);
+      void row.offsetWidth; // restart the flash on a repeat click
       row.classList.add(HIGHLIGHT_CLASS);
       setTimeout(() => row.classList.remove(HIGHLIGHT_CLASS), HIGHLIGHT_MS);
     });

@@ -85,12 +85,23 @@ describe('CardsViewComponent', () => {
       highlight.id.set('b');
       fixture.detectChanges();
       jest.advanceTimersByTime(0);
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' });
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
       expect(scrollIntoView.mock.contexts[0]).toBe(row('b'));
       expect(row('b').classList).toContain('card--highlight');
       expect(highlight.id()).toBeNull();
       jest.advanceTimersByTime(1500);
       expect(row('b').classList).not.toContain('card--highlight');
+    });
+
+    it('shows the same card again on a second click', () => {
+      show(cards);
+      highlight.id.set('b');
+      fixture.detectChanges();
+      jest.advanceTimersByTime(0);
+      highlight.id.set('b');
+      fixture.detectChanges();
+      jest.advanceTimersByTime(0);
+      expect(scrollIntoView).toHaveBeenCalledTimes(2);
     });
 
     it('waits until the cards contain the id', () => {
