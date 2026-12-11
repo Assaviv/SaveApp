@@ -52,6 +52,7 @@
 
   <form class="chat-compose" (ngSubmit)="sendMessage()">
     <textarea
+      #input
       name="message"
       [(ngModel)]="draft"
       placeholder="Ask a question..."

@@ -1,4 +1,4 @@
-import { Component, ElementRef, NgZone, inject, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, NgZone, Output, inject, ViewChild } from '@angular/core';
 import { CardResponse } from '@save-app/contracts';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -24,6 +24,10 @@ export class VectorSearchComponent {
   private readonly endpoint = inject(DATA_ACCESS_CONFIG).apiBaseUrl.replace(/\/$/, '') + '/RAG/search';
 
   @ViewChild('messageList') private messageList?: ElementRef<HTMLElement>;
+  @ViewChild('input') private input?: ElementRef<HTMLTextAreaElement>;
+
+  /** A retrieved card the user wants to open; the host app navigates to it. */
+  @Output() readonly openCard = new EventEmitter<CardResponse>();
 
   messages: ChatMessage[] = [];
   draft = '';
@@ -42,6 +46,10 @@ export class VectorSearchComponent {
     this.loadingStatus = 'Searching…';
     this.scrollToLatest();
     void this.streamSearch(text, assistantMessage);
+  }
+
+  focusInput(): void {
+    this.input?.nativeElement.focus();
   }
 
   formatCardValue(card: CardResponse): string {
