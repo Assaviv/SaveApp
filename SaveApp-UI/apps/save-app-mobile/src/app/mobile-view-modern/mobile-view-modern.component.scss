@@ -135,17 +135,13 @@
     ::ng-deep {
       .chat { background: color-mix(in srgb, var(--app-chat-panel-background, var(--app-surface)) var(--glass), transparent); }
 
-      .chat__header,
       .chat-message--assistant,
-      .chat-result-card,
       .chat-compose { background-color: color-mix(in srgb, var(--app-card-surface) var(--glass), transparent); }
 
       .chat-message--user { background-color: color-mix(in srgb, var(--app-panel) 70%, transparent); }
     }
   }
 }
-
-.mobile-shell .content--search .search-panel ::ng-deep .chat__header { display: none; }
 
 // ─── Accessibility + responsive ──────────────────────────────────────────────
 button:focus-visible,

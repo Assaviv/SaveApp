@@ -1,7 +1,7 @@
 <div cdkDropList [cdkDropListDisabled]="!enableDragDrop" (cdkDropListDropped)="dropCard($event)">
   <div *ngIf="cards.length; else emptyList">
     <ng-container *ngFor="let card of cards; trackBy: trackByCardId">
-      <div cdkDrag [cdkDragData]="card" cdkDragPreviewContainer="parent" class="dragable"
+      <div cdkDrag [cdkDragData]="card" cdkDragPreviewContainer="parent" class="dragable" [attr.data-card-id]="card.id"
         (cdkDragMoved)="trackDropTarget($event.pointerPosition)" (cdkDragReleased)="releaseCard()">
         <div cdkDragHandle class="drag-handle">
           <save-app-card [card]="card"> </save-app-card>

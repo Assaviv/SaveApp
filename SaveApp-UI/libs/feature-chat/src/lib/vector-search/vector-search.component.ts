@@ -1,9 +1,9 @@
-import { Component, ElementRef, NgZone, inject, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, NgZone, Output, inject, ViewChild } from '@angular/core';
 import { CardResponse } from '@save-app/contracts';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DATA_ACCESS_CONFIG } from '@save-app/data-access';
 import { AuthService, LoginRequiredComponent } from '@save-app/feature-security';
+import { CARD_GLYPHS, preview, segments } from './card-preview';
 
 type ChatMessage = {
   role: 'user' | 'assistant';
@@ -14,21 +14,35 @@ type ChatMessage = {
 @Component({
   selector: 'save-app-vector-search',
   standalone: true,
-  imports: [CommonModule, FormsModule, LoginRequiredComponent],
+  imports: [FormsModule, LoginRequiredComponent],
   templateUrl: './vector-search.component.html',
   styleUrl: './vector-search.component.scss',
 })
 export class VectorSearchComponent {
   private readonly zone = inject(NgZone);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly auth = inject(AuthService);
   private readonly endpoint = inject(DATA_ACCESS_CONFIG).apiBaseUrl.replace(/\/$/, '') + '/RAG/search';
 
   @ViewChild('messageList') private messageList?: ElementRef<HTMLElement>;
+  @ViewChild('input') private input?: ElementRef<HTMLTextAreaElement>;
+
+  /** A retrieved card the user wants to open; the host app navigates to it. */
+  @Output() readonly openCard = new EventEmitter<CardResponse>();
+
+  readonly suggestions = [
+    'What songs did I save?',
+    'Show my latest notes',
+    "What's in my inbox?",
+  ];
+  readonly glyphs = CARD_GLYPHS;
+  readonly preview = preview;
+  readonly segments = segments;
 
   messages: ChatMessage[] = [];
   draft = '';
   loading = false;
-  loadingStatus = 'Searching…';
+  loadingStatus = 'Searching your memories…';
 
   sendMessage(): void {
     const text = this.draft.trim();
@@ -39,16 +53,41 @@ export class VectorSearchComponent {
     this.messages.push(assistantMessage);
     this.draft = '';
     this.loading = true;
-    this.loadingStatus = 'Searching…';
+    this.loadingStatus = 'Searching your memories…';
     this.scrollToLatest();
     void this.streamSearch(text, assistantMessage);
   }
 
-  formatCardValue(card: CardResponse): string {
-    if (card.value === undefined || card.value === null) return '';
-    return typeof card.value === 'string'
-      ? card.value
-      : JSON.stringify(card.value) ?? String(card.value);
+  ask(text: string): void {
+    this.draft = text;
+    this.sendMessage();
+  }
+
+  /** Disabled while loading: a reset mid-stream would let the stream write into a dropped message. */
+  newChat(): void {
+    if (this.loading) return;
+    this.messages = [];
+    this.draft = '';
+  }
+
+  focusInput(): void {
+    this.input?.nativeElement.focus();
+  }
+
+  /** Scrolls to source chip n of a message and flashes it. */
+  flashSource(messageIndex: number, n: number): void {
+    const chip = this.host.nativeElement.querySelector<HTMLElement>(`#src-${messageIndex}-${n}`);
+    if (!chip) return;
+    chip.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    chip.classList.remove('chat-source--flash');
+    void chip.offsetWidth; // restart the animation on a repeat click
+    chip.classList.add('chat-source--flash');
+    setTimeout(() => chip.classList.remove('chat-source--flash'), 1200);
+  }
+
+  /** A CSS url() for a thumbnail; JSON quotes it so a link with ')' can't break out. */
+  thumbUrl(thumb: string): string {
+    return `url(${JSON.stringify(thumb)})`;
   }
 
   private async streamSearch(query: string, assistantMessage: ChatMessage): Promise<void> {
@@ -128,7 +167,7 @@ export class VectorSearchComponent {
       const cards = JSON.parse(payload) as CardResponse[];
       this.zone.run(() => {
         message.cards = cards.slice(0, 3);
-        this.loadingStatus = 'Generating answer…';
+        this.loadingStatus = 'Writing answer…';
         this.scrollToLatest();
       });
     } else if (eventName === 'token') {

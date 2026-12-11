@@ -8,9 +8,9 @@
 
   <section class="content" aria-live="polite" [class.content--settings]="activeSection === 'settings'" [class.content--search]="activeSection === 'search'">
     <save-app-mobile-section-heading
-      [title]="activeSection === 'collections' ? 'Collections' : activeSection === 'cards' ? ((selectedCollectionTitle$ | async) ?? 'Cards') : activeSection === 'search' ? 'Search' : activeSection === 'analytics' ? 'Analytics' : 'Settings'"
+      *ngIf="activeSection !== 'search'"
+      [title]="activeSection === 'collections' ? 'Collections' : activeSection === 'cards' ? ((selectedCollectionTitle$ | async) ?? 'Cards') : activeSection === 'analytics' ? 'Analytics' : 'Settings'"
       [showAddButton]="activeSection === 'cards'"
-      [showAssistantAvatar]="activeSection === 'search'"
       (add)="input.changeToNextInput()"
     />
 
@@ -28,7 +28,7 @@
       (swipeLeft)="selection.selectNext()"
       (swipeRight)="selection.selectPrevious()"/>
 
-    <save-app-vector-search *ngSwitchCase="'search'" class="panel search-panel" [class.waves-enabled]="wavesEnabled()" />
+    <save-app-vector-search *ngSwitchCase="'search'" class="panel search-panel" [class.waves-enabled]="wavesEnabled()" (openCard)="openCard($event)" />
 
     <section *ngSwitchCase="'analytics'" class="panel feature-panel">
       <ng-container *ngIf="auth.hasAccess; else analyticsLogin"><img src="icons/data-analytics.webp" alt="" /><h2>Collection analytics</h2><p>Analytics is coming soon.</p></ng-container>

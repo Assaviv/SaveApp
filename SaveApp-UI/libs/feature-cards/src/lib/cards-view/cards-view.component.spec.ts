@@ -1,9 +1,11 @@
-import { SimpleChange } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { CUSTOM_ELEMENTS_SCHEMA, SimpleChange } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { CardResponse, CardType } from '@save-app/contracts';
 import { CollectionsFacade } from '@save-app/data-access';
 import { CardsViewComponent } from './cards-view.component';
+import { CardHighlight } from './card-highlight';
+import { CardComponent } from '../card/card-component';
 
 describe('CardsViewComponent', () => {
   let component: CardsViewComponent;
@@ -17,7 +19,10 @@ describe('CardsViewComponent', () => {
     facade = { updateCard: jest.fn(), deleteCard: jest.fn(), reorderCards: jest.fn(), moveCard: jest.fn().mockResolvedValue(undefined), loadCards: jest.fn().mockResolvedValue(undefined) };
     TestBed.configureTestingModule({ imports: [CardsViewComponent], providers: [
       { provide: CollectionsFacade, useValue: facade },
-    ] });
+    ] }).overrideComponent(CardsViewComponent, { // render rows without the real cards
+      remove: { imports: [CardComponent] },
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+    });
     component = TestBed.createComponent(CardsViewComponent).componentInstance;
     component.collectionId = 'collection-1';
     component.cards = cards;
@@ -54,6 +59,65 @@ describe('CardsViewComponent', () => {
     component.dropCard({ previousIndex: 0, currentIndex: 1 } as CdkDragDrop<CardResponse[]>);
     expect(facade.reorderCards).toHaveBeenCalledWith('collection-1', cards, 0, 1);
     expect(component.trackByCardId(0, cards[1])).toBe('b');
+  });
+
+  describe('highlighting a card', () => {
+    let fixture: ComponentFixture<CardsViewComponent>;
+    let highlight: CardHighlight;
+    let scrollIntoView: jest.Mock;
+    const row = (id: string) => fixture.nativeElement.querySelector(`[data-card-id="${id}"]`) as HTMLElement;
+    const show = (shown: CardResponse[]) => {
+      fixture.componentRef.setInput('cards', shown);
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      scrollIntoView = jest.fn();
+      Element.prototype.scrollIntoView = scrollIntoView; // jsdom has none
+      fixture = TestBed.createComponent(CardsViewComponent);
+      highlight = TestBed.inject(CardHighlight);
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it('scrolls to and flashes a rendered card, then clears the id', () => {
+      show(cards);
+      highlight.id.set('b');
+      fixture.detectChanges();
+      jest.advanceTimersByTime(0);
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+      expect(scrollIntoView.mock.contexts[0]).toBe(row('b'));
+      expect(row('b').classList).toContain('card--highlight');
+      expect(highlight.id()).toBeNull();
+      jest.advanceTimersByTime(1500);
+      expect(row('b').classList).not.toContain('card--highlight');
+    });
+
+    it('shows the same card again on a second click', () => {
+      show(cards);
+      highlight.id.set('b');
+      fixture.detectChanges();
+      jest.advanceTimersByTime(0);
+      highlight.id.set('b');
+      fixture.detectChanges();
+      jest.advanceTimersByTime(0);
+      expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    });
+
+    it('waits until the cards contain the id', () => {
+      show([cards[0]]);
+      highlight.id.set('b');
+      fixture.detectChanges();
+      jest.advanceTimersByTime(0);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      expect(highlight.id()).toBe('b');
+
+      show(cards); // e.g. loadCards finished
+      jest.advanceTimersByTime(0);
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(row('b').classList).toContain('card--highlight');
+      expect(highlight.id()).toBeNull();
+    });
   });
 
   describe('dragging onto a collection tile', () => {

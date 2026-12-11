@@ -1,67 +1,131 @@
-<save-app-login-required *ngIf="!auth.hasAccess" feature="AI search" />
-<section *ngIf="auth.hasAccess" class="chat" aria-label="Vector search chat">
-  <header class="chat__header">
-    <img class="chat__bot-avatar" src="icons/bot.webp" alt="" />
-    <div>
-      <h2>Ask your collections</h2>
-      <p>Search your saved information with a question.</p>
-    </div>
-  </header>
-
-  <div #messageList class="chat__messages" aria-live="polite">
-    <div *ngIf="messages.length === 0" class="chat__empty">
-      Ask a question to find relevant cards in your collections.
-    </div>
-
-    <div
-      *ngFor="let message of messages"
-      class="chat-message-row"
-      [class.chat-message-row--user]="message.role === 'user'"
-    >
-      <img
-        *ngIf="message.role === 'assistant'"
-        class="chat-message-row__avatar"
-        src="icons/bot.webp"
-        alt="Assistant"
-      />
-      <article
-        *ngIf="message.role === 'user' || message.text || message.cards?.length"
-        class="chat-message"
-        [class.chat-message--user]="message.role === 'user'"
+@if (!auth.hasAccess) {
+  <save-app-login-required feature="AI search" />
+} @else {
+  <section class="chat" aria-label="Vector search chat">
+    <div class="chat__bar">
+      <span class="chat__bar-mark" aria-hidden="true">✨</span>
+      <button
+        type="button"
+        class="chat__new"
+        aria-label="New chat"
+        title="New chat"
+        [disabled]="loading || !messages.length"
+        (click)="newChat()"
       >
-        <p class="chat-message__text">{{ message.text }}</p>
+        <span aria-hidden="true">+</span>
+      </button>
+    </div>
 
-        <div *ngIf="message.cards?.length" class="chat-results">
-          <article *ngFor="let card of message.cards" class="chat-result-card">
-            <h3>{{ card.key }}</h3>
-            <p *ngIf="formatCardValue(card)">{{ formatCardValue(card) }}</p>
-          </article>
-        </div>
+    <div #messageList class="chat__messages" aria-live="polite">
+      <article class="chat-message chat-message--assistant">
+        <p class="chat-message__text">What do you want to remember?</p>
       </article>
+      @if (messages.length === 0) {
+        <div class="chat-suggestions">
+          @for (suggestion of suggestions; track suggestion) {
+            <button
+              type="button"
+              class="chat-suggestion"
+              (click)="ask(suggestion)"
+            >
+              {{ suggestion }}
+            </button>
+          }
+        </div>
+      }
+
+      @for (message of messages; track $index; let i = $index) {
+        @if (message.role === 'user') {
+          <article class="chat-message chat-message--user">
+            <p class="chat-message__text">{{ message.text }}</p>
+          </article>
+        } @else if (message.text || message.cards?.length) {
+          <article class="chat-message chat-message--assistant">
+            @if (message.text) {
+              <p class="chat-message__text">
+                @for (
+                  segment of segments(message.text, message.cards?.length ?? 0);
+                  track $index
+                ) {
+                  @if (segment.cite) {
+                    <button
+                      type="button"
+                      class="chat-cite"
+                      [attr.aria-label]="'Source ' + segment.cite"
+                      (click)="flashSource(i, segment.cite)"
+                    >
+                      {{ segment.cite }}
+                    </button>
+                  } @else {
+                    <span>{{ segment.text }}</span>
+                  }
+                }
+              </p>
+            }
+
+            @if (message.cards?.length) {
+              <div class="chat-sources">
+                <span class="chat-sources__label">Sources</span>
+                @for (card of message.cards; track card.id; let n = $index) {
+                  <button
+                    type="button"
+                    class="chat-source"
+                    [id]="'src-' + i + '-' + (n + 1)"
+                    (click)="openCard.emit(card)"
+                  >
+                    <span class="chat-source__number">{{ n + 1 }}</span>
+                    <span class="chat-source__glyph" aria-hidden="true">{{
+                      glyphs[card.cardType]
+                    }}</span>
+                    <span class="chat-source__body">
+                      <span class="chat-source__key">{{ card.key }}</span>
+                      @if (preview(card).line) {
+                        <span class="chat-source__line">{{
+                          preview(card).line
+                        }}</span>
+                      }
+                    </span>
+                    @if (preview(card).thumb; as thumb) {
+                      <span
+                        class="chat-source__thumb"
+                        [style.background-image]="thumbUrl(thumb)"
+                      ></span>
+                    }
+                  </button>
+                }
+              </div>
+            }
+          </article>
+        }
+      }
+
+      @if (loading) {
+        <div class="chat-message chat-message--assistant chat__loading">
+          <span class="chat__dots" aria-hidden="true"
+            ><span></span><span></span><span></span
+          ></span>
+          {{ loadingStatus }}
+        </div>
+      }
     </div>
 
-    <div *ngIf="loading" class="chat-message-row">
-      <img
-        class="chat-message-row__avatar"
-        src="icons/bot.webp"
-        alt="Assistant"
-      />
-      <div class="chat-message chat-message--assistant chat__loading">{{ loadingStatus }}</div>
-    </div>
-  </div>
-
-  <form class="chat-compose" (ngSubmit)="sendMessage()">
-    <textarea
-      name="message"
-      [(ngModel)]="draft"
-      placeholder="Ask a question..."
-      aria-label="Your message"
-      rows="1"
-      [disabled]="loading"
-      (keydown.enter)="$event.preventDefault(); sendMessage()"
-    ></textarea>
-    <button type="submit" [disabled]="loading || !draft.trim()" aria-label="Send message">
-      <span aria-hidden="true">↑</span>
-    </button>
-  </form>
-</section>
+    <form class="chat-compose" (ngSubmit)="sendMessage()">
+      <textarea
+        #input
+        name="message"
+        [(ngModel)]="draft"
+        placeholder="Ask a question..."
+        aria-label="Your message"
+        rows="1"
+        (keydown.enter)="$event.preventDefault(); sendMessage()"
+      ></textarea>
+      <button
+        type="submit"
+        [disabled]="loading || !draft.trim()"
+        aria-label="Send message"
+      >
+        <span aria-hidden="true">↑</span>
+      </button>
+    </form>
+  </section>
+}

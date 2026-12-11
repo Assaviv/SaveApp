@@ -1,4 +1,4 @@
-import { Component, forwardRef, inject, Input, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, effect, ElementRef, forwardRef, inject, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { CardResponse } from '@save-app/contracts';
 import { CollectionsFacade } from '@save-app/data-access';
@@ -6,6 +6,10 @@ import { CardActions } from '../card-actions';
 import { CommonModule } from '@angular/common';
 import { CardComponent } from '../card/card-component';
 import { CARD_DROP_HOVER_CLASS, CARD_DROP_TARGET_ATTR, collapse, dropTargetAt, leanToward, suckInto } from './vacuum-drop';
+import { CardHighlight } from './card-highlight';
+
+const HIGHLIGHT_CLASS = 'card--highlight';
+const HIGHLIGHT_MS = 1500;
 
 
 @Component({
@@ -26,10 +30,36 @@ export class CardsViewComponent implements CardActions, OnChanges {
   private dropTarget: HTMLElement | null = null;
   /** Ends when the vacuum effect started on release is done (set by releaseCard, read by dropCard). */
   private vacuumDone: Promise<void> | null = null;
+  private readonly highlight = inject(CardHighlight);
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+
+  constructor() {
+    effect(() => this.showHighlight(this.highlight.id()));
+  }
 
   /** Opening a collection (web and mobile) downloads its cards the first time; later opens do nothing. */
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['collectionId'] && this.collectionId) void this.facade.loadCards(this.collectionId);
+    // The highlighted card may arrive only once loadCards is done.
+    if (changes['cards']) this.showHighlight(this.highlight.id());
+  }
+
+  /** Scrolls to the highlighted card and flashes it, once it is among `cards`, then clears the highlight. */
+  private showHighlight(id: string | null): void {
+    if (!id || !this.cards.some((card) => card.id === id)) return;
+    setTimeout(() => {
+      // Runs after the render; the effect and ngOnChanges may both have scheduled this.
+      if (this.highlight.id() !== id) return;
+      const row = this.host.nativeElement.querySelector<HTMLElement>(`[data-card-id="${id}"]`);
+      if (!row) return;
+      this.highlight.id.set(null);
+      // Instant: a smooth scroll is cancelled by the re-render of a collection switch.
+      row.scrollIntoView({ block: 'center' });
+      row.classList.remove(HIGHLIGHT_CLASS);
+      void row.offsetWidth; // restart the flash on a repeat click
+      row.classList.add(HIGHLIGHT_CLASS);
+      setTimeout(() => row.classList.remove(HIGHLIGHT_CLASS), HIGHLIGHT_MS);
+    });
   }
 
   update(card: CardResponse): void {

@@ -1,5 +1,7 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using SaveApp.Contracts;
+using CollectionsDB.Api.Mapping;
 using CollectionsDB.Application.Rag;
 using Microsoft.AspNetCore.Mvc;
 
@@ -27,19 +29,8 @@ public sealed class RAGController(IRagService ragService) : ControllerBase
         }
 
         var results = await ragService.SearchCardsAsync(query);
-        // TODO: use CollectionMapper, and get the related collection Id as well
-        var cards = results.Select(card => new CardResponse
-        {
-            Id = card.Id,
-            CollectionId = "",
-            Key = card.Key,
-            Value = card.Value!,
-            CardType = CardType.SUBJECT,
-            IsFavorite = false,
-            IsArchived = false,
-            Rank = "",
-            Version = card.Version
-        }).ToList();
+        // The real collectionId and cardType: the chat opens a source in its collection and previews it by type.
+        var cards = results.Select(card => WithoutAudioSrc(card.ToResponse())).ToList();
 
         Response.StatusCode = StatusCodes.Status200OK;
         Response.ContentType = "text/event-stream";
@@ -62,6 +53,22 @@ public sealed class RAGController(IRagService ragService) : ControllerBase
             await WriteSseEventAsync(
                 "error", JsonSerializer.Serialize("Answer generation failed."), CancellationToken.None);
         }
+    }
+
+    /// <summary>
+    /// Drops an AUDIO card's <c>src</c> (the whole file as base64, often megabytes): the chat previews it from its
+    /// tags and cover only, and the cards event goes out before the first token, so a big one stalls the stream.
+    /// </summary>
+    private static CardResponse WithoutAudioSrc(CardResponse card)
+    {
+        if (card.CardType == CardType.AUDIO &&
+            card.Value is JsonElement { ValueKind: JsonValueKind.Object } value &&
+            JsonNode.Parse(value.GetRawText()) is JsonObject audio)
+        {
+            audio.Remove("src");
+            card.Value = audio;
+        }
+        return card;
     }
 
     private async Task GenerateTokens(string query, List<Domain.Cards.Card> results)
