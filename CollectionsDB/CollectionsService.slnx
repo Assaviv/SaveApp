@@ -3,7 +3,8 @@
     <Project Path="src/CollectionsService.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/CollectionsService.Tests.csproj" />
+    <Project Path="tests/CollectionsService.Tests/CollectionsService.Tests.csproj" />
+    <Project Path="tests/CollectionsService.IntegrationTests/CollectionsService.IntegrationTests.csproj" />
   </Folder>
   <Project Path="../contracts/dotnet/SaveApp.Contracts.csproj" />
   <Project Path="../SaveApp.ServiceDefaults/SaveApp.ServiceDefaults.csproj" />
