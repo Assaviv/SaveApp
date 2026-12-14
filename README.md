@@ -18,10 +18,10 @@
 </div>
 
 <p align="center">
-  <img width="900" alt="Save App: collections and cards" src="https://github.com/user-attachments/assets/a37648fb-0496-4376-866a-b56ea7c01656" />
+  <img width="900" alt="Save App: collections in the sidebar, the open collection's cards, and the card composer" src="https://github.com/user-attachments/assets/8b3fdeb3-8898-4b61-b09b-d42763265827" />
 </p>
 
-Save App keeps **collections**: ordered lists of typed **cards** (subjects, key/value facts, stories, checklists, links, images and music). A chat assistant answers questions about them using retrieval-augmented generation (RAG). The language model runs **locally** through Ollama, so your memories never leave your machine. It runs in the browser and as an Android app, and anything shared from another Android app lands in your inbox, even offline.
+Save App keeps **collections**: ordered lists of typed **cards**: notes, stories, key/value facts, to-dos, links and media (images and music). A chat assistant answers questions about them using retrieval-augmented generation (RAG). The language model runs **locally** through Ollama, so your memories never leave your machine. It runs in the browser and as an Android app, and anything shared from another Android app lands in your inbox, even offline.
 
 ## Highlights
 
@@ -37,7 +37,7 @@ Save App keeps **collections**: ordered lists of typed **cards** (subjects, key/
 
 | Chat with your memories | Local development (Aspire) |
 |---|---|
-| <img alt="Chat assistant" src="https://github.com/user-attachments/assets/71c88284-8cb0-4945-81ca-c0da64db50da" /> | <img alt="Aspire dashboard" src="https://github.com/user-attachments/assets/c590150c-134c-4507-83e9-dc24ba6a3b34" /> |
+| <img alt="Chat assistant answering from a saved music card, with the card as its source" src="https://github.com/user-attachments/assets/d1523e46-4f16-45c3-911e-3b1c3344e6fa" /> | <img alt="Aspire dashboard" src="https://github.com/user-attachments/assets/c590150c-134c-4507-83e9-dc24ba6a3b34" /> |
 
 ## Architecture
 
