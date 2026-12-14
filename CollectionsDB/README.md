@@ -8,7 +8,7 @@ The ASP.NET Core 10 backend. It stores users' collections and cards in Postgres,
 |---|---|
 | `src/` | The service (`CollectionsService.csproj`, assembly `CollectionsService`, namespaces `CollectionsDB.*`) |
 | `tests/` | Unit tests (`CollectionsService.Tests.csproj`) |
-| `CollectionsService.sln`, `dotnet-tools.json`, `Dockerfile.postgres` | Shared: the solution, the `dotnet-ef` tool manifest, and the pgvector Postgres image |
+| `CollectionsService.slnx`, `dotnet-tools.json`, `Dockerfile.postgres` | Shared: the solution, the `dotnet-ef` tool manifest, and the pgvector Postgres image |
 
 ## Architecture
 
@@ -215,7 +215,7 @@ Configuration: `CollectionsDB:ConnectionString`, `Embedding:Endpoint|Model`, and
 - Controllers are created directly; `RAGController` writes its SSE stream into a `MemoryStream` body.
 
 ```bash
-dotnet test                  # from CollectionsDB/ (runs CollectionsService.sln)
+dotnet test                  # from CollectionsDB/ (runs CollectionsService.slnx)
 ```
 
 | Folder | Covers |

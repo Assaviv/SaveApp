@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CollectionsService.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CollectionsService.Tests.csproj" />
+  </Folder>
+  <Project Path="../contracts/dotnet/SaveApp.Contracts.csproj" />
+  <Project Path="../SaveApp.ServiceDefaults/SaveApp.ServiceDefaults.csproj" />
+</Solution>
