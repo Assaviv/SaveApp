@@ -1,5 +1,8 @@
 <Solution>
-  <Project Path="CollectionsDB/CollectionsService.csproj" />
+  <Folder Name="/CollectionsDB/">
+    <Project Path="CollectionsDB/src/CollectionsService.csproj" />
+    <Project Path="CollectionsDB/tests/CollectionsService.Tests.csproj" />
+  </Folder>
   <Project Path="SaveApp.AppHost/SaveApp.AppHost.csproj" />
   <Project Path="contracts/dotnet/SaveApp.Contracts.csproj" />
   <Project Path="SaveApp.ServiceDefaults/SaveApp.ServiceDefaults.csproj" />
