@@ -236,4 +236,6 @@ Testcontainers starts one Postgres for the run, set up like the AppHost's: the `
 | `Persistence/SyncVersioningTests` | Per-user version counter from the triggers (`ExecuteUpdate`/`ExecuteDelete` included), tombstones (cascaded cards too), reset vs delta, paging through `SyncService`, inbox on `since=0`, purge and `purged_before` forcing a reset |
 | `Api/ApiTests` | The real `Program.cs` through `WebApplicationFactory` (`Support/ApiFactory`, fake embeddings and Ollama, background jobs removed): first sync, create → delta → delete round trip, enums as names, move, 404 for another user, inbox delete, RAG search over SSE |
 
+CI: the `.NET` jobs of [`.github/workflows/verify.yml`](../.github/workflows/verify.yml) run both projects on every PR and push to `main` that touches `CollectionsDB/`, `contracts/`, `SaveApp.ServiceDefaults/` or the AppHost's Postgres init script. The integration job builds `postgres-vector` from `Dockerfile.postgres` first (layers cached in the GitHub Actions cache).
+
 If Testcontainers fails to pull `testcontainers/ryuk` with "unauthorized", your Docker config holds stale Docker Hub credentials: `docker login` again, or `docker pull testcontainers/ryuk:0.14.0` once with the CLI.

@@ -60,6 +60,9 @@ AppHost config (`SaveApp.AppHost/appsettings.json` → `App`): `AuthenticationEn
 
 ## Commands
 
+### CI (`.github/workflows/verify.yml`)
+One workflow on every PR and push to `main`; its `Verify` job is the single required check. A `changes` job diffs against the base commit and runs only what changed: `SaveApp-UI/` → `nx affected -t lint test build` (Nx Cloud off, `NX_NO_CLOUD=true`; a `contracts/` change runs every UI target, since Nx only sees `SaveApp-UI/`), the backend (`CollectionsDB/`, `contracts/`, `SaveApp.ServiceDefaults/`, the Postgres init script) → .NET unit and integration tests (it builds `postgres-vector` with a cached buildx layer), `SaveAppGateway/` or `contracts/` → `./gradlew test`. A change to the workflow runs everything. Keep every target green: CI fails on any lint error, failing spec or build error in an affected project.
+
 ### Backend (`CollectionsDB/src/`)
 Run these from `CollectionsDB/src/` (the tool manifest one level up is still found):
 ```bash
