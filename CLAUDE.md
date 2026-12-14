@@ -8,7 +8,7 @@ Save App ("Collections") is a personal memory app. Users keep **Collections**, w
 |---|---|---|
 | `SaveApp.AppHost/` | Local orchestrator. Starts every service below. | .NET Aspire 17.0 (net10.0) |
 | `SaveApp.ServiceDefaults/` | Shared `AddServiceDefaults()`: OpenTelemetry (ASP.NET Core, HttpClient, Npgsql, runtime) + health checks, exported to the Aspire dashboard over OTLP. | OpenTelemetry .NET |
-| `CollectionsDB/` | Backend REST API + RAG: the service in `src/` (project/assembly name `CollectionsService`), its unit tests in `tests/`. | ASP.NET Core 10, EF Core + Npgsql + pgvector, OllamaSharp |
+| `CollectionsDB/` | Backend REST API + RAG: the service in `src/` (project/assembly name `CollectionsService`), its unit and integration tests in `tests/`. | ASP.NET Core 10, EF Core + Npgsql + pgvector, OllamaSharp |
 | `SaveAppGateway/` | API gateway: validates the JWT, then proxies `/api/**` to the backend. | Spring Boot 4.1 / Spring Cloud Gateway (WebFlux), Java 25, Gradle |
 | `SaveApp-UI/` | Frontend monorepo: `save-app-web` and `save-app-mobile` apps plus shared libs. | Nx 19, Angular 18, Capacitor 8, Jest |
 | `contracts/` | OpenAPI 3.1 source of truth for every wire shape (`schemas/*.yaml` + `collections-api.yaml`). Each stack uses a library generated from it: `contracts/dotnet` (C#), `contracts/java` (Java), `SaveApp-UI/libs/shared/contracts` (`@save-app/contracts`). No stack hand-writes or derives wire types. See [contracts/README.md](contracts/README.md). | OpenAPI, Redocly lint |
@@ -72,7 +72,7 @@ Pass `--namespace`: the project has no `RootNamespace`, so without it EF names t
 
 Migrations are applied automatically at startup (`db.Database.Migrate()` in `Program.cs`). **There is no production, so the repo keeps one squashed `InitialCreate` and never adds migrations:** on a schema change, regenerate it and reset dev databases. Raw SQL EF can't express (the sync triggers) lives in `Persistence/Sql/*.sql`, never in a migration: every file is embedded and run after `Migrate()` on each startup, so it must stay idempotent (`CREATE OR REPLACE`, `IF NOT EXISTS`).
 
-Unit tests: `dotnet test` from `CollectionsDB/` (the project is `CollectionsDB/tests/`; xUnit + NSubstitute; repositories are substituted and the embedding/Ollama `HttpClient`s run against `Support/FakeHttpHandler`, so no Postgres or Ollama). `InternalsVisibleTo` exposes `internal` members to it. The EF repositories, query filters and SQL triggers have no tests yet: they need a real Postgres.
+Tests: `dotnet test` from `CollectionsDB/` runs both projects in `CollectionsDB/tests/`. `CollectionsService.Tests` (unit, no Docker; `dotnet test tests/CollectionsService.Tests`): repositories are substituted and the embedding/Ollama `HttpClient`s run against `Support/FakeHttpHandler`; `InternalsVisibleTo` exposes `internal` members to it. `CollectionsService.IntegrationTests` (needs Docker and the `postgres-vector:latest` image, or `COLLECTIONS_TEST_POSTGRES_IMAGE`): Testcontainers runs one Postgres with the AppHost's real init script, so tests run as `collections_service`; repositories, query filters, triggers and sync run for real, and `ApiFactory` hosts the real `Program.cs` with fake embeddings (`FakeEmbeddingHandler`, bag-of-words) and a fake Ollama. Tests never reset the DB: each uses fresh user ids. A new repository method, trigger or tenant rule gets an integration test there.
 
 ### Gateway (`SaveAppGateway/`)
 ```bash

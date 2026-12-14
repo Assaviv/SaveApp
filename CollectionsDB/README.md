@@ -7,7 +7,7 @@ The ASP.NET Core 10 backend. It stores users' collections and cards in Postgres,
 | Path | What it is |
 |---|---|
 | `src/` | The service (`CollectionsService.csproj`, assembly `CollectionsService`, namespaces `CollectionsDB.*`) |
-| `tests/` | Unit tests (`CollectionsService.Tests.csproj`) |
+| `tests/` | `CollectionsService.Tests` (unit, no Docker) and `CollectionsService.IntegrationTests` (Testcontainers Postgres) |
 | `CollectionsService.slnx`, `dotnet-tools.json`, `Dockerfile.postgres` | Shared: the solution, the `dotnet-ef` tool manifest, and the pgvector Postgres image |
 
 ## Architecture
@@ -208,21 +208,32 @@ Configuration: `CollectionsDB:ConnectionString`, `Embedding:Endpoint|Model`, and
 
 ## Tests
 
-`tests/` holds the unit tests (xUnit + NSubstitute). They need no Postgres, Ollama or Docker:
-
-- Repositories (`ICollectionsRepository`, `ISyncRepository`) and `ICollectionsService` / `IRagService` are substitutes.
-- `EmbeddingService`, `OllamaCardAnswerService` and `OllamaCardSuggestService` run for real against `tests/Support/FakeHttpHandler`, which records each request; `tests/Support/Ollama` builds Ollama's NDJSON chat stream.
-- Controllers are created directly; `RAGController` writes its SSE stream into a `MemoryStream` body.
-
 ```bash
-dotnet test                  # from CollectionsDB/ (runs CollectionsService.slnx)
+dotnet test                                        # from CollectionsDB/: both projects (needs Docker)
+dotnet test tests/CollectionsService.Tests         # unit tests only: no Docker, ~1 s
 ```
+
+### Unit tests (`tests/CollectionsService.Tests`)
+
+xUnit + NSubstitute; no Postgres, Ollama or Docker. Repositories and `ICollectionsService` / `IRagService` are substitutes; `EmbeddingService` and the two Ollama services run for real against `Support/FakeHttpHandler` (records each request) and `Support/Ollama` (builds Ollama's NDJSON chat stream); controllers are created directly, and `RAGController` writes its SSE stream into a `MemoryStream`.
 
 | Folder | Covers |
 |---|---|
 | `Domain/` | `Card.ToText()` (no base64 for IMAGE/AUDIO), the blank-id Guid, `InboxId` (checked against Python's `uuid5`) |
-| `Application/` | `SyncService` paging (version-order merge, `hasMore`, watermark, reset, inbox on `since=0`), `CollectionsService` (Kind never from the client, inbox can't be deleted, card saved when embedding fails) |
+| `Application/` | `SyncService` paging logic, `CollectionsService` (Kind never from the client, inbox can't be deleted, card saved when embedding fails) |
 | `Api/` | Controllers' status codes and validation, the RAG SSE stream (event order, AUDIO `src` dropped, `error` event, quiet client abort), mappers, `CurrentUser` / `X-Profile` |
 | `Services/` | Embedding request shape and prefixes, LLM prompts and request options, `Clean`, `TextLimits`, options validators |
 
-Not covered here: `EfCollectionsRepository`, `EfSyncRepository`, the tenant query filters and the SQL triggers. They depend on Postgres (pgvector, triggers, `REPEATABLE READ`), so they need integration tests against a real database.
+### Integration tests (`tests/CollectionsService.IntegrationTests`)
+
+Testcontainers starts one Postgres for the run, set up like the AppHost's: the `postgres-vector:latest` image (build it as in [SaveApp.AppHost](../SaveApp.AppHost/README.md); override with `COLLECTIONS_TEST_POSTGRES_IMAGE`) and the AppHost's own `Postgres/init/10-collections.sh`, so the service runs as the least-privilege `collections_service` role. `Support/PostgresFixture` applies the migrations and `Persistence/Sql/*.sql` as that role, like `Program.cs`. The database is never reset between tests: each test uses fresh user ids, and the tenant query filters keep them apart. Embeddings come from `Support/FakeEmbeddingHandler`, a deterministic bag-of-words vector (768 dims), so texts sharing words are close and texts sharing none are at cosine distance 1.
+
+| Folder | Covers |
+|---|---|
+| `Persistence/SchemaTests` | The service role (not superuser, can't write outside its schema), tables only in `collections`, no pending migration, idempotent SQL scripts and their triggers |
+| `Persistence/TenancyTests` | Owner stamping and the query filters: another user can't read, change, move, delete or add to a user's data, nor reach their embeddings in search |
+| `Persistence/CollectionsRepositoryTests` | Idempotent creates, `(Rank, Id)` byte order (`COLLATE "C"`), update keeps rank, move keeps id and embedding, cascades, one inbox per user, pgvector search (nearest first, ≤ 0.5, top 3) |
+| `Persistence/SyncVersioningTests` | Per-user version counter from the triggers (`ExecuteUpdate`/`ExecuteDelete` included), tombstones (cascaded cards too), reset vs delta, paging through `SyncService`, inbox on `since=0`, purge and `purged_before` forcing a reset |
+| `Api/ApiTests` | The real `Program.cs` through `WebApplicationFactory` (`Support/ApiFactory`, fake embeddings and Ollama, background jobs removed): first sync, create → delta → delete round trip, enums as names, move, 404 for another user, inbox delete, RAG search over SSE |
+
+If Testcontainers fails to pull `testcontainers/ryuk` with "unauthorized", your Docker config holds stale Docker Hub credentials: `docker login` again, or `docker pull testcontainers/ryuk:0.14.0` once with the CLI.
