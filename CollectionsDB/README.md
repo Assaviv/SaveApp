@@ -213,6 +213,8 @@ dotnet test                                        # from CollectionsDB/: both p
 dotnet test tests/CollectionsService.Tests         # unit tests only: no Docker, ~1 s
 ```
 
+CI: [`.github/workflows/collections-tests.yml`](../.github/workflows/collections-tests.yml) runs both projects as separate jobs on every PR and push to `main` that touches `CollectionsDB/`, `contracts/`, `SaveApp.ServiceDefaults/` or the AppHost's Postgres init script. The integration job builds `postgres-vector` from `Dockerfile.postgres` (layers cached in the GitHub Actions cache) before running the tests.
+
 ### Unit tests (`tests/CollectionsService.Tests`)
 
 xUnit + NSubstitute; no Postgres, Ollama or Docker. Repositories and `ICollectionsService` / `IRagService` are substitutes; `EmbeddingService` and the two Ollama services run for real against `Support/FakeHttpHandler` (records each request) and `Support/Ollama` (builds Ollama's NDJSON chat stream); controllers are created directly, and `RAGController` writes its SSE stream into a `MemoryStream`.

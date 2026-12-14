@@ -1,0 +1,92 @@
+# Unit and integration tests of the backend (CollectionsDB/). See CollectionsDB/README.md#tests.
+name: CollectionsService tests
+
+on:
+  pull_request:
+    paths: &paths
+      - CollectionsDB/**
+      - contracts/**                         # generated wire models
+      - SaveApp.ServiceDefaults/**
+      - SaveApp.AppHost/Postgres/init/**     # the integration tests run the real init script
+      - .github/workflows/collections-tests.yml
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('CollectionsDB/**/*.csproj', 'contracts/dotnet/*.csproj', 'SaveApp.ServiceDefaults/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Test
+        run: dotnet test CollectionsDB/tests/CollectionsService.Tests --logger trx --results-directory TestResults
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: unit-test-results
+          path: TestResults
+
+  integration:
+    name: Integration tests (Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('CollectionsDB/**/*.csproj', 'contracts/dotnet/*.csproj', 'SaveApp.ServiceDefaults/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      # The same pgvector image the AppHost uses. Compiling pgvector takes a few minutes, so layers are cached.
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build postgres-vector image
+        uses: docker/build-push-action@v7
+        with:
+          context: CollectionsDB
+          file: CollectionsDB/Dockerfile.postgres
+          tags: postgres-vector:latest
+          load: true
+          cache-from: type=gha,scope=postgres-vector
+          cache-to: type=gha,scope=postgres-vector,mode=max
+
+      - name: Test
+        run: dotnet test CollectionsDB/tests/CollectionsService.IntegrationTests --logger trx --results-directory TestResults
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: integration-test-results
+          path: TestResults
