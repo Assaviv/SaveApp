@@ -34,6 +34,9 @@ flowchart LR
 This is the environment which we run the local development using Aspire .NET
 <img width="1364" height="725" alt="image" src="https://github.com/user-attachments/assets/c590150c-134c-4507-83e9-dc24ba6a3b34" />
 
+## CI
+One GitHub Actions check, **Verify** ([`.github/workflows/verify.yml`](.github/workflows/verify.yml)), runs only what a change touches: `nx affected` lint/test/build for the UI, the .NET unit and integration tests for the backend, and the Gradle tests for the gateway.
+
 ## ARCHITECTURE
 This is the architecture auto built using Aspire .NET
 <img width="1367" height="730" alt="image" src="https://github.com/user-attachments/assets/21827dfb-5f65-4da9-a3f0-b7c6fef3d3af" />
