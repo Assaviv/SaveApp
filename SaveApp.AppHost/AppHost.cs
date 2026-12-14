@@ -44,7 +44,7 @@ var answerModel = ollama.AddModel(answerModelName);
 
 
 // BACKEND: collections-service
-var server = builder.AddDotnetProject("collections-service", "../CollectionsDB/CollectionsService.csproj")
+var server = builder.AddDotnetProject("collections-service", "../CollectionsDB/src/CollectionsService.csproj")
     // Unproxied: Aspire's proxy doesn't pass a client abort on, so a dropped suggestion kept Ollama busy.
     .WithEndpoint("http", e => e.IsProxied = false)
     .WithEnvironment("CollectionsDB__ConnectionString", collectionsServiceConnection)

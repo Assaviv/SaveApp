@@ -2,6 +2,14 @@
 
 The ASP.NET Core 10 backend. It stores users' collections and cards in Postgres, embeds each card with pgvector, and answers chat questions with RAG through a local Ollama model.
 
+## Layout
+
+| Path | What it is |
+|---|---|
+| `src/` | The service (`CollectionsService.csproj`, assembly `CollectionsService`, namespaces `CollectionsDB.*`) |
+| `tests/` | Unit tests (`CollectionsService.Tests.csproj`) |
+| `CollectionsService.slnx`, `dotnet-tools.json`, `Dockerfile.postgres` | Shared: the solution, the `dotnet-ef` tool manifest, and the pgvector Postgres image |
+
 ## Architecture
 
 ```mermaid
@@ -174,6 +182,8 @@ Calling the API directly needs an `X-Profile: {"id":"…","name":"…"}` header.
 
 ## Run
 
+From `src/`:
+
 ```bash
 dotnet run                     # Swagger UI at /swagger (Development): it serves contracts/collections-api.yaml itself
 dotnet tool restore && dotnet ef migrations remove && dotnet ef migrations add InitialCreate -o Persistence/Migrations --namespace CollectionsDB.Persistence.Migrations
@@ -195,3 +205,24 @@ Configuration: `CollectionsDB:ConnectionString`, `Embedding:Endpoint|Model`, and
 | `Suggest` | `SuggestOptions` | `Ollama:*` (timeout 30 s), `MaxValueChars` (1000), `MaxKeyChars` (100), `MaxTitleChars` (100), `MaxDescriptionChars` (300), `MaxExamples` (3), `MaxExampleChars` (200) |
 
 `Ollama:*` is the shared `OllamaChatOptions` type: `Endpoint`, `Model`, `ContextTokens` (4096), `KeepAlive` (`-1m`), `Timeout`. The two services never reference each other, so either can point at its own Ollama server. On one shared server, keep `Model`, `ContextTokens` and `KeepAlive` equal, or Ollama reloads the model between them; the AppHost sets both sections' `Endpoint` and `Model` from the same values, and the other keys keep their equal defaults. `appsettings.json` holds only `Endpoint` and `Model`; every other key falls back to the defaults above. Aspire sets these as environment variables (`Answer__Ollama__Endpoint`, …).
+
+## Tests
+
+`tests/` holds the unit tests (xUnit + NSubstitute). They need no Postgres, Ollama or Docker:
+
+- Repositories (`ICollectionsRepository`, `ISyncRepository`) and `ICollectionsService` / `IRagService` are substitutes.
+- `EmbeddingService`, `OllamaCardAnswerService` and `OllamaCardSuggestService` run for real against `tests/Support/FakeHttpHandler`, which records each request; `tests/Support/Ollama` builds Ollama's NDJSON chat stream.
+- Controllers are created directly; `RAGController` writes its SSE stream into a `MemoryStream` body.
+
+```bash
+dotnet test                  # from CollectionsDB/ (runs CollectionsService.slnx)
+```
+
+| Folder | Covers |
+|---|---|
+| `Domain/` | `Card.ToText()` (no base64 for IMAGE/AUDIO), the blank-id Guid, `InboxId` (checked against Python's `uuid5`) |
+| `Application/` | `SyncService` paging (version-order merge, `hasMore`, watermark, reset, inbox on `since=0`), `CollectionsService` (Kind never from the client, inbox can't be deleted, card saved when embedding fails) |
+| `Api/` | Controllers' status codes and validation, the RAG SSE stream (event order, AUDIO `src` dropped, `error` event, quiet client abort), mappers, `CurrentUser` / `X-Profile` |
+| `Services/` | Embedding request shape and prefixes, LLM prompts and request options, `Clean`, `TextLimits`, options validators |
+
+Not covered here: `EfCollectionsRepository`, `EfSyncRepository`, the tenant query filters and the SQL triggers. They depend on Postgres (pgvector, triggers, `REPEATABLE READ`), so they need integration tests against a real database.

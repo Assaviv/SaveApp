@@ -8,7 +8,7 @@ Save App ("Collections") is a personal memory app. Users keep **Collections**, w
 |---|---|---|
 | `SaveApp.AppHost/` | Local orchestrator. Starts every service below. | .NET Aspire 17.0 (net10.0) |
 | `SaveApp.ServiceDefaults/` | Shared `AddServiceDefaults()`: OpenTelemetry (ASP.NET Core, HttpClient, Npgsql, runtime) + health checks, exported to the Aspire dashboard over OTLP. | OpenTelemetry .NET |
-| `CollectionsDB/` | Backend REST API + RAG. Project/assembly name is `CollectionsService`. | ASP.NET Core 10, EF Core + Npgsql + pgvector, OllamaSharp |
+| `CollectionsDB/` | Backend REST API + RAG: the service in `src/` (project/assembly name `CollectionsService`), its unit tests in `tests/`. | ASP.NET Core 10, EF Core + Npgsql + pgvector, OllamaSharp |
 | `SaveAppGateway/` | API gateway: validates the JWT, then proxies `/api/**` to the backend. | Spring Boot 4.1 / Spring Cloud Gateway (WebFlux), Java 25, Gradle |
 | `SaveApp-UI/` | Frontend monorepo: `save-app-web` and `save-app-mobile` apps plus shared libs. | Nx 19, Angular 18, Capacitor 8, Jest |
 | `contracts/` | OpenAPI 3.1 source of truth for every wire shape (`schemas/*.yaml` + `collections-api.yaml`). Each stack uses a library generated from it: `contracts/dotnet` (C#), `contracts/java` (Java), `SaveApp-UI/libs/shared/contracts` (`@save-app/contracts`). No stack hand-writes or derives wire types. See [contracts/README.md](contracts/README.md). | OpenAPI, Redocly lint |
@@ -16,7 +16,7 @@ Save App ("Collections") is a personal memory app. Users keep **Collections**, w
 | `CollectionsArchitecture/` | draw.io architecture diagram | |
 | `.agents/skills/` | Aspire agent skills (aspire, aspireify, aspire-deployment, …) | |
 
-`Collections.slnx` contains the three .NET projects. The real JS workspace is `SaveApp-UI/` (it also holds `@aparajita/capacitor-secure-storage`, used by the mobile `AuthService`).
+`Collections.slnx` contains the .NET projects (the backend and its tests under a `CollectionsDB` folder). The real JS workspace is `SaveApp-UI/` (it also holds `@aparajita/capacitor-secure-storage`, used by the mobile `AuthService`).
 
 ## Request flow
 
@@ -60,7 +60,8 @@ AppHost config (`SaveApp.AppHost/appsettings.json` → `App`): `AuthenticationEn
 
 ## Commands
 
-### Backend (`CollectionsDB/`)
+### Backend (`CollectionsDB/src/`)
+Run these from `CollectionsDB/src/` (the tool manifest one level up is still found):
 ```bash
 dotnet build
 dotnet run                                   # Swagger UI at /swagger in Development (serves contracts/collections-api.yaml)
@@ -69,7 +70,9 @@ dotnet ef migrations remove && dotnet ef migrations add InitialCreate -o Persist
 ```
 Pass `--namespace`: the project has no `RootNamespace`, so without it EF names the new files `CollectionsService.Persistence.Migrations` instead of `CollectionsDB.…`.
 
-Migrations are applied automatically at startup (`db.Database.Migrate()` in `Program.cs`). **There is no production, so the repo keeps one squashed `InitialCreate` and never adds migrations:** on a schema change, regenerate it and reset dev databases. Raw SQL EF can't express (the sync triggers) lives in `Persistence/Sql/*.sql`, never in a migration: every file is embedded and run after `Migrate()` on each startup, so it must stay idempotent (`CREATE OR REPLACE`, `IF NOT EXISTS`). There is no .NET test project.
+Migrations are applied automatically at startup (`db.Database.Migrate()` in `Program.cs`). **There is no production, so the repo keeps one squashed `InitialCreate` and never adds migrations:** on a schema change, regenerate it and reset dev databases. Raw SQL EF can't express (the sync triggers) lives in `Persistence/Sql/*.sql`, never in a migration: every file is embedded and run after `Migrate()` on each startup, so it must stay idempotent (`CREATE OR REPLACE`, `IF NOT EXISTS`).
+
+Unit tests: `dotnet test` from `CollectionsDB/` (the project is `CollectionsDB/tests/`; xUnit + NSubstitute; repositories are substituted and the embedding/Ollama `HttpClient`s run against `Support/FakeHttpHandler`, so no Postgres or Ollama). `InternalsVisibleTo` exposes `internal` members to it. The EF repositories, query filters and SQL triggers have no tests yet: they need a real Postgres.
 
 ### Gateway (`SaveAppGateway/`)
 ```bash
@@ -92,7 +95,7 @@ Nx projects: `save-app-web`, `save-app-mobile`, `data-access`, `feature-cards`, 
 
 Formatting: Prettier with `singleQuote: true`.
 
-## Backend structure (`CollectionsDB/`)
+## Backend structure (`CollectionsDB/src/`)
 
 Layered, namespace `CollectionsDB.*`:
 - `Api/Controllers`: `CollectionsController` (`api/Collections`) and `RAGController` (`api/RAG`).
@@ -135,12 +138,12 @@ API notes:
 - **Open bug (planned for a separate PR): switching users on one device mixes their data.** Logout clears only the Keycloak tokens. The Dexie DB (`CollectionsUI`) and its outbox aren't tied to a user and are never cleared. If user A signs out and user B signs in, A's queued changes, including items shared while signed out (they land in A's local inbox), are uploaded with B's token. Cards for A's collections are silently dropped: `CreateCardAsync` no-ops on a collection B can't see but still returns 201. A's offline-created collections are created in B's account. B can also briefly see A's local data before the first sync. Planned fix: on logout, upload the outbox while the token is still valid, then clear Dexie. On login, clear local data if the token's `sub` differs from the stored collections' `userId`. Clearing must include `meta.watermark`, or the next user's first pull is a delta from A's version instead of a reset. Decide whether logout with unsynced changes should warn or discard. Same-user sign-out/sign-in works correctly.
 
 - **Init scripts don't rerun.** Roles, schemas and grants come only from `Postgres/init` on a fresh volume. A DB created before it has its tables in `public` and no `collections_service` role, so the service can't log in: reset the volume. Running the service against a bare DB as a superuser still works (EF creates the `collections` schema), but then there is no `collections_service` role. `collections_service` can't create schemas or anything in `public`; like every role it can still create temp tables (Postgres's default `TEMP` for `PUBLIC`).
-- **The version/tombstone triggers are invisible to EF.** They live in `CollectionsDB/Persistence/Sql/sync_versioning.sql` (run after `Migrate()` at every startup, under an advisory lock), so EF model changes never touch them and they fire for `ExecuteUpdate`/`ExecuteDelete` and raw SQL too. Give any new versioned table the same triggers there.
+- **The version/tombstone triggers are invisible to EF.** They live in `CollectionsDB/src/Persistence/Sql/sync_versioning.sql` (run after `Migrate()` at every startup, under an advisory lock), so EF model changes never touch them and they fire for `ExecuteUpdate`/`ExecuteDelete` and raw SQL too. Give any new versioned table the same triggers there.
 - Card order is `Card.rank`; both stores and the server sort by `(rank, id)` in code unit order. If neighbours tie (two devices appended at once) or lack a rank, `reorderCards` re-ranks the whole list.
 - The `save-app-web` `test` target points at `apps/collections-mobile/jest.config.ts`, which doesn't exist. Use the per-lib test targets.
 - `nx.json` uses the `nx-cloud` runner and contains an access token.
 - CORS origins are defined in two places in the gateway (`spring.cloud.gateway…globalcors` and `app.cors.allowed-origins`), plus the Keycloak realm's redirect URIs. Update all of them when you add a frontend origin.
-- `CollectionsDB/appsettings.json` defaults point the embeddings at Docker Model Runner (`localhost:12434`) and both LLM sections at a local Ollama (`localhost:11434`). Under Aspire, env vars override them to point at the Ollama container.
+- `CollectionsDB/src/appsettings.json` defaults point the embeddings at Docker Model Runner (`localhost:12434`) and both LLM sections at a local Ollama (`localhost:11434`). Under Aspire, env vars override them to point at the Ollama container.
 
 ## Documentation rule
 
