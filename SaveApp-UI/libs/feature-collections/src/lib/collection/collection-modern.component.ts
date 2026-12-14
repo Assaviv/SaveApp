@@ -8,7 +8,7 @@ import {
 } from '@angular/animations';
 import { CollectionMetadataResponse } from '@save-app/contracts';
 import { Visibility } from '@save-app/models';
-import { CollectionSelection } from '@save-app/feature-collections';
+import { CollectionSelection } from '../collection-selection.service';
 import { CollectionsFacade } from '@save-app/data-access';
 import { NgStyle } from '@angular/common';
 import { CardControlsComponent } from '@save-app/ui';

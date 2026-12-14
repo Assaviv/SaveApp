@@ -11,7 +11,7 @@ import { CollectionSelection } from '@save-app/feature-collections';
   styleUrl: './mobile-collection-create-form.component.scss',
 })
 export class MobileCollectionCreateFormComponent {
-  @Output() close = new EventEmitter<void>();
+  @Output() closed = new EventEmitter<void>();
   @Output() created = new EventEmitter<void>();
   private readonly facade = inject(CollectionsFacade);
   private readonly selection = inject(CollectionSelection);

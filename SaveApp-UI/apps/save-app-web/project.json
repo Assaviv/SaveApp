@@ -52,19 +52,23 @@
           "optimization": false,
           "extractLicenses": false,
           "sourceMap": true,
-          "fileReplacements": [{
-            "replace": "apps/save-app-web/src/environments/environment.ts",
-            "with": "apps/save-app-web/src/environments/environment.local.ts"
-          }]
+          "fileReplacements": [
+            {
+              "replace": "apps/save-app-web/src/environments/environment.ts",
+              "with": "apps/save-app-web/src/environments/environment.local.ts"
+            }
+          ]
         },
         "aspire": {
           "optimization": false,
           "extractLicenses": false,
           "sourceMap": true,
-          "fileReplacements": [{
-            "replace": "apps/save-app-web/src/environments/environment.ts",
-            "with": "apps/save-app-web/src/environments/environment.aspire.ts"
-          }]
+          "fileReplacements": [
+            {
+              "replace": "apps/save-app-web/src/environments/environment.ts",
+              "with": "apps/save-app-web/src/environments/environment.aspire.ts"
+            }
+          ]
         }
       },
       "defaultConfiguration": "production"
@@ -99,14 +103,17 @@
       "executor": "@nx/linter:eslint",
       "outputs": ["{options.outputFile}"],
       "options": {
-        "lintFilePatterns": ["./src/**/*.ts", "./src/**/*.html"]
+        "lintFilePatterns": [
+          "{projectRoot}/src/**/*.ts",
+          "{projectRoot}/src/**/*.html"
+        ]
       }
     },
     "test": {
       "executor": "@nx/jest:jest",
       "outputs": ["{workspaceRoot}/coverage/{projectName}"],
       "options": {
-        "jestConfig": "apps/collections-mobile/jest.config.ts",
+        "jestConfig": "apps/save-app-web/jest.config.ts",
         "passWithNoTests": true
       },
       "configurations": {

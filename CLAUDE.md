@@ -89,6 +89,7 @@ npx nx serve save-app-mobile
 npx nx test <project>                        # e.g. data-access, feature-cards, ui
 npx nx test <project> --testFile=<file.spec.ts>
 npx nx lint <project>
+NX_NO_CLOUD=true npx nx run-many -t lint test build   # everything; all targets pass, keep it that way
 npx nx build save-app-mobile && npx cap sync android   # run cap from apps/save-app-mobile
 ```
 Nx projects: `save-app-web`, `save-app-mobile`, `data-access`, `feature-cards`, `feature-chat`, `feature-collections`, `feature-inputs`, `feature-security`, `feature-settings`, `ui`, `contracts`. `contracts` (`libs/shared/contracts`, `@save-app/contracts`) holds only `api.generated.ts`, written by `openapi-typescript` from `contracts/collections-api.yaml` and not committed: `npm install` (postinstall) and every Nx `build`/`test`/`lint`/`serve` (`dependsOn` its `generate` target) regenerate it. `libs/shared/models` (`@save-app/models`) keeps only UI types and is only a tsconfig path alias with no `project.json`. `libs/shared/assets` holds the WebP images (`bookmark.webp`, `icons/*.webp`) shared by both apps: each app's build copies it to the site root next to its own `public/`. Add images there as `.webp`, not to an app's `public/`.
@@ -140,7 +141,6 @@ API notes:
 - **Init scripts don't rerun.** Roles, schemas and grants come only from `Postgres/init` on a fresh volume. A DB created before it has its tables in `public` and no `collections_service` role, so the service can't log in: reset the volume. Running the service against a bare DB as a superuser still works (EF creates the `collections` schema), but then there is no `collections_service` role. `collections_service` can't create schemas or anything in `public`; like every role it can still create temp tables (Postgres's default `TEMP` for `PUBLIC`).
 - **The version/tombstone triggers are invisible to EF.** They live in `CollectionsDB/src/Persistence/Sql/sync_versioning.sql` (run after `Migrate()` at every startup, under an advisory lock), so EF model changes never touch them and they fire for `ExecuteUpdate`/`ExecuteDelete` and raw SQL too. Give any new versioned table the same triggers there.
 - Card order is `Card.rank`; both stores and the server sort by `(rank, id)` in code unit order. If neighbours tie (two devices appended at once) or lack a rank, `reorderCards` re-ranks the whole list.
-- The `save-app-web` `test` target points at `apps/collections-mobile/jest.config.ts`, which doesn't exist. Use the per-lib test targets.
 - `nx.json` uses the `nx-cloud` runner and contains an access token.
 - CORS origins are defined in two places in the gateway (`spring.cloud.gateway…globalcors` and `app.cors.allowed-origins`), plus the Keycloak realm's redirect URIs. Update all of them when you add a frontend origin.
 - `CollectionsDB/src/appsettings.json` defaults point the embeddings at Docker Model Runner (`localhost:12434`) and both LLM sections at a local Ollama (`localhost:11434`). Under Aspire, env vars override them to point at the Ollama container.

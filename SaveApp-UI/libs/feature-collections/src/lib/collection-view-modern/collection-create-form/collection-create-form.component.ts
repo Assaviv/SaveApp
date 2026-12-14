@@ -1,7 +1,7 @@
 import { Component, EventEmitter, inject, Output } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CollectionsFacade } from '@save-app/data-access';
-import { CollectionSelection } from '@save-app/feature-collections';
+import { CollectionSelection } from '../../collection-selection.service';
 
 @Component({
   selector: 'save-app-collection-create-form',
@@ -11,7 +11,7 @@ import { CollectionSelection } from '@save-app/feature-collections';
   styleUrl: './collection-create-form.component.scss',
 })
 export class CollectionCreateFormComponent {
-  @Output() close = new EventEmitter<void>();
+  @Output() closed = new EventEmitter<void>();
   @Output() created = new EventEmitter<void>();
   
   private readonly facade = inject(CollectionsFacade);

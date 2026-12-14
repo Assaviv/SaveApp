@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { CollectionsFacade } from '@save-app/data-access';
-import { CollectionSelection } from '@save-app/feature-collections';
+import { AuthService } from '@save-app/feature-security';
+import { CollectionSelection } from '../collection-selection.service';
 import { CollectionKind, CollectionMetadataResponse } from '@save-app/contracts';
 import { firstValueFrom, of } from 'rxjs';
 import { CollectionViewModernComponent } from './collections-view-modern.component';
@@ -20,6 +21,7 @@ describe('CollectionViewModernComponent', () => {
     TestBed.configureTestingModule({ imports: [CollectionViewModernComponent], providers: [
       { provide: CollectionsFacade, useValue: facade },
       { provide: CollectionSelection, useValue: selection },
+      { provide: AuthService, useValue: {} },
     ] });
     component = TestBed.createComponent(CollectionViewModernComponent).componentInstance;
     component.collections = of(collections);
