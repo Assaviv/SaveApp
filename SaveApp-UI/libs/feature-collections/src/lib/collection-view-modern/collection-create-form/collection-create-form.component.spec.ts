@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { CollectionsFacade } from '@save-app/data-access';
-import { CollectionSelection } from '@save-app/feature-collections';
+import { CollectionSelection } from '../../collection-selection.service';
 import { CollectionCreateFormComponent } from './collection-create-form.component';
 
 describe('CollectionCreateFormComponent', () => {

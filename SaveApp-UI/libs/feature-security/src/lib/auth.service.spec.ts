@@ -24,13 +24,13 @@ describe('AuthService', () => {
     TestBed.resetTestingModule();
   });
 
-  it('initializes Keycloak with login required and PKCE when enabled', async () => {
+  it('initializes Keycloak with check-sso and PKCE when enabled', async () => {
     const init = jest.spyOn(Keycloak.prototype, 'init').mockResolvedValue(true);
     createService();
 
     await expect(service.init()).resolves.toBe(true);
     expect(init).toHaveBeenCalledWith({
-      onLoad: 'login-required',
+      onLoad: 'check-sso',
       pkceMethod: 'S256',
       checkLoginIframe: false,
     });
@@ -53,15 +53,17 @@ describe('AuthService', () => {
     expect(updateToken).toHaveBeenCalledWith(30);
   });
 
-  it('starts login when token refresh fails, then returns the current token', async () => {
+  it('signs out without starting a login when token refresh fails', async () => {
     const updateToken = jest.spyOn(Keycloak.prototype, 'updateToken').mockRejectedValue(new Error('expired'));
     const login = jest.spyOn(Keycloak.prototype, 'login').mockResolvedValue(undefined);
     createService();
-    (service as unknown as { keycloak: Keycloak }).keycloak.token = 'new-token';
+    service.authenticated.set(true);
+    (service as unknown as { keycloak: Keycloak }).keycloak.token = 'stale-token';
 
-    await expect(service.getToken()).resolves.toBe('new-token');
+    await expect(service.getToken()).resolves.toBeUndefined();
     expect(updateToken).toHaveBeenCalledWith(30);
-    expect(login).toHaveBeenCalled();
+    expect(login).not.toHaveBeenCalled();
+    expect(service.authenticated()).toBe(false);
   });
 
   it('uses developer identity and avoids Keycloak calls when disabled', async () => {

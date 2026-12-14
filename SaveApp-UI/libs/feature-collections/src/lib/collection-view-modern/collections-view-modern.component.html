@@ -14,7 +14,7 @@
 
     <save-app-collection-create-form
       *ngIf="showCreateForm || collections.length === 0"
-      (close)="showCreateForm = false"
+      (closed)="showCreateForm = false"
       (created)="showCreateForm = false"
     ></save-app-collection-create-form>
 

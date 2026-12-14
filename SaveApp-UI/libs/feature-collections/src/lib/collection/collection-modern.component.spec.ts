@@ -1,6 +1,6 @@
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { CollectionsFacade } from '@save-app/data-access';
-import { CollectionSelection } from '@save-app/feature-collections';
+import { CollectionSelection } from '../collection-selection.service';
 import { CollectionKind, CollectionMetadataResponse } from '@save-app/contracts';
 import { CollectionModernComponent } from './collection-modern.component';
 

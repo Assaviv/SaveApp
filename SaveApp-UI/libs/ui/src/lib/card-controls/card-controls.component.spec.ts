@@ -30,13 +30,14 @@ describe('CardControlsComponent', () => {
   });
 
   it.each([
-    ['edit', '.control .btn:first-child', 'edited'],
-    ['tool box', '.control .btn:nth-child(2)', 'toolBoxToggled'],
-    ['delete', '.control .btn:nth-child(3)', 'deleted'],
-  ])('emits when the %s control is clicked', (_name, selector, output) => {
+    ['edit', 0, 'edited'],
+    ['tool box', 1, 'toolBoxToggled'],
+    ['delete', 2, 'deleted'],
+  ])('emits when the %s control is clicked', (_name, index, output) => {
     const emitted = jest.fn();
     component[output as 'edited' | 'toolBoxToggled' | 'deleted'].subscribe(emitted);
-    fixture.nativeElement.querySelector(selector).click();
+    // The sync-status dot precedes the buttons, so pick buttons by index, not :nth-child.
+    fixture.nativeElement.querySelectorAll('.control .btn')[index].click();
 
     expect(emitted).toHaveBeenCalledTimes(1);
   });

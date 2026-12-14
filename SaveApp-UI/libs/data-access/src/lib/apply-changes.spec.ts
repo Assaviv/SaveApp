@@ -15,7 +15,8 @@ globalThis.structuredClone ??= <T>(value: T): T => deserialize(serialize(value))
 
 const card = (id: string, rank: string, version: number, key = id, collectionId = 'c1'): CardResponse =>
   ({ id, collectionId, key, value: null, cardType: CardType.SUBJECT, isFavorite: false, isArchived: false, rank, version });
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const SETTLE_STEP_MS = 20;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** A stored card row: the server's card, in `collectionId`. */
 const row = (collectionId: string, c: CardResponse): CardResponse => ({ ...c, collectionId });
 const meta = (id: string, version: number, title = id, ordinal = 0): CollectionMetadataResponse =>
@@ -231,6 +232,16 @@ describe('DexieCollectionsDB sync', () => {
   let active: BehaviorSubject<boolean>;
   let triggers: Subject<void>;
   const loaded = async () => (await db.collections.get('c1'))?.cardsLoaded;
+  /**
+   * Waits until the background sync pass (and, unless `loads` is false, the card loads it starts) has finished.
+   * A fixed delay was flaky: on a busy machine the pass outlasted it.
+   */
+  const settle = async ({ loads = true } = {}) => {
+    const s = store as unknown as { syncInProgress: boolean; syncRequested: boolean; loading: Set<string> };
+    const busy = () => s.syncInProgress || s.syncRequested || (loads && s.loading.size > 0);
+    const deadline = Date.now() + 2000;
+    do await sleep(SETTLE_STEP_MS); while (busy() && Date.now() < deadline);
+  };
 
   beforeEach(async () => {
     db = new CollectionsDexie('test', { indexedDB: new IDBFactory(), IDBKeyRange });
@@ -325,10 +336,10 @@ describe('DexieCollectionsDB sync', () => {
     const response = new Subject<CollectionResponse>();
     remote.collection.mockReturnValue(response);
     const load = store.loadCards('c1');
-    await settle();
+    await settle({ loads: false }); // the load stays in flight until `response` emits
     remote.changes.mockReturnValue(of(page({ version: 9, cards: [changed('c1', card('a', 'a0', 9, 'from delta'))] })));
     await store.syncNow();
-    await settle();
+    await settle({ loads: false });
     response.next({ ...meta('c1', 1), cards: [card('a', 'a0', 5, 'older load'), card('b', 'a1', 4)] });
     response.complete();
     await load;

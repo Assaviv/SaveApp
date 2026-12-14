@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { CardResponse, CardType } from '@save-app/contracts';
+import { CollectionsFacade } from '@save-app/data-access';
+import { of } from 'rxjs';
 import { CardActions } from '../../card-actions';
 import { CardBuilderComponent } from './card-builder-component';
 
@@ -13,7 +15,12 @@ describe('CardBuilderComponent', () => {
 
   beforeEach(() => {
     actions = { update: jest.fn(), remove: jest.fn() };
-    TestBed.configureTestingModule({ providers: [{ provide: CardActions, useValue: actions }] });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CardActions, useValue: actions },
+        { provide: CollectionsFacade, useValue: { cardSynced$: () => of(true) } },
+      ],
+    });
     component = TestBed.runInInjectionContext(() => new CardBuilderComponent());
     component.card = { ...card };
   });

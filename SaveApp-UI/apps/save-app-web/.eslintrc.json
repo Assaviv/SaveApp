@@ -20,7 +20,7 @@
           "error",
           {
             "type": "element",
-            "prefix": "save-app-web",
+            "prefix": "save-app",
             "style": "kebab-case"
           }
         ]

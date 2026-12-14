@@ -4,7 +4,7 @@
       <save-app-mobile-collection-create-form
         *ngIf="createFormOpen || collections.length === 0"
         class="create-tile"
-        (close)="closeCreate()"
+        (closed)="closeCreate()"
         (created)="closeCreate()"
       />
       <save-app-mobile-collection
