@@ -84,6 +84,48 @@ public class AnalyticsTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Fields_GroupNumberedKeys_ByTheirPrefix()
+    {
+        var client = Client(Data.NewUser());
+        var id = await CreateCollectionAsync(client, "Diary");
+        foreach (var part in new[] { "Yesterday part 1", "Yesterday part 2", "yesterday part 3" })
+            await CreateCardAsync(client, id, CardType.STORY, part, $"What happened in {part}");
+        foreach (var (key, animal) in new[] { ("Pet 1", "dog"), ("Pet #2", "cat"), ("Pet-3", "dog"), ("Pet (4)", "dog") })
+            await CreateCardAsync(client, id, CardType.KEY_VALUE, key, animal);
+        foreach (var _ in Enumerable.Range(0, 3))
+            await CreateCardAsync(client, id, CardType.KEY_VALUE, "2024", "a year");
+
+        var detected = (await OverviewAsync(client, id)).Fields;
+        var fields = detected.ToDictionary(f => f.Key);
+
+        Assert.Equal(["Pet", "2024", "Yesterday part"], detected.Select(f => f.Key)); // most cards first, then by name
+        Assert.Equal(3, fields["Yesterday part"].Count);
+        var pet = fields["Pet"];
+        Assert.Equal((4, FieldKind.CATEGORICAL), (pet.Count, pet.Kind));
+        Assert.Equal([("dog", 3), ("cat", 1)], pet.Values!.Select(v => (v.Value, v.Count)));
+        Assert.Equal(3, fields["2024"].Count); // a key that is only a number stays whole
+    }
+
+    [Fact]
+    public async Task Fields_GroupNumberKeys_SharingTheirFirstOrLastWords()
+    {
+        var client = Client(Data.NewUser());
+        var id = await CreateCollectionAsync(client, "School");
+        foreach (var (key, grade) in new[] { ("Grades in math", "100"), ("Grades in English", "89"), ("Grades in history", "76") })
+            await CreateCardAsync(client, id, CardType.KEY_VALUE, key, grade);
+        foreach (var (key, grade) in new[] { ("Math grade", 90), ("English grade", 80), ("Art grade", 70) })
+            await CreateCardAsync(client, id, CardType.KEY_VALUE, key, grade); // JSON numbers this time
+        foreach (var (key, name) in new[] { ("Best movie", "Alien"), ("Best book", "Dune"), ("Best song", "Hey") })
+            await CreateCardAsync(client, id, CardType.KEY_VALUE, key, name);
+
+        var fields = (await OverviewAsync(client, id)).Fields.ToDictionary(f => f.Key);
+
+        Assert.Equal(["Grades in …", "… grade"], fields.Keys.Order(StringComparer.Ordinal)); // "Best …" has text values, so no group
+        Assert.Equal([("math", 100), ("English", 89), ("history", 76)], fields["Grades in …"].Items!.Select(i => (i.Label, i.Value)));
+        Assert.Equal(80, fields["… grade"].Numeric!.Avg);
+    }
+
+    [Fact]
     public async Task Scope_LimitsEverySection_ToThatCollection()
     {
         var client = Client(Data.NewUser());

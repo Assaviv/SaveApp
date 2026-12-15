@@ -49,12 +49,13 @@ User stories:
 - The section is hidden when the scope has no CHECKBOX cards.
 
 ### FR-7 Detected fields
-- A **field** is a key repeated in **≥ 3** KEY_VALUE or STORY cards in the scope. Keys are matched trimmed and case-insensitively, and the most common spelling is shown (e.g. `Rating ×12`).
+- A **field** is a key prefix shared by **≥ 3** KEY_VALUE or STORY cards in the scope: the key without a trailing number, so `Yesterday part 1`, `Yesterday part 2` and `Yesterday part 3` are one field `Yesterday part` (the number may follow a space, `#`, `-`, `.` or sit in brackets; a key that is only a number stays whole). Keys are matched trimmed and case-insensitively, and the most common spelling is shown (e.g. `Rating · 12 cards`). Every count is a number of different cards.
 - **Numeric field**: at least 80% of its values are numbers (a JSON number, or a string matching `^\s*-?\d+(\.\d+)?\s*$`). It shows:
   - min / average / max
   - a 5-bin histogram
   - the count of values that are not numbers
-- **Categorical field**: not numeric, with at most 8 distinct values. It shows each value with its count, e.g. `Status: done 7 · todo 3`.
+- **Categorical field**: not numeric, with at most 8 distinct values. When a value repeats it shows each value with its number of cards, e.g. `done · 7 cards`, `todo · 3 cards`; when no value repeats it lists the values (`cow · dogs · pigs`).
+- **Word groups**: keys too rare to be a field on their own that share whole words at their start or end, e.g. `Grades in math`, `Grades in English` (`Grades in …`) or `Math grade`, `English grade` (`… grade`), form a field when 3+ cards share the words and 80%+ of the values are numbers (case and plurals ignored; the shared words must include one that isn't filler such as "my", "the" or "in"). Text values never form a word group: names like "My trip" or "Best movie" would be noise. A word group is numeric and lists each card's differing words with its number (`math 100`, `English 89`), highest first, at most 10.
 - Any other field shows only its name and count.
 - At most 10 fields are shown, the most frequent first.
 - Leave room for 03's **Make a metric** action on each field.

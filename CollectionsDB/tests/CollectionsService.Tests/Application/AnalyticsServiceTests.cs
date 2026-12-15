@@ -143,6 +143,53 @@ public class AnalyticsServiceTests
     }
 
     [Fact]
+    public void RareKeys_SharingTheirStart_FormANumericField_ListingEachCard()
+    {
+        var rows = new[] { Value("Grades in math", 100, "100"), Value("Grades in English", 89, "89"), Value("Grades in history", 76, "76") };
+
+        var field = Assert.Single(AnalyticsService.DetectFields(rows));
+
+        Assert.Equal(("Grades in …", 3, FieldKind.NUMERIC), (field.Key, field.Count, field.Kind));
+        Assert.Equal((76, 100), (field.Numeric!.Min, field.Numeric.Max));
+        Assert.Equal([("math", 100), ("English", 89), ("history", 76)], field.Items!.Select(i => (i.Label, i.Value)));
+    }
+
+    [Fact]
+    public void RareKeys_SharingTheirEnd_Group_IgnoringCaseAndPlurals()
+    {
+        var rows = new[] { Value("Math grade", 90, "90"), Value("English Grades", 80, "80"), Value("Art grade", 70, "70") };
+
+        var field = Assert.Single(AnalyticsService.DetectFields(rows));
+
+        Assert.Equal(("… grade", 3), (field.Key, field.Count));
+        Assert.Equal(["Math", "English", "Art"], field.Items!.Select(i => i.Label));
+    }
+
+    [Fact]
+    public void SharedWords_DoNotGroup_TextValues_OrOnlyFillerWords()
+    {
+        var text = new[] { Value("Best movie", null, "Alien"), Value("Best book", null, "Dune"), Value("Best song", null, "Hey") };
+        var filler = new[] { Value("My trip", 1, "1"), Value("My cat", 2, "2"), Value("My job", 3, "3") };
+
+        Assert.Empty(AnalyticsService.DetectFields(text));
+        Assert.Empty(AnalyticsService.DetectFields(filler));
+    }
+
+    [Fact]
+    public void KeysThatAreFieldsAlready_StayOutOfWordGroups()
+    {
+        var rows = new[]
+        {
+            Value("Grades in math", 100, "100", count: 3), Value("Grades in English", 89, "89"), Value("Grades in art", 70, "70"),
+        };
+
+        var field = Assert.Single(AnalyticsService.DetectFields(rows)); // the 2 rare keys are too few for a group
+
+        Assert.Equal(("Grades in math", 3), (field.Key, field.Count));
+        Assert.Null(field.Items);
+    }
+
+    [Fact]
     public void Fields_NeedThreeCards_AndOnlyTheTenMostFrequentAreKept()
     {
         var rows = Enumerable.Range(1, 12).Select(i => Value($"Key{i:D2}", null, "v", count: i + 2)).Append(Value("Rare", null, "v", 2));

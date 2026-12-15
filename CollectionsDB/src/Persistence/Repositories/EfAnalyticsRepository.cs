@@ -68,14 +68,21 @@ public sealed class EfAnalyticsRepository(CollectionsDBContext db, ICurrentUser 
     // The regex (and a length cap, so the float8 can't overflow) guards every cast of a string.
     private Task<List<FieldValueRow>> FieldValuesAsync(string collectionId) =>
         db.Database.SqlQuery<FieldValueRow>($$"""
-            WITH v AS (
-                SELECT lower(btrim("Key")) AS norm, btrim("Key") AS spelling, "Value" AS value
+            WITH k AS (
+                SELECT btrim("Key") AS key, "Value" AS value
                 FROM collections.cards
                 WHERE "UserId" = {{currentUser.UserId}}
                   AND NOT "IsArchived"
                   AND "CardType" IN ('KEY_VALUE', 'STORY')
                   AND ({{collectionId}} = '' OR "CollectionId" = {{collectionId}})
                   AND btrim("Key") <> ''
+            ), p AS (
+                -- A field is a key prefix: the key without a trailing number ("Yesterday part 3", "Trip #2", "Run-4",
+                -- "Room (5)"), so numbered cards group together. A key that is only a number stays whole.
+                SELECT coalesce(nullif(btrim(regexp_replace(key, '[\s#._(-]*\d+\)?$', '')), ''), key) AS spelling, value
+                FROM k
+            ), v AS (
+                SELECT lower(spelling) AS norm, spelling, value FROM p
             ), f AS (
                 SELECT norm, spelling,
                        CASE
@@ -86,13 +93,12 @@ public sealed class EfAnalyticsRepository(CollectionsDBContext db, ICurrentUser 
                                THEN btrim(value #>> '{}')::float8
                        END AS number,
                        left(btrim(value #>> '{}'), 100) AS text,
-                       coalesce(length(btrim(value #>> '{}')) > 100, false) AS long,
-                       count(*) OVER (PARTITION BY norm) AS field_count
+                       coalesce(length(btrim(value #>> '{}')) > 100, false) AS long
                 FROM v
             )
             SELECT norm AS "Norm", spelling AS "Spelling", number AS "Number", text AS "Text", long AS "Long", count(*)::int AS "Count"
+            -- Every key, rare ones included: AnalyticsService also groups keys that share words (WordGroups).
             FROM f
-            WHERE field_count >= 3
             GROUP BY norm, spelling, number, text, long
             """).ToListAsync();
 }

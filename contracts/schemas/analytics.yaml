@@ -136,9 +136,13 @@ components:
       required: [key, count, kind]
       properties:
         key:
-          description: The most common spelling. Keys match trimmed and case-insensitively.
+          description: >-
+            The key prefix: the key without a trailing number ("Pet 3" → "Pet"), in its most common spelling.
+            Keys match trimmed and case-insensitively. A NUMERIC field grouped by shared words shows them with
+            an ellipsis where the keys differ: "Grades in …" (shared start) or "… grade" (shared end).
           type: string
         count:
+          description: Number of different cards in the field.
           type: integer
           format: int32
         kind:
@@ -150,6 +154,24 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ValueCount'
+        items:
+          description: >-
+            Only for a NUMERIC field grouped by shared words: each card's differing words and its number,
+            highest first, at most 10.
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldItem'
+
+    FieldItem:
+      type: object
+      required: [label, value]
+      properties:
+        label:
+          description: The words that differ between the keys, e.g. "math" in "Grades in math".
+          type: string
+        value:
+          type: number
+          format: double
 
     NumericSummary:
       type: object

@@ -60,8 +60,8 @@ export interface BarItem {
       .selectable:focus-visible { outline: 2px solid var(--chart-mark); outline-offset: 1px; }
       .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .bar-area { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
-      /* 3rem stays free for the value at the tip, so a full bar never pushes it out. */
-      .bar { flex: 0 0 auto; width: calc((100% - 3rem) * var(--share, 0)); height: 0.7rem; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--chart-mark); }
+      /* 4rem stays free for the value at the tip ("12 cards"), so a full bar never pushes it out. */
+      .bar { flex: 0 0 auto; width: calc((100% - 4rem) * var(--share, 0)); height: 0.7rem; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--chart-mark); }
       .bar.empty { min-width: 0; }
       .value { flex: 0 0 auto; color: var(--chart-text-secondary); font-size: 0.78rem; }
     `,

@@ -1,5 +1,7 @@
-import { CardType } from '@save-app/contracts';
-import { cardMixBars, daysAgo, histogramBars, valueBars, weekLabel, weeklyColumns } from './analytics-view';
+import { CardType, FieldKind } from '@save-app/contracts';
+import {
+  allDistinct, cardMixBars, cards, daysAgo, fieldSummary, histogramBars, itemBars, valueBars, valueList, weekLabel, weeklyColumns,
+} from './analytics-view';
 
 describe('analytics view helpers', () => {
   it('turns the type counts into bars with each share in the label, skipping empty types', () => {
@@ -23,6 +25,25 @@ describe('analytics view helpers', () => {
 
   it('shows an empty categorical value as (empty)', () => {
     expect(valueBars([{ value: '', count: 2 }, { value: 'done', count: 1 }]).map((b) => b.label)).toEqual(['(empty)', 'done']);
+  });
+
+  it('says what every field count counts: different cards', () => {
+    expect([cards(1), cards(3)]).toEqual(['1 card', '3 cards']);
+    expect(fieldSummary({ key: 'Pet', count: 4, kind: FieldKind.OTHER })).toBe('Pet · 4 cards');
+    expect(valueBars([{ value: 'dog', count: 2 }]).map((b) => b.display)).toEqual(['2 cards']);
+    expect(histogramBars([{ from: 1, to: 2, count: 1 }]).map((b) => b.display)).toEqual(['1 card']);
+  });
+
+  it('shows each card of a word group with its own number', () => {
+    expect(itemBars([{ label: 'math', value: 100 }, { label: 'English', value: 89.5 }]).map((b) => [b.label, b.value, b.display]))
+      .toEqual([['math', 100, '100'], ['English', 89.5, '89.5']]);
+  });
+
+  it('lists the values when none repeats', () => {
+    const unique = [{ value: 'cow', count: 1 }, { value: '', count: 1 }];
+    expect(allDistinct(unique)).toBe(true);
+    expect(valueList(unique)).toBe('cow · (empty)');
+    expect(allDistinct([{ value: 'dog', count: 2 }, { value: 'cat', count: 1 }])).toBe(false);
   });
 
   it('says how long ago a collection last changed', () => {

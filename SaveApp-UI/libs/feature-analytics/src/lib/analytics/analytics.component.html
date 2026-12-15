@@ -110,7 +110,7 @@
           @for (c of d.checklists; track c.collectionId) {
             <li>
               <div class="row"><span>{{ c.title }}</span><span class="muted">{{ c.done }} / {{ c.total }}</span></div>
-              <save-app-progress-bar [value]="c.done" [max]="c.total" [label]="c.title + ' checklist'" />
+              <progress [value]="c.done" [max]="c.total" [attr.aria-label]="c.title + ' checklist'"></progress>
             </li>
           }
         </ul>
@@ -130,12 +130,20 @@
               </div>
               @if (f.kind === FieldKind.NUMERIC && f.numeric; as n) {
                 <p class="muted">min {{ formatNumber(n.min) }} · avg {{ formatNumber(n.avg) }} · max {{ formatNumber(n.max) }}</p>
-                <save-app-bar-list [items]="histogramBars(n.bins)" [ariaLabel]="f.key + ' distribution'" />
+                @if (f.items?.length) {
+                  <save-app-bar-list [items]="itemBars(f.items!)" [ariaLabel]="f.key + ' by card'" />
+                } @else {
+                  <save-app-bar-list [items]="histogramBars(n.bins)" [ariaLabel]="f.key + ' distribution'" />
+                }
                 @if (n.nonNumeric) {
                   <p class="muted">{{ n.nonNumeric }} {{ n.nonNumeric === 1 ? 'value is' : 'values are' }} not a number</p>
                 }
               } @else if (f.kind === FieldKind.CATEGORICAL && f.values) {
-                <save-app-bar-list [items]="valueBars(f.values)" [ariaLabel]="f.key + ' values'" />
+                @if (allDistinct(f.values)) {
+                  <p class="value-list">{{ valueList(f.values) }}</p>
+                } @else {
+                  <save-app-bar-list [items]="valueBars(f.values)" [ariaLabel]="f.key + ' values'" />
+                }
               }
             </li>
           }

@@ -20,6 +20,7 @@ public sealed class AnalyticsService(
     internal const int MaxCategories = 8;
     internal const int MaxFields = 10;
     internal const int Bins = 5;
+    internal const int MaxItems = 10;
 
     public async Task<AnalyticsOverviewResponse?> GetOverviewAsync(string? collectionId)
     {
@@ -108,17 +109,43 @@ public sealed class AnalyticsService(
     }
 
     /// <summary>
-    /// Groups the value rows into fields (3+ cards), names each by its most common spelling and classifies it:
+    /// Groups the value rows into fields (3+ cards; a field is a key prefix, the key without a trailing number, so
+    /// "Pet 1", "Pet 2" and "Pet 3" are one field), names each by its most common spelling and classifies it:
     /// NUMERIC when 80%+ of its values are numbers, CATEGORICAL when not and it has at most 8 distinct short values,
     /// else OTHER. The 10 most frequent fields, most first.
+    /// Keys too rare for that can still form a NUMERIC field by sharing words (<see cref="WordGroups"/>).
     /// </summary>
-    internal static List<DetectedField> DetectFields(IEnumerable<FieldValueRow> rows) =>
-        rows.GroupBy(r => r.Norm)
-            .Select(Classify)
-            .Where(f => f.Count >= MinFieldCards)
+    internal static List<DetectedField> DetectFields(IEnumerable<FieldValueRow> rows)
+    {
+        var byKey = rows.GroupBy(r => r.Norm).ToList();
+        var exact = byKey.Where(g => g.Sum(r => r.Count) >= MinFieldCards).Select(Classify);
+        var rare = byKey.Where(g => g.Sum(r => r.Count) < MinFieldCards).SelectMany(g => g).ToList();
+        var worded = WordGroups.Find(rare, MinFieldCards, NumericShare).Select(ClassifyWordGroup);
+
+        return exact.Concat(worded)
             .OrderByDescending(f => f.Count).ThenBy(f => f.Key, StringComparer.OrdinalIgnoreCase)
             .Take(MaxFields)
             .ToList();
+    }
+
+    /// <summary>A word group is always NUMERIC; it lists each card's differing words with its number.</summary>
+    private static DetectedField ClassifyWordGroup(WordGroups.Group group)
+    {
+        var count = group.Members.Sum(m => m.Row.Count);
+        var numbers = group.Members.Where(m => m.Row.Number is not null).ToList();
+        return new DetectedField
+        {
+            Key = group.Key,
+            Count = count,
+            Kind = FieldKind.NUMERIC,
+            Numeric = Summarize(numbers.Select(m => m.Row).ToList(), count - numbers.Sum(m => m.Row.Count)),
+            Items = numbers
+                .OrderByDescending(m => m.Row.Number).ThenBy(m => m.Label, StringComparer.OrdinalIgnoreCase)
+                .Take(MaxItems)
+                .Select(m => new FieldItem { Label = m.Label, Value = m.Row.Number!.Value })
+                .ToList(),
+        };
+    }
 
     private static DetectedField Classify(IGrouping<string, FieldValueRow> field)
     {

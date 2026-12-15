@@ -322,6 +322,8 @@ components:
       $ref: './schemas/analytics.yaml#/components/schemas/HistogramBin'
     ValueCount:
       $ref: './schemas/analytics.yaml#/components/schemas/ValueCount'
+    FieldItem:
+      $ref: './schemas/analytics.yaml#/components/schemas/FieldItem'
 
     # CollectionsService only.
     DeleteCardRequest:

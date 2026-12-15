@@ -2,23 +2,19 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BarItem, BarListComponent } from './bar-list.component';
 import { ColumnChartComponent, ColumnItem } from './column-chart.component';
-import { ProgressBarComponent } from './progress-bar.component';
 
 @Component({
   standalone: true,
-  imports: [BarListComponent, ColumnChartComponent, ProgressBarComponent],
+  imports: [BarListComponent, ColumnChartComponent],
   template: `
     <save-app-bar-list [items]="bars()" [selectable]="selectable()" (selected)="picked = $event" />
     <save-app-column-chart [items]="columns()" ariaLabel="Cards per week" />
-    <save-app-progress-bar [value]="done()" [max]="total()" label="Done" />
   `,
 })
 class HostComponent {
   bars = signal<BarItem[]>([]);
   selectable = signal(false);
   columns = signal<ColumnItem[]>([]);
-  done = signal(0);
-  total = signal(0);
   picked: BarItem | null = null;
 }
 
@@ -81,25 +77,6 @@ describe('chart parts', () => {
 
       expect(all('.column').map((e) => e.style.height)).toEqual(['0%', '0%']);
       expect(all('.cap')).toHaveLength(0);
-    });
-  });
-
-  describe('ProgressBarComponent', () => {
-    it('fills the done share and exposes it as a progressbar', () => {
-      host.done.set(2);
-      host.total.set(5);
-      fixture.detectChanges();
-
-      const bar = el().querySelector('[role="progressbar"]');
-      expect(bar?.getAttribute('aria-valuenow')).toBe('2');
-      expect(bar?.getAttribute('aria-valuemax')).toBe('5');
-      expect(all('.fill')[0].style.width).toBe('40%');
-    });
-
-    it('is empty when there is nothing to do', () => {
-      fixture.detectChanges();
-
-      expect(all('.fill')[0].style.width).toBe('0%');
     });
   });
 });

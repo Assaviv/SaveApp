@@ -4,10 +4,11 @@ import { catchError, combineLatest, map, Observable, of, startWith, switchMap } 
 import { AnalyticsOverviewResponse, FieldKind } from '@save-app/contracts';
 import { CollectionsFacade, SYNC_ACTIVE } from '@save-app/data-access';
 import { CollectionSelection } from '@save-app/feature-collections';
-import { BarItem, BarListComponent, ColumnChartComponent, ProgressBarComponent } from '@save-app/ui';
+import { BarItem, BarListComponent, ColumnChartComponent } from '@save-app/ui';
 import { AnalyticsService } from '../analytics.service';
 import {
-  cardMixBars, collectionBars, daysAgo, fieldSummary, formatNumber, histogramBars, MIN_INSIGHT_CARDS, valueBars, weeklyColumns,
+  allDistinct, cardMixBars, collectionBars, daysAgo, fieldSummary, formatNumber, histogramBars, itemBars, MIN_INSIGHT_CARDS, valueBars, valueList,
+  weeklyColumns,
 } from '../analytics-view';
 
 export type AnalyticsScope = 'all' | 'one';
@@ -26,7 +27,7 @@ export type AnalyticsState =
 @Component({
   selector: 'save-app-analytics',
   standalone: true,
-  imports: [BarListComponent, ColumnChartComponent, ProgressBarComponent],
+  imports: [BarListComponent, ColumnChartComponent],
   templateUrl: './analytics.component.html',
   styleUrl: './analytics.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,7 +61,10 @@ export class AnalyticsComponent {
   protected readonly fieldSummary = fieldSummary;
   protected readonly formatNumber = formatNumber;
   protected readonly histogramBars = histogramBars;
+  protected readonly itemBars = itemBars;
   protected readonly valueBars = valueBars;
+  protected readonly allDistinct = allDistinct;
+  protected readonly valueList = valueList;
   protected readonly daysAgo = daysAgo;
 
   setScope(scope: AnalyticsScope): void {

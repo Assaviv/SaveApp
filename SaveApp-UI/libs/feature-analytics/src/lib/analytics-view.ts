@@ -1,5 +1,5 @@
 import { BarItem, ColumnItem } from '@save-app/ui';
-import { CardType, CardTypeCount, CollectionStat, DetectedField, HistogramBin, ValueCount, WeekCount } from '@save-app/contracts';
+import { CardType, CardTypeCount, CollectionStat, DetectedField, FieldItem, HistogramBin, ValueCount, WeekCount } from '@save-app/contracts';
 
 /** Below this many cards in scope the panel says there is too little data (the tiles still show). */
 export const MIN_INSIGHT_CARDS = 5;
@@ -44,16 +44,38 @@ export function weeklyColumns(weekly: readonly WeekCount[]): ColumnItem[] {
   return weekly.map((w) => ({ label: weekLabel(w.weekStart), value: w.count, title: `Week of ${weekLabel(w.weekStart)}` }));
 }
 
+/** "1 card" / "3 cards": every count in the fields section is a number of different cards. */
+export function cards(count: number): string {
+  return count === 1 ? '1 card' : `${count} cards`;
+}
+
 export function histogramBars(bins: readonly HistogramBin[]): BarItem[] {
   return bins.map((b, i) => ({
     id: String(i),
     label: b.from === b.to ? formatNumber(b.from) : `${formatNumber(b.from)} – ${formatNumber(b.to)}`,
     value: b.count,
+    display: cards(b.count),
   }));
 }
 
+/** A word group's cards ("math 100", "English 89"): each bar is that card's number. */
+export function itemBars(items: readonly FieldItem[]): BarItem[] {
+  return items.map((item, i) => ({ id: `${i}`, label: item.label, value: item.value, display: formatNumber(item.value) }));
+}
+
+const valueLabel = (value: string) => (value === '' ? '(empty)' : value);
+
 export function valueBars(values: readonly ValueCount[]): BarItem[] {
-  return values.map((v) => ({ id: v.value, label: v.value === '' ? '(empty)' : v.value, value: v.count }));
+  return values.map((v) => ({ id: v.value, label: valueLabel(v.value), value: v.count, display: cards(v.count) }));
+}
+
+/** True when no value repeats: bars of 1s say nothing, so the panel lists the values instead. */
+export function allDistinct(values: readonly ValueCount[]): boolean {
+  return values.every((v) => v.count === 1);
+}
+
+export function valueList(values: readonly ValueCount[]): string {
+  return values.map((v) => valueLabel(v.value)).join(' · ');
 }
 
 /** "120 days ago" for a stale collection's last change. */
@@ -64,5 +86,5 @@ export function daysAgo(iso: string | undefined, now = Date.now()): string {
 }
 
 export function fieldSummary(field: DetectedField): string {
-  return `${field.key} ×${field.count}`;
+  return `${field.key} · ${cards(field.count)}`;
 }
