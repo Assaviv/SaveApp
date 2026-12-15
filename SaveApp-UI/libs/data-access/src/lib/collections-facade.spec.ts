@@ -51,8 +51,18 @@ describe('CollectionsFacade', () => {
     expect(api.cards$).toHaveBeenCalledWith('one');
   });
 
-  it('delegates a new card as is (the store gives it an id)', async () => {
+  it('delegates a new card stamped with the device time (the store gives it an id)', async () => {
+    jest.useFakeTimers({ now: new Date('2026-01-02T03:04:05.000Z') });
     const draft: CardRequest = { key: 'New', value: 'Value', cardType: CardType.SUBJECT };
+
+    await facade.createCard('one', draft);
+
+    expect(api.createCardByCollectionId).toHaveBeenCalledWith('one', { ...draft, createdAt: '2026-01-02T03:04:05.000Z' });
+    jest.useRealTimers();
+  });
+
+  it('keeps a createdAt the caller already set', async () => {
+    const draft: CardRequest = { key: 'New', cardType: CardType.SUBJECT, createdAt: '2025-05-05T00:00:00.000Z' };
 
     await facade.createCard('one', draft);
 
@@ -121,7 +131,7 @@ describe('CollectionsFacade', () => {
       .resolves.toBe('new-collection-id-0-0');
 
     expect(api.insert).toHaveBeenCalledWith({
-      id: 'new-collection-id-0-0', title: 'New', description: 'About', emoji: '✨',
+      id: 'new-collection-id-0-0', title: 'New', description: 'About', emoji: '✨', createdAt: expect.any(String),
     });
     randomUUID.mockRestore();
   });

@@ -168,7 +168,7 @@ export class DexieCollectionsDB implements CollectionsApi {
       change.card = { ...card, id, rank }; // queued with the id and rank, so the server stores the same card and order
       await this.db.cards.put({
         id, collectionId, key: card.key, value: card.value ?? null, cardType: card.cardType,
-        isFavorite: card.isFavorite ?? false, isArchived: card.isArchived ?? false, rank, version: NOT_SYNCED,
+        isFavorite: card.isFavorite ?? false, isArchived: card.isArchived ?? false, rank, version: NOT_SYNCED, createdAt: card.createdAt,
       });
       return true;
     });

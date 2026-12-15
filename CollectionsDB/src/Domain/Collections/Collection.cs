@@ -26,5 +26,12 @@ public class Collection
     // Insertion order (identity column), set by Postgres. Every device sorts collections by it.
     public long Ordinal { get; set; }
 
+    // When it was created: the client's time if it sent one that isn't in the future (offline creates and
+    // replays keep the device time), else the DB default now(). Updates never change it.
+    public DateTimeOffset CreatedAt { get; set; }
+
+    // Last write, set by the same Postgres trigger as Version (so moves and ExecuteUpdate count). Read-only for the app.
+    public DateTimeOffset UpdatedAt { get; set; }
+
     public List<Card> Cards { get; set; } = new List<Card>()!; 
 }

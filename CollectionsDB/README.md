@@ -71,6 +71,8 @@ erDiagram
         string Kind "NORMAL|INBOX, one INBOX per user (partial unique index)"
         long Ordinal "identity, insertion order, sent to clients"
         long version "per-user counter, set by trigger, index with UserId"
+        timestamptz created_at "client's create time if not in the future, else now()"
+        timestamptz updated_at "last write, set by the version trigger"
     }
     cards {
         string Id PK "GUID"
@@ -83,6 +85,8 @@ erDiagram
         bool IsArchived
         string Rank "fractional index, COLLATE C, index with CollectionId"
         long version "per-user counter, set by trigger, index with UserId"
+        timestamptz created_at "client's create time if not in the future, else now()"
+        timestamptz updated_at "last write, set by the version trigger"
     }
     card_embeddings {
         string CardId PK,FK
@@ -113,6 +117,7 @@ All of these tables live in the Postgres schema `collections` (`HasDefaultSchema
 - **Card order.** Cards sort by `(Rank, Id)` with byte order (`COLLATE "C"`). Ranks are fractional-index keys, always picked by the client and stored as sent; the server never generates one. Content updates never change them, only create and move.
 - **Embeddings** are kept in a separate table, so ordinary reads don't load the vectors. The embedded text (`Card.ToText()`, also what the answer prompt gets) is `"{Key}: {Value}"`, except for media cards, whose values hold base64 data URLs: an `IMAGE` is only its key, and an `AUDIO` card is its key plus the `artist` and `album` of its `AudioCardValue` when present (`"Song · Artist · Album"`, never `src` or `cover`). If embedding fails, the error is logged and the card is still saved without a vector. Each row carries its owner's `UserId`, so search reads only that user's rows through the `UserId` index and ranks them exactly by cosine distance (no vector index).
 - **Sync versions.** Every insert or update of a collection or card gets the next value of its owner's counter (`user_versions`) in `version`, and every delete (cascades included) writes a `tombstones` row with its own version. So "what changed since V" is `version > V` on the three tables. Taking the counter row lock serializes one user's writes until commit, so commit order equals version order. `version` is read-only for EF (read back with `RETURNING`).
+- **Timestamps.** Collections and cards have `created_at` and `updated_at` (for analytics). On create the server keeps the client's `createdAt` when it is present and not in the future (a card made offline or shared while signed out keeps the device time, since the outbox replays the original request), else the column default `now()`. Updates never write `created_at` (EF after-save behavior `Ignore`). `updated_at` is stamped by the same `stamp_version` trigger as `version`, so moves, `ExecuteUpdate` and raw SQL count too; it is read-only for EF, like `version`.
 - **Gotcha: the triggers are invisible to EF.** `user_versions`, `next_user_version()`, the `BEFORE INSERT OR UPDATE` trigger (`stamp_version`) and the `AFTER DELETE` triggers (`write_card_tombstone`, `write_collection_tombstone`) are raw SQL in `Persistence/Sql/sync_versioning.sql` (every name schema-qualified, so they work whatever the `search_path`), not in a migration. `Persistence/SqlScripts.cs` (`ApplySqlScripts()`, called from `Program.cs`) runs every embedded `Persistence/Sql/*.sql` file after `Migrate()` on each startup, straight on the connection (not `ExecuteSqlRaw`, which would choke on `{` `}` in a literal), so regenerating `InitialCreate` can't drop them; keep the files idempotent (they run in name order, so `views.sql` comes after `sync_versioning.sql`). EF doesn't know about them, so they also fire for `ExecuteUpdate/ExecuteDelete` and raw SQL. Give any new versioned table the same triggers there.
 - **Tombstone purge.** `TombstonePurgeService` (a `BackgroundService`, shortly after startup and then every `Sync:TombstonePurgeInterval`, default 1 day) deletes tombstones whose `deleted_at` (indexed) is older than `Sync:TombstoneRetentionDays` (default 90) in one set-based raw SQL statement for all users, and raises each affected user's `user_versions.purged_before` to the highest version it deleted. It is a system job with no current user, so it bypasses the query filters on purpose.
 - Migrations are in `Persistence/Migrations` and run automatically at startup.
@@ -165,7 +170,7 @@ sequenceDiagram
 
 ## API
 
-Collection and card responses carry `version`; collection responses also carry `ordinal`. No response exposes `UserId`.
+Collection and card responses carry `version`, `createdAt` and `updatedAt`; collection responses also carry `ordinal`. Create requests (`CreateCollectionRequest`, `CardRequest` on POST) take an optional `createdAt` (see Timestamps above). No response exposes `UserId`.
 
 | Method | Route | Notes |
 |---|---|---|
@@ -234,6 +239,7 @@ Testcontainers starts one Postgres for the run, set up like the AppHost's: the `
 | `Persistence/TenancyTests` | Owner stamping and the query filters: another user can't read, change, move, delete or add to a user's data, nor reach their embeddings in search |
 | `Persistence/CollectionsRepositoryTests` | Idempotent creates, `(Rank, Id)` byte order (`COLLATE "C"`), update keeps rank, move keeps id and embedding, cascades, one inbox per user, pgvector search (nearest first, ≤ 0.5, top 3) |
 | `Persistence/SyncVersioningTests` | Per-user version counter from the triggers (`ExecuteUpdate`/`ExecuteDelete` included), tombstones (cascaded cards too), reset vs delta, paging through `SyncService`, inbox on `since=0`, purge and `purged_before` forcing a reset |
+| `Api/TimestampTests` | `createdAt` keeps a past client time and falls back to server time when missing or in the future; PUT and move bump `updatedAt` but never `createdAt`; both reach `GET api/Sync/changes` |
 | `Api/ApiTests` | The real `Program.cs` through `WebApplicationFactory` (`Support/ApiFactory`, fake embeddings and Ollama, background jobs removed): first sync, create → delta → delete round trip, enums as names, move, 404 for another user, inbox delete, RAG search over SSE |
 
 CI: the `.NET` jobs of [`.github/workflows/verify.yml`](../.github/workflows/verify.yml) run both projects on every PR and push to `main` that touches `CollectionsDB/`, `contracts/`, `SaveApp.ServiceDefaults/` or the AppHost's Postgres init script. The integration job builds `postgres-vector` from `Dockerfile.postgres` first (layers cached in the GitHub Actions cache).

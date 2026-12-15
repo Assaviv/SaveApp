@@ -25,6 +25,8 @@ dependencies {
 	// Annotations the 'spring' templates add (@Generated, @Nullable). Compile-time only: the Spring service has them anyway.
 	compileOnly 'jakarta.annotation:jakarta.annotation-api:3.0.0'
 	compileOnly 'org.springframework:spring-core:7.0.0'
+	// @DateTimeFormat on date-time fields (createdAt, updatedAt).
+	compileOnly 'org.springframework:spring-context:7.0.0'
 }
 
 def generatedDir = layout.buildDirectory.dir('generated/contracts')

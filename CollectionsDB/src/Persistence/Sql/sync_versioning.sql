@@ -1,4 +1,4 @@
--- Invisible to EF: per-user counter, plus triggers that stamp versions and write tombstones.
+-- Invisible to EF: per-user counter, plus triggers that stamp versions (and updated_at) and write tombstones.
 -- Runs after Migrate() on every startup (Program.cs), so it must stay idempotent; edit it here, never in a migration.
 -- The counter row lock serializes one user's writes until commit, so commit order = version order.
 -- Every name is schema-qualified, so the triggers work whatever the caller's search_path is.
@@ -18,6 +18,7 @@ $$;
 CREATE OR REPLACE FUNCTION collections.stamp_version() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     NEW.version := collections.next_user_version(NEW."UserId");
+    NEW.updated_at := now();
     RETURN NEW;
 END $$;
 
