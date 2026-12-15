@@ -26,8 +26,18 @@
   border-radius: var(--nav-tabs-radius, 0.75rem);
   background: transparent;
   cursor: pointer;
+  transition: background-color 150ms ease;
 
-  &--active {
+  &:hover {
+    background: var(--nav-tabs-hover-bg, rgba(255, 255, 255, 0.1));
+  }
+
+  &--end {
+    margin-top: auto;
+  }
+
+  &--active,
+  &--active:hover {
     background: var(--nav-tabs-active-bg, rgba(255, 255, 255, 0.18));
   }
 
@@ -35,4 +45,9 @@
     width: var(--nav-tabs-icon-size, 2rem);
     height: var(--nav-tabs-icon-size, 2rem);
   }
+}
+
+:host([data-orientation='horizontal']) .nav-tabs__button--end {
+  margin-top: 0;
+  margin-left: auto;
 }

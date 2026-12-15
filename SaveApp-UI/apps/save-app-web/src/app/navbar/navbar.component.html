@@ -1,7 +1,7 @@
 <div class="navbar">
   <span class="logo" aria-hidden="true"></span>
-  <span href="#" class="app-name">SaveApp</span>
-  <a href="#">About</a>
+  <span class="app-name">SaveApp</span>
+  <save-app-global-search class="global-search" />
   <div class="right-controls">
     <span *ngIf="authenticated" class="username">{{ username }}</span>
     <div class="theme-picker">
@@ -16,16 +16,36 @@
       >
         <img class="themes-icon" src="icons/night-mode.webp" alt="" />
       </button>
-      <div class="theme-menu" *ngIf="themesOpen" role="menu" aria-label="Available themes">
-        <button type="button" role="menuitem" class="theme-option" (click)="click('system')">
+      <div
+        class="theme-menu"
+        *ngIf="themesOpen"
+        role="menu"
+        aria-label="Available themes"
+      >
+        <button
+          type="button"
+          role="menuitem"
+          class="theme-option"
+          (click)="click('system')"
+        >
           <span class="color-swatch system" aria-hidden="true"></span>
           System
         </button>
-        <button type="button" role="menuitem" class="theme-option" (click)="click('elemental')">
+        <button
+          type="button"
+          role="menuitem"
+          class="theme-option"
+          (click)="click('elemental')"
+        >
           <span class="color-swatch elemental" aria-hidden="true"></span>
           Elemental
         </button>
-        <button type="button" role="menuitem" class="theme-option" (click)="click('elemental-dark')">
+        <button
+          type="button"
+          role="menuitem"
+          class="theme-option"
+          (click)="click('elemental-dark')"
+        >
           <span class="color-swatch elemental-dark" aria-hidden="true"></span>
           Elemental Dark
         </button>
@@ -39,23 +59,51 @@
           {{ otherThemesOpen ? 'Fewer themes' : 'More themes' }}
         </button>
         <ng-container *ngIf="otherThemesOpen">
-          <button type="button" role="menuitem" class="theme-option" (click)="click('electric-violet')">
-            <span class="color-swatch electric-violet" aria-hidden="true"></span>
+          <button
+            type="button"
+            role="menuitem"
+            class="theme-option"
+            (click)="click('electric-violet')"
+          >
+            <span
+              class="color-swatch electric-violet"
+              aria-hidden="true"
+            ></span>
             Electric Violet
           </button>
-          <button type="button" role="menuitem" class="theme-option" (click)="click('juicy-orange')">
+          <button
+            type="button"
+            role="menuitem"
+            class="theme-option"
+            (click)="click('juicy-orange')"
+          >
             <span class="color-swatch juicy-orange" aria-hidden="true"></span>
             Juicy Orange
           </button>
-          <button type="button" role="menuitem" class="theme-option" (click)="click('mojito')">
+          <button
+            type="button"
+            role="menuitem"
+            class="theme-option"
+            (click)="click('mojito')"
+          >
             <span class="color-swatch mojito" aria-hidden="true"></span>
             Mojito
           </button>
-          <button type="button" role="menuitem" class="theme-option" (click)="click('cherry')">
+          <button
+            type="button"
+            role="menuitem"
+            class="theme-option"
+            (click)="click('cherry')"
+          >
             <span class="color-swatch cherry" aria-hidden="true"></span>
             Cherry
           </button>
-          <button type="button" role="menuitem" class="theme-option" (click)="click('modern-bg')">
+          <button
+            type="button"
+            role="menuitem"
+            class="theme-option"
+            (click)="click('modern-bg')"
+          >
             <span class="color-swatch modern-bg" aria-hidden="true"></span>
             Modern
           </button>
@@ -69,13 +117,22 @@
       aria-label="There are unsynced changes"
       title="There are unsynced changes"
     ></span>
-    <button *ngIf="authenticated"
-        class="logout-button"
-        type="button"
-        aria-haspopup="true"
-        (click)="logout()">
-        <img class="login-icon" src="icons/exit.webp" alt="" />
+    <button
+      *ngIf="authenticated"
+      class="logout-button"
+      type="button"
+      aria-haspopup="true"
+      (click)="logout()"
+    >
+      <img class="login-icon" src="icons/exit.webp" alt="" />
     </button>
-    <button *ngIf="!authenticated" class="login-button" type="button" (click)="login()">Sign in</button>
+    <button
+      *ngIf="!authenticated"
+      class="login-button"
+      type="button"
+      (click)="login()"
+    >
+      Sign in
+    </button>
   </div>
 </div>

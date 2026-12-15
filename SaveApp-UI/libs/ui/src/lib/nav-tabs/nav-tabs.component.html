@@ -4,6 +4,7 @@
       type="button"
       class="nav-tabs__button"
       [class.nav-tabs__button--active]="item.id === active"
+      [class.nav-tabs__button--end]="item.pinEnd"
       [attr.aria-label]="item.label"
       [attr.aria-pressed]="item.id === active"
       [title]="item.label"

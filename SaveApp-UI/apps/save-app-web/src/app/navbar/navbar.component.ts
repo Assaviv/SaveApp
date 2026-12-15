@@ -4,11 +4,12 @@ import { bgcolor } from '@save-app/models';
 import { ThemeService } from '@save-app/ui';
 import { AuthService } from '@save-app/feature-security';
 import { CollectionsFacade } from '@save-app/data-access';
+import { GlobalSearchComponent } from './global-search/global-search.component';
 
 @Component({
   selector: 'save-app-navbar',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, GlobalSearchComponent],
   templateUrl: './navbar.component.html',
   styleUrls: ['./navbar.component.scss'],
 })
@@ -17,7 +18,7 @@ export class NavbarComponent {
   private readonly theme = inject(ThemeService);
   private readonly collections = inject(CollectionsFacade);
   readonly hasUnsyncedChanges$ = this.collections.hasUnsyncedChanges$;
-  
+
   themesOpen = false;
   otherThemesOpen = false;
 

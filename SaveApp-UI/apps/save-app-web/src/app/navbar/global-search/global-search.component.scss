@@ -1,0 +1,204 @@
+:host {
+  display: block;
+}
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 1.8rem;
+  padding: 0 0.6rem;
+  gap: 0.45rem;
+  border-radius: 0.6rem;
+  background: rgb(127 127 127 / 14%);
+  border: 1px solid transparent;
+  color: var(--app-navbar-text, #222);
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+
+  &:hover {
+    background: rgb(127 127 127 / 20%);
+  }
+
+  &:focus-within {
+    background: var(--app-panel, white);
+    border-color: rgb(127 127 127 / 35%);
+    box-shadow: 0 0 0 3px rgb(127 127 127 / 15%);
+    color: var(--app-panel-text, #222);
+  }
+
+  &--open:focus-within {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+}
+
+.search__icon {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+
+.search__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+
+  &::placeholder {
+    color: inherit;
+    opacity: 0.55;
+  }
+
+  // The browser's own clear button: we draw ours.
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
+}
+
+.search__hint {
+  flex: 0 0 auto;
+  padding: 0.05rem 0.35rem;
+  border: 1px solid currentColor;
+  border-radius: 0.3rem;
+  font: inherit;
+  font-size: 0.7rem;
+  opacity: 0.45;
+}
+
+.search__clear {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  opacity: 0.55;
+  cursor: pointer;
+
+  &:hover {
+    opacity: 1;
+    background: rgb(127 127 127 / 18%);
+  }
+}
+
+.dropdown {
+  position: absolute;
+  top: 100%;
+  left: -1px;
+  right: -1px;
+  z-index: 1000;
+  max-height: min(28rem, 70vh);
+  overflow-y: auto;
+  padding: 0.3rem;
+  border: 1px solid rgb(127 127 127 / 35%);
+  border-top: 0;
+  border-radius: 0 0 0.6rem 0.6rem;
+  background: var(--app-panel, white);
+  color: var(--app-panel-text, #222);
+  box-shadow: 0 0.75rem 1.5rem rgb(0 0 0 / 18%);
+}
+
+.dropdown__heading {
+  margin: 0.45rem 0.55rem 0.2rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+
+.dropdown__empty {
+  margin: 0.6rem;
+  font-size: 0.85rem;
+  opacity: 0.65;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.4rem 0.55rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &--active {
+    background: rgb(127 127 127 / 16%);
+  }
+}
+
+.option__glyph,
+.option__thumb {
+  flex: 0 0 auto;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 0.3rem;
+}
+
+.option__glyph {
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+}
+
+.option__thumb {
+  object-fit: cover;
+}
+
+.option__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.option__title,
+.option__sub,
+.option__collection {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.option__title {
+  font-size: 0.88rem;
+}
+
+.option__sub {
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+
+.option__collection {
+  flex: 0 1 auto;
+  max-width: 35%;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: rgb(127 127 127 / 14%);
+  font-size: 0.7rem;
+  opacity: 0.8;
+}
