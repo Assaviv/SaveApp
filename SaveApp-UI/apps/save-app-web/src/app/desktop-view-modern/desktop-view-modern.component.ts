@@ -42,7 +42,7 @@ export class DesktopViewModernComponent {
     { id: 'collections', label: 'Collections', icon: 'icons/data-collection.webp' },
     { id: 'analytics', label: 'analytics', icon: 'icons/data-analytics.webp' },
     { id: 'search', label: 'Search', icon: 'icons/ai-search.webp' },
-    { id: 'settings', label: 'Settings', icon: 'icons/gear.webp' },
+    { id: 'settings', label: 'Settings', icon: 'icons/gear.webp', pinEnd: true },
   ];
 
   readonly genericCollections = this.facade.collectionList$;

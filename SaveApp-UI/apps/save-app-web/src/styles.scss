@@ -1,3 +1,10 @@
+// Scale the whole desktop layout with the window. Below a 1536×864 laptop viewport 1rem stays 16px;
+// above it, 1rem grows with the smaller of the two ratios (width or height), so every rem-sized
+// thing (rail, top bar, text, composer) keeps the same proportion to the fr/vw-sized panels.
+html {
+  font-size: max(16px, min(100vw / 96, 100vh / 54));
+}
+
 body {
   margin: 0;
   padding: 0;
@@ -44,7 +51,7 @@ body {
 .data-container {
   flex: 8;
   margin: 0;
-  font-size: medium;
+  font-size: 1rem;
   font-family: 'Franklin Gothic Medium', Arial, sans-serif;
   font-weight: 300;
   word-wrap: break-word;
@@ -64,7 +71,7 @@ body {
 .inputBox {
   flex: 4;
   margin: 1rem;
-  font-size: medium;
+  font-size: 1rem;
   word-wrap: break-word;
   border: none;
   border-right: 0.1rem black solid;
@@ -86,7 +93,7 @@ body {
   background-color: var(--app-button-background, rgb(70, 140, 250));
   color: var(--app-button-text, white);
   border-radius: 0 1rem 1rem 0px;
-  font-size: medium;
+  font-size: 1rem;
 
   &:hover {
     cursor: pointer;

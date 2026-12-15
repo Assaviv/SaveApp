@@ -1,0 +1,106 @@
+<div class="search" [class.search--open]="open() && query().trim()">
+  <svg class="search__icon" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="11" cy="11" r="7" />
+    <line x1="16.5" y1="16.5" x2="21" y2="21" />
+  </svg>
+  <input
+    #input
+    class="search__input"
+    type="search"
+    placeholder="Search cards and collections"
+    autocomplete="off"
+    role="combobox"
+    aria-label="Search cards and collections"
+    aria-controls="global-search-results"
+    [attr.aria-expanded]="open() && !!results()"
+    [attr.aria-activedescendant]="
+      open() && options().length ? 'global-search-option-' + active() : null
+    "
+    [value]="query()"
+    (input)="onInput(input.value)"
+    (focus)="open.set(true)"
+    (keydown)="onKeydown($event)"
+  />
+  @if (query()) {
+    <button
+      type="button"
+      class="search__clear"
+      aria-label="Clear search"
+      (click)="clear()"
+    >
+      ×
+    </button>
+  } @else {
+    <kbd class="search__hint" aria-hidden="true">Ctrl F</kbd>
+  }
+
+  @if (open() && results(); as r) {
+    <div
+      class="dropdown"
+      id="global-search-results"
+      role="listbox"
+      aria-label="Search results"
+    >
+      @if (!r.collections.length && !r.cards.length) {
+        <p class="dropdown__empty">No matches for “{{ query().trim() }}”</p>
+      }
+
+      @if (r.collections.length) {
+        <p class="dropdown__heading">Collections</p>
+        @for (c of r.collections; track c.id; let i = $index) {
+          <button
+            type="button"
+            role="option"
+            class="option"
+            [id]="'global-search-option-' + i"
+            [class.option--active]="i === active()"
+            [attr.aria-selected]="i === active()"
+            (mouseenter)="active.set(i)"
+            (click)="choose({ kind: 'collection', item: c })"
+          >
+            <span class="option__glyph">{{ c.emoji || '📁' }}</span>
+            <span class="option__text">
+              <span class="option__title">{{ c.title }}</span>
+              @if (c.description) {
+                <span class="option__sub">{{ c.description }}</span>
+              }
+            </span>
+          </button>
+        }
+      }
+
+      @if (r.cards.length) {
+        <p class="dropdown__heading">Cards</p>
+        @for (row of cardRows(); track row.card.id) {
+          <button
+            type="button"
+            role="option"
+            class="option"
+            [id]="'global-search-option-' + row.index"
+            [class.option--active]="row.index === active()"
+            [attr.aria-selected]="row.index === active()"
+            (mouseenter)="active.set(row.index)"
+            (click)="choose({ kind: 'card', item: row.card })"
+          >
+            @if (row.preview.thumb) {
+              <img class="option__thumb" [src]="row.preview.thumb" alt="" />
+            } @else {
+              <span class="option__glyph">{{ glyphs[row.card.cardType] }}</span>
+            }
+            <span class="option__text">
+              <span class="option__title">{{
+                row.card.key || row.preview.line || 'Untitled'
+              }}</span>
+              @if (row.card.key && row.preview.line) {
+                <span class="option__sub">{{ row.preview.line }}</span>
+              }
+            </span>
+            <span class="option__collection">{{
+              collectionTitle(row.card.collectionId)
+            }}</span>
+          </button>
+        }
+      }
+    </div>
+  }
+</div>

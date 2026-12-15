@@ -4,6 +4,7 @@ export interface NavItem<T extends string = string> {
   id: T;
   label: string;
   icon: string; // URL; the app decides which file
+  pinEnd?: boolean; // push this item (and any after it) to the end of the bar
 }
 
 @Component({

@@ -1,34 +1,38 @@
 .navbar {
+  position: relative;
   background-color: var(--app-navbar, whitesmoke);
   display: flex;
   height: 100%;
   overflow: visible;
   align-items: center;
 
-  a , .app-name {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  .app-name {
     color: var(--app-navbar-text, black);
-    font-size: large;
-    text-decoration: none;
-    padding: 0rem 1rem;
-
-    &:hover {
-      background-color: #bbf;
-    }
+    font-size: 1.125rem;
+    font-weight: 600;
+    padding: 0 0.5rem 0 0;
   }
 }
 
 // The bookmark PNG is a black shape: use it as a mask so it follows the theme's text color.
+// Its box is as wide as the side rail (3.5rem in the desktop view), so the logo is centered over the rail's icons.
 .logo {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 3.5rem;
+  height: 1.9rem;
   flex: 0 0 auto;
-  margin-left: 0.75rem;
   background-color: var(--app-navbar-text, black);
   mask: url('/bookmark.webp') center / contain no-repeat;
   -webkit-mask: url('/bookmark.webp') center / contain no-repeat;
+}
+
+// Centered on the whole bar, whatever the widths of the brand and the right-hand controls.
+.global-search {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(32rem, 40vw);
+  z-index: 10;
 }
 
 .right-controls {
@@ -60,7 +64,9 @@
   height: 1.1rem;
 }
 
-.themes-button, .logout-button, .login-button {
+.themes-button,
+.logout-button,
+.login-button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -88,7 +94,12 @@
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 35%));
 }
 
-.login-button { padding:.5rem .8rem; border-radius:.4rem; background:var(--app-navigation,#663300); color:var(--app-accent-text,#fff); }
+.login-button {
+  padding: 0.5rem 0.8rem;
+  border-radius: 0.4rem;
+  background: var(--app-navigation, #663300);
+  color: var(--app-accent-text, #fff);
+}
 
 .themes-icon {
   display: block;
