@@ -107,6 +107,7 @@
 
 // ─── Search / feature panels ─────────────────────────────────────────────────
 .search-panel { flex: 1; min-height: 0; overflow: auto; }
+.analytics-panel { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; }
 
 .feature-panel {
   flex: 1;

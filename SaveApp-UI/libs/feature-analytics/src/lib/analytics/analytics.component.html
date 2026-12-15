@@ -1,0 +1,148 @@
+<section class="analytics" aria-label="Analytics">
+  <header class="toolbar">
+    <div class="scope" role="group" aria-label="Scope">
+      <button type="button" [class.active]="scope() === 'all'" [attr.aria-pressed]="scope() === 'all'" (click)="setScope('all')">All collections</button>
+      <button type="button" [class.active]="scope() === 'one'" [attr.aria-pressed]="scope() === 'one'" (click)="setScope('one')">This collection</button>
+    </div>
+    <button type="button" class="refresh" (click)="refresh()" [disabled]="state().status === 'loading'" aria-label="Refresh" title="Refresh">↻</button>
+  </header>
+
+  @if (scope() === 'one' && collections().length) {
+    <label class="picker">
+      <span class="sr-only">Collection</span>
+      <select [value]="collectionId() ?? ''" (change)="pick($any($event.target).value)">
+        @for (c of collections(); track c.id) {
+          <option [value]="c.id">{{ c.emoji }} {{ c.title }}</option>
+        }
+      </select>
+    </label>
+  }
+
+  @switch (state().status) {
+    @case ('offline') {
+      <div class="message">
+        <p>Analytics needs a connection.</p>
+        <button type="button" (click)="refresh()">Retry</button>
+      </div>
+    }
+    @case ('no-collection') {
+      <div class="message"><p>Create a collection to see its insights.</p></div>
+    }
+    @case ('error') {
+      <div class="message" role="alert">
+        <p>Couldn't load analytics.</p>
+        <button type="button" (click)="refresh()">Retry</button>
+      </div>
+    }
+    @case ('loading') {
+      <div class="skeleton" aria-busy="true" aria-label="Loading analytics">
+        <div class="tiles">
+          @for (i of [1, 2, 3, 4]; track i) { <div class="tile bone"></div> }
+        </div>
+        @for (i of [1, 2, 3]; track i) { <div class="insight bone tall"></div> }
+      </div>
+    }
+  }
+
+  @if (data(); as d) {
+    <div class="tiles">
+      <div class="tile"><span class="tile-label">Cards</span><span class="tile-value">{{ d.totals.cards }}</span></div>
+      @if (scope() === 'all') {
+        <div class="tile"><span class="tile-label">Collections</span><span class="tile-value">{{ d.totals.collections ?? 0 }}</span></div>
+      }
+      <div class="tile"><span class="tile-label">Favorites</span><span class="tile-value">{{ d.totals.favorites }}</span></div>
+      <div class="tile"><span class="tile-label">Archived</span><span class="tile-value">{{ d.totals.archived }}</span></div>
+    </div>
+
+    @if (tooLittle()) {
+      <p class="message small">Add a few more cards to see insights.</p>
+    }
+
+    @if (scope() === 'all' && top().length) {
+      <section class="insight">
+        <h3>Top collections</h3>
+        <save-app-bar-list [items]="top()" [selectable]="true" ariaLabel="Top collections by card count" (selected)="openCollection($event)" />
+      </section>
+    }
+
+    @if (mix().length) {
+      <section class="insight">
+        <h3>Card mix</h3>
+        <save-app-bar-list [items]="mix()" ariaLabel="Cards by type" />
+      </section>
+    }
+
+    <section class="insight">
+      <h3>Cards added per week</h3>
+      <save-app-column-chart [items]="weekly()" ariaLabel="Cards added per week, last 12 weeks" />
+      @if (scope() === 'all') {
+        <div class="lists">
+          <div>
+            <h4>Most active this month</h4>
+            @if (d.activeCollections.length) {
+              <ul>
+                @for (c of d.activeCollections; track c.id) {
+                  <li><span>{{ c.emoji }} {{ c.title }}</span><span class="muted">{{ c.count }} {{ c.count === 1 ? 'change' : 'changes' }}</span></li>
+                }
+              </ul>
+            } @else {
+              <p class="muted">Nothing changed in the last 30 days.</p>
+            }
+          </div>
+          @if (d.staleCollections.length) {
+            <div>
+              <h4>Untouched for 90+ days</h4>
+              <ul>
+                @for (c of d.staleCollections; track c.id) {
+                  <li><span>{{ c.emoji }} {{ c.title }}</span><span class="muted">{{ daysAgo(c.lastChangedAt) }}</span></li>
+                }
+              </ul>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    @if (d.checklists.length) {
+      <section class="insight">
+        <h3>Checklists</h3>
+        <ul class="checklists">
+          @for (c of d.checklists; track c.collectionId) {
+            <li>
+              <div class="row"><span>{{ c.title }}</span><span class="muted">{{ c.done }} / {{ c.total }}</span></div>
+              <save-app-progress-bar [value]="c.done" [max]="c.total" [label]="c.title + ' checklist'" />
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    @if (d.fields.length) {
+      <section class="insight">
+        <h3>Detected fields</h3>
+        <ul class="fields">
+          @for (f of d.fields; track f.key) {
+            <li class="field">
+              <div class="row">
+                <strong>{{ fieldSummary(f) }}</strong>
+                <!-- 03 adds a "Make a metric" action here. -->
+                <span class="field-actions"></span>
+              </div>
+              @if (f.kind === FieldKind.NUMERIC && f.numeric; as n) {
+                <p class="muted">min {{ formatNumber(n.min) }} · avg {{ formatNumber(n.avg) }} · max {{ formatNumber(n.max) }}</p>
+                <save-app-bar-list [items]="histogramBars(n.bins)" [ariaLabel]="f.key + ' distribution'" />
+                @if (n.nonNumeric) {
+                  <p class="muted">{{ n.nonNumeric }} {{ n.nonNumeric === 1 ? 'value is' : 'values are' }} not a number</p>
+                }
+              } @else if (f.kind === FieldKind.CATEGORICAL && f.values) {
+                <save-app-bar-list [items]="valueBars(f.values)" [ariaLabel]="f.key + ' values'" />
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    <p class="footnote">Includes synced changes only.</p>
+  }
+</section>

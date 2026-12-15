@@ -19,6 +19,8 @@ tags:
     description: Search the user's cards and stream an LLM answer.
   - name: Suggest
     description: LLM completion of a card value being typed.
+  - name: Analytics
+    description: Automatic insights computed from the user's synced cards.
 
 paths:
   /api/Collections:
@@ -231,6 +233,27 @@ paths:
         '503':
           description: The LLM is down or too slow.
 
+  /api/Analytics/overview:
+    get:
+      tags: [Analytics]
+      operationId: getAnalyticsOverview
+      summary: Automatic insights for all collections, or for one.
+      parameters:
+        - name: collectionId
+          in: query
+          description: Limits every insight to this collection. Omit for all collections.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsOverviewResponse'
+        '404':
+          description: The collection doesn't exist (or isn't the user's).
+
 components:
   securitySchemes:
     profile:
@@ -277,6 +300,28 @@ components:
       $ref: './schemas/sync.yaml#/components/schemas/DeletedResponse'
     UserProfile:
       $ref: './schemas/user-profile.yaml#/components/schemas/UserProfile'
+    AnalyticsOverviewResponse:
+      $ref: './schemas/analytics.yaml#/components/schemas/AnalyticsOverviewResponse'
+    AnalyticsTotals:
+      $ref: './schemas/analytics.yaml#/components/schemas/AnalyticsTotals'
+    CardTypeCount:
+      $ref: './schemas/analytics.yaml#/components/schemas/CardTypeCount'
+    CollectionStat:
+      $ref: './schemas/analytics.yaml#/components/schemas/CollectionStat'
+    WeekCount:
+      $ref: './schemas/analytics.yaml#/components/schemas/WeekCount'
+    ChecklistProgress:
+      $ref: './schemas/analytics.yaml#/components/schemas/ChecklistProgress'
+    FieldKind:
+      $ref: './schemas/analytics.yaml#/components/schemas/FieldKind'
+    DetectedField:
+      $ref: './schemas/analytics.yaml#/components/schemas/DetectedField'
+    NumericSummary:
+      $ref: './schemas/analytics.yaml#/components/schemas/NumericSummary'
+    HistogramBin:
+      $ref: './schemas/analytics.yaml#/components/schemas/HistogramBin'
+    ValueCount:
+      $ref: './schemas/analytics.yaml#/components/schemas/ValueCount'
 
     # CollectionsService only.
     DeleteCardRequest:

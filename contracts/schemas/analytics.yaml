@@ -1,0 +1,199 @@
+openapi: 3.1.0
+info:
+  title: Analytics schemas
+  version: '1'
+paths: {}
+components:
+  schemas:
+    AnalyticsOverviewResponse:
+      description: >-
+        Automatic insights for all of the user's collections, or for one. Archived cards count only in
+        totals.archived. Collection lists (topCollections, activeCollections, staleCollections) are empty
+        for one collection.
+      type: object
+      required: [totals, byType, topCollections, weekly, activeCollections, staleCollections, checklists, fields]
+      properties:
+        totals:
+          $ref: '#/components/schemas/AnalyticsTotals'
+        byType:
+          description: Card count per type, most first. Types with no cards are left out.
+          type: array
+          items:
+            $ref: '#/components/schemas/CardTypeCount'
+        topCollections:
+          description: The 5 collections with the most cards.
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionStat'
+        weekly:
+          description: Cards created per week (by createdAt, weeks start on Monday, UTC) for the last 12 weeks, oldest first. Empty weeks are 0.
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekCount'
+        activeCollections:
+          description: The 3 collections with the most cards added or edited in the last 30 days; count is that number.
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionStat'
+        staleCollections:
+          description: Collections with cards but no card change in 90 days, least recently changed first; count is their card count.
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionStat'
+        checklists:
+          description: Each collection with CHECKBOX cards, least complete first. A card is done when its value is true.
+          type: array
+          items:
+            $ref: '#/components/schemas/ChecklistProgress'
+        fields:
+          description: Keys repeated in 3 or more KEY_VALUE or STORY cards, most frequent first, at most 10.
+          type: array
+          items:
+            $ref: '#/components/schemas/DetectedField'
+
+    AnalyticsTotals:
+      type: object
+      required: [cards, favorites, archived]
+      properties:
+        cards:
+          description: Cards that are not archived.
+          type: integer
+          format: int32
+        collections:
+          description: All collections. Only for all collections.
+          type: integer
+          format: int32
+        favorites:
+          description: Favorite cards that are not archived.
+          type: integer
+          format: int32
+        archived:
+          type: integer
+          format: int32
+
+    CardTypeCount:
+      type: object
+      required: [cardType, count]
+      properties:
+        cardType:
+          $ref: './card.yaml#/components/schemas/CardType'
+        count:
+          type: integer
+          format: int32
+
+    CollectionStat:
+      type: object
+      required: [id, title, emoji, count]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        emoji:
+          type: string
+        count:
+          type: integer
+          format: int32
+        lastChangedAt:
+          description: The last change to one of its cards. Set on staleCollections only.
+          type: string
+          format: date-time
+
+    WeekCount:
+      type: object
+      required: [weekStart, count]
+      properties:
+        weekStart:
+          description: The week's Monday (UTC).
+          type: string
+          format: date
+        count:
+          type: integer
+          format: int32
+
+    ChecklistProgress:
+      type: object
+      required: [collectionId, title, done, total]
+      properties:
+        collectionId:
+          type: string
+        title:
+          type: string
+        done:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+
+    FieldKind:
+      description: NUMERIC when at least 80% of the values are numbers; CATEGORICAL when not, with at most 8 distinct values; else OTHER.
+      type: string
+      enum: [NUMERIC, CATEGORICAL, OTHER]
+
+    DetectedField:
+      type: object
+      required: [key, count, kind]
+      properties:
+        key:
+          description: The most common spelling. Keys match trimmed and case-insensitively.
+          type: string
+        count:
+          type: integer
+          format: int32
+        kind:
+          $ref: '#/components/schemas/FieldKind'
+        numeric:
+          $ref: '#/components/schemas/NumericSummary'
+        values:
+          description: CATEGORICAL only. Each value with its count, most first. An empty value is "".
+          type: array
+          items:
+            $ref: '#/components/schemas/ValueCount'
+
+    NumericSummary:
+      type: object
+      required: [min, avg, max, nonNumeric, bins]
+      properties:
+        min:
+          type: number
+          format: double
+        avg:
+          type: number
+          format: double
+        max:
+          type: number
+          format: double
+        nonNumeric:
+          description: Values that are not numbers.
+          type: integer
+          format: int32
+        bins:
+          description: 5 equal-width bins from min to max (one bin when they are equal). The last bin includes max.
+          type: array
+          items:
+            $ref: '#/components/schemas/HistogramBin'
+
+    HistogramBin:
+      type: object
+      required: [from, to, count]
+      properties:
+        from:
+          type: number
+          format: double
+        to:
+          type: number
+          format: double
+        count:
+          type: integer
+          format: int32
+
+    ValueCount:
+      type: object
+      required: [value, count]
+      properties:
+        value:
+          type: string
+        count:
+          type: integer
+          format: int32

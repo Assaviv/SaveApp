@@ -1,0 +1,75 @@
+:host { display: block; color: var(--app-text); }
+
+.analytics { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 0.25rem 0; }
+// Long titles, keys and option text wrap or truncate instead of widening the panel.
+.analytics > *, .row > :first-child, .lists li > :first-child { min-width: 0; overflow-wrap: anywhere; }
+
+.toolbar { display: flex; align-items: center; gap: 0.5rem; }
+.scope {
+  display: flex; flex: 1; padding: 0.2rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--app-card-background) 70%, transparent);
+}
+.scope button {
+  flex: 1; min-height: 2.2rem; border: 0; border-radius: 999px; background: transparent;
+  color: var(--app-text); font: inherit; font-size: 0.82rem; cursor: pointer;
+}
+.scope button.active { background: var(--app-button-background); color: var(--app-button-text); font-weight: 600; }
+.refresh, .message button {
+  min-width: 2.4rem; min-height: 2.4rem; border: 1px solid var(--border, rgb(127 127 127 / 35%)); border-radius: 999px;
+  background: transparent; color: var(--app-text); font: inherit; cursor: pointer;
+}
+.refresh:disabled { opacity: 0.5; cursor: default; }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--app-button-background); outline-offset: 2px; }
+
+.picker select {
+  width: 100%; max-width: 100%; text-overflow: ellipsis; min-height: 2.4rem; padding: 0 0.6rem; border: 1px solid var(--border, rgb(127 127 127 / 35%));
+  border-radius: 0.7rem; background: var(--app-card-background); color: var(--app-text); font: inherit;
+}
+
+.tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.4rem; } // one row: 3 or 4 tiles
+.tile { display: grid; gap: 0.05rem; padding: 0.4rem 0.4rem; border-radius: 0.8rem; background: var(--app-card-background); }
+.tile-label { overflow: hidden; color: var(--text-secondary, var(--app-body-text)); font-size: 0.65rem; text-overflow: ellipsis; white-space: nowrap; }
+.tile-value { font-size: 1.15rem; font-weight: 650; line-height: 1.2; }
+
+// Not ".card": both apps style that class globally (fixed width, margin, shadow) for collection cards.
+.insight { padding: 0.6rem 0.75rem; border-radius: 1rem; background: var(--app-card-background); }
+:host-context(.waves-enabled) .insight, :host-context(.waves-enabled) .tile {
+  background: color-mix(in srgb, var(--app-card-background) var(--glass, 65%), transparent);
+}
+h3 { margin: 0 0 0.35rem; font-size: 0.88rem; }
+h4 { margin: 0.5rem 0 0.2rem; font-size: 0.78rem; }
+ul { margin: 0; padding: 0; list-style: none; }
+.muted { color: var(--text-secondary, var(--app-body-text)); font-size: 0.78rem; }
+p.muted { margin: 0.15rem 0; }
+.row { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+
+.lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0 1rem; }
+.lists li { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.1rem 0; font-size: 0.8rem; }
+
+.checklists { display: grid; gap: 0.45rem; }
+.checklists .row { margin-bottom: 0.2rem; font-size: 0.82rem; }
+
+.fields { display: grid; gap: 0.5rem; }
+.field + .field { padding-top: 0.5rem; border-top: 1px solid var(--border, rgb(127 127 127 / 20%)); }
+.field strong { font-size: 0.88rem; }
+
+.message { display: grid; justify-items: center; gap: 0.5rem; padding: 1rem; text-align: center; }
+.message p { margin: 0; }
+.message.small { padding: 0.25rem; color: var(--text-secondary, var(--app-body-text)); font-size: 0.85rem; }
+.footnote { margin: 0; color: var(--text-secondary, var(--app-body-text)); font-size: 0.72rem; text-align: center; }
+
+.skeleton { display: grid; gap: 0.5rem; }
+.bone {
+  min-height: 2.6rem; border-radius: 0.8rem;
+  background: linear-gradient(90deg, var(--app-card-background) 25%, color-mix(in srgb, var(--app-card-background) 60%, var(--app-text) 8%) 50%, var(--app-card-background) 75%);
+  background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite;
+}
+.bone.tall { min-height: 6rem; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .bone { animation: none; } }
+
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+// Denser charts than the ui defaults.
+save-app-column-chart { --chart-height: 5rem; }
+save-app-bar-list { --chart-row-height: 1.35rem; --chart-row-gap: 0.15rem; }

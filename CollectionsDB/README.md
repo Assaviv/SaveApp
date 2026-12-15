@@ -20,16 +20,19 @@ flowchart TD
         C["CollectionsController<br/>/api/Collections"]
         R["RAGController<br/>/api/RAG"]
         SG["SuggestController<br/>/api/Suggest"]
+        AN["AnalyticsController<br/>/api/Analytics"]
         CU["CurrentUser<br/>(reads X-Profile)"]
     end
 
     subgraph Application
         CSvc[CollectionsService]
         RSvc[RagService]
+        ASvc["AnalyticsService<br/>shapes insights, detects fields"]
     end
 
     subgraph Persistence
         Repo[EfCollectionsRepository]
+        ARepo["EfAnalyticsRepository<br/>group-bys + one raw SQL"]
         Ctx["CollectionsDBContext<br/>per-user query filters"]
     end
 
@@ -44,6 +47,7 @@ flowchart TD
     RSvc --> Llm --> OL[Ollama]
     CSvc --> Emb --> OL
     SG --> Sug --> OL
+    AN --> ASvc --> ARepo --> Ctx
     Repo -->|query embedding| Emb
     CU -.->|UserId| Ctx
 ```
@@ -181,6 +185,7 @@ Collection and card responses carry `version`, `createdAt` and `updatedAt`; coll
 | POST | `/api/Collections/{targetId}/Cards/{cardId}/move` | Body `{ rank }` (required). Moves a card to `rank` in the target. Same collection + rank = reorder. The card keeps its ID and embedding. Idempotent. 404 if the card or the target isn't visible to the user. |
 | GET | `/health` | Liveness check used by the AppHost. |
 | POST | `/api/RAG/search` | Server-sent events (SSE) stream, see above. |
+| GET | `/api/Analytics/overview?collectionId=` | Automatic insights for all collections, or one (404 if it isn't the user's). Archived cards count only in `totals.archived`. Returns `totals` (`collections` for all only), `byType`, `topCollections` (5 by card count), `weekly` (cards created per week, by `createdAt`, Monday weeks in UTC, last 12, empty weeks 0), `activeCollections` (3 with the most cards added or edited in 30 days), `staleCollections` (cards but no card change in 90 days, at most 10), `checklists` (CHECKBOX done/total per collection, least complete first) and `fields`; the collection lists are empty for one collection. `EfAnalyticsRepository` reads everything in one `REPEATABLE READ` snapshot: EF group-bys (scoped by the query filters) plus one raw SQL query for **detected fields**, which filters on `"UserId"` itself and reads only KEY_VALUE/STORY values. A field is a key (trimmed, case-insensitive, most common spelling shown) on 3+ cards; NUMERIC when 80%+ of its values are numbers (a JSON number or a string matching `^\s*-?\d+(\.\d+)?\s*$`, the regex guarding every cast) with min/avg/max, 5 equal bins and the non-number count; CATEGORICAL when not, with at most 8 distinct values (none over 100 chars); else OTHER. The 10 most frequent are returned. `AnalyticsService` shapes the response (thresholds are constants there). |
 | POST | `/api/Suggest` | AI completion of a card's value being typed (never the key). Body `{ cardType, key, value, collection?: { title, description, examples: [{ key, value }] } }` → `{ text }`: the text to append (a continuation, or the whole value when it is empty). `examples` are the collection's latest cards, so the model copies their style and topic. KEY_VALUE and STORY only; 400 when key and value are both blank, or the value has a line break or is longer than `Suggest:MaxValueChars`; 503 when Ollama fails or times out (30 s). The context is cut, not rejected: the key, title, description and each example to their `Suggest:*` limits, and examples beyond `Suggest:MaxExamples`. Reads no stored data (the client sends the collection context). `OllamaCardSuggestService` uses the answer model with the same `num_ctx` (no reload) and puts the typed text last in the prompt, so Ollama reuses its cached prefix while the user types. A client that aborts the request also stops generation. |
 
 Calling the API directly needs an `X-Profile: {"id":"…","name":"…"}` header. Without it, DB access throws `Unauthorized`.
@@ -225,7 +230,7 @@ xUnit + NSubstitute; no Postgres, Ollama or Docker. Repositories and `ICollectio
 | Folder | Covers |
 |---|---|
 | `Domain/` | `Card.ToText()` (no base64 for IMAGE/AUDIO), the blank-id Guid, `InboxId` (checked against Python's `uuid5`) |
-| `Application/` | `SyncService` paging logic, `CollectionsService` (Kind never from the client, inbox can't be deleted, card saved when embedding fails) |
+| `Application/` | `AnalyticsService` (field detection and classification, histogram bins, Monday weeks, collection list ranking, 404), `SyncService` paging logic, `CollectionsService` (Kind never from the client, inbox can't be deleted, card saved when embedding fails) |
 | `Api/` | Controllers' status codes and validation, the RAG SSE stream (event order, AUDIO `src` dropped, `error` event, quiet client abort), mappers, `CurrentUser` / `X-Profile` |
 | `Services/` | Embedding request shape and prefixes, LLM prompts and request options, `Clean`, `TextLimits`, options validators |
 
@@ -239,6 +244,7 @@ Testcontainers starts one Postgres for the run, set up like the AppHost's: the `
 | `Persistence/TenancyTests` | Owner stamping and the query filters: another user can't read, change, move, delete or add to a user's data, nor reach their embeddings in search |
 | `Persistence/CollectionsRepositoryTests` | Idempotent creates, `(Rank, Id)` byte order (`COLLATE "C"`), update keeps rank, move keeps id and embedding, cascades, one inbox per user, pgvector search (nearest first, ≤ 0.5, top 3) |
 | `Persistence/SyncVersioningTests` | Per-user version counter from the triggers (`ExecuteUpdate`/`ExecuteDelete` included), tombstones (cascaded cards too), reset vs delta, paging through `SyncService`, inbox on `since=0`, purge and `purged_before` forcing a reset |
+| `Api/AnalyticsTests` | `GET api/Analytics/overview` over real data: the spec's seed (checklist 2/5, `Score` numeric with 1 non-number), scope narrowing, archived cards only in the Archived tile, an offline-created card in its own week, `weekStart` as a date, 404 and another user seeing none of it |
 | `Api/TimestampTests` | `createdAt` keeps a past client time and falls back to server time when missing or in the future; PUT and move bump `updatedAt` but never `createdAt`; both reach `GET api/Sync/changes` |
 | `Api/ApiTests` | The real `Program.cs` through `WebApplicationFactory` (`Support/ApiFactory`, fake embeddings and Ollama, background jobs removed): first sync, create → delta → delete round trip, enums as names, move, 404 for another user, inbox delete, RAG search over SSE |
 
