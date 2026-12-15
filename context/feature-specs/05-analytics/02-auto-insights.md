@@ -1,0 +1,103 @@
+# 02 – Automatic insights, Release 1 (contract + backend + client)
+
+## Goal
+Replace the "not ready yet" placeholder in both apps with a panel that is useful with **zero configuration**, for one collection or across all of them.
+
+User stories:
+1. I open Analytics and immediately see how much I've saved, and of what kind.
+2. I switch between **one collection** and **all collections**.
+3. I see my progress on checklists without setting anything up.
+4. I see the fields I keep repeating (e.g. `Rating`), with their numbers summarized.
+5. I see when I've been active and which collections I've neglected.
+
+## Behaviour
+
+### FR-1 Access and states
+- The panel requires sign-in. The existing `LoginRequired` gate stays.
+- **Offline** (`SYNC_ACTIVE` false): "Analytics needs a connection", with a retry action.
+- **Loading**: a skeleton for each section.
+- **Error**: an inline error with a retry action.
+- **Too little data** (fewer than 5 cards in scope): "Add a few more cards to see insights". The tiles still show.
+- Data loads when the panel opens, and a **Refresh** button reloads it.
+- A footnote says "Includes synced changes only".
+
+### FR-2 Scope
+- A switch at the top: **All collections** | **This collection**.
+- *This collection* defaults to the selected collection (`CollectionSelectionService`), and a picker can change it.
+- Every section respects the scope.
+- Archived cards are **excluded** from every insight. They appear only in the "Archived" tile.
+
+### FR-3 Overview tiles
+- The tiles are **Cards**, **Collections** (all-collections scope only), **Favorites** and **Archived**.
+- All-collections scope also lists the **top 5 collections by card count**. Tapping one switches the scope to it.
+
+### FR-4 Card mix
+- One bar per card type (Subject, Story, Key–value, Checkbox, Link, Image, Audio), with count and %.
+- Types with 0 cards are hidden.
+
+### FR-5 Activity
+- **Cards added per week** for the last 12 weeks, as a column chart. Empty weeks show as 0.
+- All-collections scope adds two lists:
+  - **Most active this month**: the top 3 collections by cards added or edited in the last 30 days.
+  - **Untouched for 90+ days**: collections with no card change in 90 days.
+- A card with no `createdAt` is counted in the totals but not in trends.
+
+### FR-6 Checklists
+- Each collection with CHECKBOX cards shows **done / total** and a progress bar.
+- A card is done when its value is `true`.
+- Collections are sorted with the least complete first.
+- The section is hidden when the scope has no CHECKBOX cards.
+
+### FR-7 Detected fields
+- A **field** is a key repeated in **≥ 3** KEY_VALUE or STORY cards in the scope. Keys are matched trimmed and case-insensitively, and the most common spelling is shown (e.g. `Rating ×12`).
+- **Numeric field**: at least 80% of its values are numbers (a JSON number, or a string matching `^\s*-?\d+(\.\d+)?\s*$`). It shows:
+  - min / average / max
+  - a 5-bin histogram
+  - the count of values that are not numbers
+- **Categorical field**: not numeric, with at most 8 distinct values. It shows each value with its count, e.g. `Status: done 7 · todo 3`.
+- Any other field shows only its name and count.
+- At most 10 fields are shown, the most frequent first.
+- Leave room for 03's **Make a metric** action on each field.
+
+## Implementation
+1. **Contract**: a new `contracts/schemas/analytics.yaml` with `AnalyticsOverviewResponse`:
+   - `totals { cards, collections, favorites, archived }`
+   - `byType [{ cardType, count }]`
+   - `topCollections [{ id, title, emoji, count }]`
+   - `weekly [{ weekStart, count }]`
+   - `activeCollections`, `staleCollections`
+   - `checklists [{ collectionId, title, done, total }]`
+   - `fields [{ key, count, kind: NUMERIC | CATEGORICAL | OTHER, numeric?: { min, avg, max, nonNumeric, bins [{ from, to, count }] }, values?: [{ value, count }] }]`
+
+   Add `GET /api/Analytics/overview?collectionId=` (optional) to `collections-api.yaml`.
+2. **Backend**: `Api/Controllers/AnalyticsController.cs` → `Application/Analytics/AnalyticsService.cs` (+ interface), registered in `Program.cs`.
+   - Totals, mix, top collections, weekly, activity and checklists use EF group-bys. The query filters scope them to the user, so don't add a user filter by hand.
+   - Field detection is one raw SQL query (`jsonb_typeof`, `"Value" #>> '{}'`, the numeric regex guarding every cast), schema-qualified (`collections.cards`) and filtered on `"UserId"` explicitly, since raw SQL skips the EF filters. The query never reads IMAGE/AUDIO values.
+   - An unknown `collectionId` returns 404.
+3. **Chart parts** in `libs/ui`, exported from `@save-app/ui`:
+   - `BarListComponent` (horizontal bars with label and value; used for the mix, top collections, histogram and categorical values)
+   - `ProgressBarComponent`
+   - `ColumnChartComponent` (weekly)
+
+   They are plain CSS/SVG, with colors from the theme's CSS variables. Read the `dataviz` skill before building them.
+4. **New lib `feature-analytics`** (`libs/feature-analytics`, alias `@save-app/feature-analytics` in `tsconfig.base.json`, set up like `feature-settings`):
+   - `AnalyticsService`: HttpClient `GET api/Analytics/overview`, through the gateway. The `authInterceptor` adds the token.
+   - `<save-app-analytics>`: the scope switch, the sections from FR-1 to FR-7, and the states. Standalone, signals, `inject()`.
+5. **Hosts**:
+   - Web: `collection-analytics.component.html` keeps its `LoginRequired` gate and renders `<save-app-analytics>`.
+   - Mobile: the `*ngSwitchCase="'analytics'"` section in `mobile-view-modern.component.html` does the same.
+6. **Docs**: CLAUDE.md (the endpoint, the new lib in the Nx project list and in Frontend structure), `CollectionsDB/README.md`, `SaveApp-UI/README.md`.
+
+## Acceptance criteria
+- A new user with 0 cards sees the empty state and no errors.
+- Seeded collection: 5 Checkbox cards with 2 done, and `Score` on 6 cards with one value `"n/a"`. The panel shows **2/5**, and `Score` as numeric with **1 non-numeric** value.
+- Switching scope updates every section, and the numbers match that collection's cards.
+- Archived cards change only the Archived tile.
+- A card created offline and synced later counts in the week it was created.
+- User B never sees user A's numbers.
+- Works on web (side panel) and mobile (Analytics tab), light and dark theme.
+
+## Verification
+- Seed the data above through the API on :5056 with `X-Profile: {"id":"dev","name":"dev"}`, then `curl` the overview for both scopes.
+- `npx nx test feature-analytics`, `npx nx test ui`, `npx nx lint feature-analytics`.
+- Check the acceptance criteria manually on web and mobile, then sign in as a second user to confirm isolation.
