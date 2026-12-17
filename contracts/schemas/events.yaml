@@ -1,0 +1,89 @@
+openapi: 3.1.0
+info:
+  title: Event schemas
+  version: '1'
+paths: {}
+components:
+  schemas:
+    CollectionsEventType:
+      description: What changed. The names match the type strings the outbox triggers write. Travels as its name.
+      type: string
+      enum:
+        - COLLECTION_CREATED
+        - COLLECTION_UPDATED
+        - COLLECTION_DELETED
+        - CARD_CREATED
+        - CARD_UPDATED
+        - CARD_MOVED
+        - CARD_DELETED
+
+    CollectionsEvent:
+      description: |
+        One change to a user's cards or collections, published by CollectionsService's outbox relay.
+
+        Topic `collections.events.v1`, key = `userId`. Internal (service to service), so it carries the user.
+
+        Payload by type:
+        - `collection` (CollectionMetadataResponse): set for COLLECTION_CREATED and COLLECTION_UPDATED.
+        - `card` (CardResponse): set for CARD_CREATED, CARD_UPDATED and CARD_MOVED. The full card after the
+          change, with its current `collectionId`.
+        - `deleted` (DeletedResponse): set for COLLECTION_DELETED and CARD_DELETED.
+
+        Guarantees:
+        - Delivery is at-least-once: an event can arrive twice.
+        - Events of a user usually arrive in `version` order, but not always: an event that failed to
+          publish is parked and replayed later, after newer events of the same user. A replay carries the
+          entity's current state.
+
+        How to apply an event (required). Keep the last applied `version` per entity (card id, collection id),
+        deletes included:
+        1. `version` <= the entity's last version: ignore the event (a duplicate, or older than what you have).
+        2. A `*_DELETED` event: delete the entity and keep a tombstone `(id, version)`, so a late older event
+           can't bring it back.
+        3. Otherwise apply the event's full state (upsert) and store its `version`.
+        4. A card may name a `collectionId` you have not seen yet: store it anyway, with no foreign key to the
+           collection.
+
+        Never keep one watermark per user and skip by it: a replayed event about another entity would be
+        dropped forever. A consumer may purge its tombstones after a while, but a replay older than that
+        window can then bring an entity back, so keep them at least as long as the dead-letter table can hold
+        rows (forever by default).
+
+        Fields are additive and optional only, like the API: an old consumer keeps reading new events.
+        A breaking change is a new topic (`collections.events.v2`).
+      type: object
+      required: [eventId, type, userId, version, occurredAt]
+      properties:
+        eventId:
+          type: string
+          format: uuid
+          description: Unique per event. A duplicate delivery has the same eventId.
+        type:
+          $ref: '#/components/schemas/CollectionsEventType'
+        userId:
+          type: string
+          description: The user's Keycloak sub.
+        version:
+          type: integer
+          format: int64
+          description: >-
+            The user's sync version of this change (the same number GET api/Sync/changes returns).
+            It increases per user, so it also increases per card and per collection.
+        occurredAt:
+          type: string
+          format: date-time
+          description: When the change was written (the outbox row's created_at).
+        # No description next to these $refs: openapi-generator (Java) would emit a copy class for each.
+        # Which one is set is documented in the CollectionsEvent description.
+        collection:
+          $ref: './collection.yaml#/components/schemas/CollectionMetadataResponse'
+        card:
+          $ref: './card.yaml#/components/schemas/CardResponse'
+        deleted:
+          $ref: './sync.yaml#/components/schemas/DeletedResponse'
+        valueOmitted:
+          type: boolean
+          description: >-
+            True when card.value is incomplete: base64 data: URLs were removed (an IMAGE value, an AUDIO
+            src or cover), or the value was over 256 KB and is null. Fetch the card from the API for the
+            full value.
