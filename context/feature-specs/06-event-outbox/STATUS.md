@@ -2,8 +2,8 @@
 
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
-| 01 | [Outbox table and triggers](01-outbox-table-and-triggers.md) | Backend DB (`CollectionsDB/src/Persistence/Sql/`) | – | ⬜ Not started | |
-| 02 | [Event contract](02-event-contract.md) | Contract (`contracts/schemas/events.yaml`) | – | ⬜ Not started | |
+| 01 | [Outbox table and triggers](01-outbox-table-and-triggers.md) | Backend DB (`CollectionsDB/src/Persistence/Sql/`) | – | 🟨 In review | [#87](https://github.com/Assaviv/SaveApp/pull/87) |
+| 02 | [Event contract](02-event-contract.md) | Contract (`contracts/schemas/events.yaml`) | – | 🟨 In review | [#88](https://github.com/Assaviv/SaveApp/pull/88) |
 | 03 | [Kafka and the outbox relay](03-kafka-and-relay.md) | Backend (`CollectionsDB/src/Services/Events/`) + AppHost | 01, 02 | ⬜ Not started | |
 | 04 | [Dead-letter table](04-dead-letter-queue.md) | Backend DB + relay | 03 | ⬜ Not started | |
 
