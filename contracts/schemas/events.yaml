@@ -6,7 +6,7 @@ paths: {}
 components:
   schemas:
     CollectionsEventType:
-      description: What changed. The names match the type strings the outbox triggers write. Travels as its name.
+      description: What changed. Travels as its name.
       type: string
       enum:
         - COLLECTION_CREATED
@@ -19,7 +19,7 @@ components:
 
     CollectionsEvent:
       description: |
-        One change to a user's cards or collections, published by CollectionsService's outbox relay.
+        One change to a user's cards or collections, published by CollectionsService through its transactional outbox (CAP).
 
         Topic `collections.events.v1`, key = `userId`. Internal (service to service), so it carries the user.
 
@@ -31,9 +31,8 @@ components:
 
         Guarantees:
         - Delivery is at-least-once: an event can arrive twice.
-        - Events of a user usually arrive in `version` order, but not always: an event that failed to
-          publish is parked and replayed later, after newer events of the same user. A replay carries the
-          entity's current state.
+        - Events are not ordered, not even per user: they are sent in parallel, and a failed send is
+          retried later, after newer events. A retried event carries the state it had when it was written.
 
         How to apply an event (required). Keep the last applied `version` per entity (card id, collection id),
         deletes included:
@@ -44,10 +43,10 @@ components:
         4. A card may name a `collectionId` you have not seen yet: store it anyway, with no foreign key to the
            collection.
 
-        Never keep one watermark per user and skip by it: a replayed event about another entity would be
-        dropped forever. A consumer may purge its tombstones after a while, but a replay older than that
-        window can then bring an entity back, so keep them at least as long as the dead-letter table can hold
-        rows (forever by default).
+        Never keep one watermark per user and skip by it: a late event about another entity would be
+        dropped forever. A consumer may purge its tombstones after a while, but a late event older than that
+        window can then bring an entity back, so keep them at least 90 days (how long the producer keeps a
+        failed event for a retry).
 
         Fields are additive and optional only, like the API: an old consumer keeps reading new events.
         A breaking change is a new topic (`collections.events.v2`).
@@ -72,7 +71,7 @@ components:
         occurredAt:
           type: string
           format: date-time
-          description: When the change was written (the outbox row's created_at).
+          description: When the change was written.
         # No description next to these $refs: openapi-generator (Java) would emit a copy class for each.
         # Which one is set is documented in the CollectionsEvent description.
         collection:
@@ -84,6 +83,6 @@ components:
         valueOmitted:
           type: boolean
           description: >-
-            True when card.value is incomplete: base64 data: URLs were removed (an IMAGE value, an AUDIO
-            src or cover), or the value was over 256 KB and is null. Fetch the card from the API for the
-            full value.
+            True when the entity in the event is incomplete: base64 data: URLs were removed (an IMAGE value,
+            an AUDIO src or cover), a card value over 256 KB is null, or a text field over 64 KB was cut.
+            Fetch the entity from the API for the full content.

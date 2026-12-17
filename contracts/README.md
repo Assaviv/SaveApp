@@ -9,7 +9,7 @@ The source of truth for every wire shape, as OpenAPI 3.1. Each stack uses a libr
 | `schemas/sync.yaml` | `ChangesResponse`, `DeletedResponse`, `TombstoneKind` |
 | `schemas/analytics.yaml` | `AnalyticsOverviewResponse` and its parts (`DetectedField`, `FieldKind`, `NumericSummary`, …). Served by AnalyticsService; the path stays in `collections-api.yaml`, the one public API behind the gateway. |
 | `schemas/user-profile.yaml` | `UserProfile`, the `X-Profile` header JSON (gateway → services) |
-| `schemas/events.yaml` | `CollectionsEvent`, `CollectionsEventType`: the Kafka event CollectionsService's outbox publishes (see [Events](#events)). No path uses them; `collections-api.yaml` lists them so every generator names them. |
+| `schemas/events.yaml` | `CollectionsEvent`, `CollectionsEventType`: the Kafka event CollectionsService publishes through its outbox (CAP) (see [Events](#events)). No path uses them; `collections-api.yaml` lists them so every generator names them. |
 | `collections-api.yaml` | CollectionsService paths. It `$ref`s `schemas/*` and lists them under `components.schemas`, so every generator names them. |
 
 Each `schemas/*.yaml` is a complete OpenAPI document (empty `paths`), so a stack can generate from one file alone. A new service gets its own `<name>-api.yaml` that `$ref`s the same schemas. Enums travel as their **names** (strings).
@@ -22,10 +22,10 @@ Each `schemas/*.yaml` is a complete OpenAPI document (empty `paths`), so a stack
 
 ## Events
 
-`CollectionsEvent` (`schemas/events.yaml`) is one change to a user's cards or collections, published on Kafka topic `collections.events.v1` with key = `userId`. It carries the full `CardResponse` / `CollectionMetadataResponse` after the change, or a `DeletedResponse`. `valueOmitted` says a card value lost its base64 media or was over 256 KB (fetch it from the API).
+`CollectionsEvent` (`schemas/events.yaml`) is one change to a user's cards or collections, published on Kafka topic `collections.events.v1` with key = `userId`. It carries the full `CardResponse` / `CollectionMetadataResponse` after the change, or a `DeletedResponse`. `valueOmitted` says the entity is incomplete: base64 media removed, a card value over 256 KB nulled, or a text field over 64 KB cut (fetch it from the API).
 
 - Delivery is **at-least-once**: an event can arrive twice.
-- A user's events **usually** arrive in `version` order, but not always: an event that failed to publish is parked and replayed later, after newer events of the same user.
+- Events are **not ordered**, not even per user: they are sent in parallel, and a failed send is retried later, after newer events.
 
 **How a consumer must apply events.** Keep the last applied `version` **per entity** (card id, collection id), deletes included:
 1. `version` ≤ the entity's last version → ignore it (a duplicate, or older than what you have).
@@ -33,7 +33,7 @@ Each `schemas/*.yaml` is a complete OpenAPI document (empty `paths`), so a stack
 3. Otherwise apply the event's full state (upsert) and store its `version`.
 4. A card may name a `collectionId` you have not seen yet: store it anyway, with no foreign key to the collection.
 
-Never keep one watermark per **user** and skip by it: a replayed event about another entity would be dropped forever. Keep tombstones at least as long as the dead-letter table can hold rows (forever by default), or an old replay can bring an entity back.
+Never keep one watermark per **user** and skip by it: a late event about another entity would be dropped forever. Keep tombstones at least 90 days (how long the producer keeps a failed event for a retry), or a late event can bring an entity back.
 
 Event fields follow the same rule as the API: **additive and optional only**, so an old consumer keeps reading new events. A breaking change is a new topic (`collections.events.v2`).
 
