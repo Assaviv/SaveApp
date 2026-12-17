@@ -45,6 +45,7 @@ flowchart TD
     CSvc --> Emb --> OL
     SG --> Sug --> OL
     Repo -->|query embedding| Emb
+    Repo -->|"event, same transaction"| CAP["CAP outbox<br/>collections.published"] --> KF[Kafka]
     CU -.->|UserId| Ctx
 ```
 
@@ -148,6 +149,29 @@ sequenceDiagram
 ```
 
 All reads run in one `REPEATABLE READ` snapshot: separate `READ COMMITTED` statements could miss a row that commits between them, and the returned `version` would then skip it for good.
+
+## Events
+
+Every repository write publishes a `CollectionsEvent` ([contract](../contracts/schemas/events.yaml)) to Kafka topic `collections.events.v1`, keyed by the user id, through the [CAP](https://cap.dotnetcore.xyz) outbox. The event is stored in CAP's `collections.published` table **in the write's transaction**, and CAP sends it after the commit, so a committed change always gets its event and a rolled-back one never does.
+
+```mermaid
+flowchart LR
+    W["EfCollectionsRepository write"] -->|"one transaction<br/>(IEventPublisher.BeginAsync)"| T[("collections.cards / collections ...<br/>+ collections.published")]
+    T -->|"after commit (parallel send)"| CAP[CAP] -->|"acks=all, idempotent"| K[("Kafka<br/>collections.events.v1")]
+    CAP -.->|"failed: retry every 60 s, ~1 day"| T
+```
+
+- `Services/Events/`: `CollectionsEventFactory` (event from the saved entity or its tombstone, with the API's shape; the size guard drops `data:` media and values over 256 KB and cuts long text, setting `valueOmitted`), `EventPublisher` (`IEventPublisher`: the CAP transaction and the publish with the Kafka key), `KafkaTopicInitializer` (creates the topic with `Events:Partitions`), `OwnedSchemaStorageInitializer` (CAP's table script without `CREATE SCHEMA`, which `collections_service` may not run), `EventMetrics`.
+- Which write emits what: create/update/move → `*_CREATED` / `*_UPDATED` / `CARD_MOVED` with the row's version; deletes → `*_DELETED` from the tombstone (a collection delete emits one `CARD_DELETED` per card, then `COLLECTION_DELETED`, in version order). No-ops (replays, missing rows, unchanged updates, a move to the same place) emit nothing. Events are **not ordered** (parallel send): consumers order by `version`.
+- Config `Events:*`: `Topic`, `Partitions` (3), `SendTimeoutSeconds` (30), `RetryIntervalSeconds` (60), `RetryCount` (1440 ≈ 1 day of Kafka outage), `FailedExpirySeconds` (90 days). After its retries an event stays `Failed`; requeue with `UPDATE collections.published SET "Retries" = 0 WHERE "StatusName" = 'Failed';`.
+- **Metrics** (meter `CollectionsService.Events`, Aspire dashboard → Metrics): `collections.events.sent`, `send_errors` (tag `error`: the Kafka error code), `send_duration`, `gave_up`, and gauges `pending`, `failed` (gave up: needs a requeue), `oldest_pending_age`.
+
+| Crash point | Result |
+|---|---|
+| Before the commit | Neither the change nor the event exists |
+| After the commit, before CAP sends | The event is in `collections.published`; the retry processor sends it after the restart |
+| After Kafka's ack, before CAP marks it `Succeeded` | Sent again: a duplicate, which consumers ignore (same `version`) |
+| Kafka down | Writes stay fast; events retry for a day, then stay `Failed` for a requeue |
 
 ## RAG flow
 

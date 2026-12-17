@@ -20,7 +20,8 @@ public class SchemaTests(PostgresFixture fixture)
     public async Task MigrationsCreateEveryTableInTheCollectionsSchema()
     {
         var tables = await fixture.ScalarAsync<string[]>(
-            "SELECT array_agg(table_name::text ORDER BY table_name) FROM information_schema.tables WHERE table_schema = 'collections'");
+            "SELECT array_agg(table_name::text ORDER BY table_name) FROM information_schema.tables WHERE table_schema = 'collections'" +
+            " AND table_name NOT IN ('published', 'received')"); // CAP's, created by the host's startup (EventOutboxApiTests)
 
         Assert.Equal(
             ["__EFMigrationsHistory", "card_embeddings", "cards", "collections", "tombstones", "user_versions"],

@@ -22,6 +22,7 @@ The decision and its trade-offs are in [PROBLEMS.md](PROBLEMS.md). The CAP behav
    |---|---|---|
    | `Topic` | `collections.events.v1` | |
    | `Partitions` | 3 | |
+   | `SendTimeoutSeconds` | 30 | librdkafka's `message.timeout.ms` (its default is 300 s). Tests use 1 |
    | `RetryIntervalSeconds` | 60 | CAP's `FailedRetryInterval` |
    | `RetryCount` | 1440 | About 1 day of retries at 60 s: the longest Kafka outage that heals itself (see "Retry policy") |
    | `FailedExpirySeconds` | 7776000 | 90 days. CAP's default is 15 days, after which a failed message is **deleted** |
@@ -36,7 +37,7 @@ The decision and its trade-offs are in [PROBLEMS.md](PROBLEMS.md). The CAP behav
            k.MainConfig["acks"] = "all";
            k.MainConfig["enable.idempotence"] = "true";
            k.MainConfig["compression.type"] = "lz4";
-           k.MainConfig["message.timeout.ms"] = "30000";   // librdkafka's default is 300 s
+           k.MainConfig["message.timeout.ms"] = (events.SendTimeoutSeconds * 1000).ToString();
        });
        x.EnablePublishParallelSend = true;   // REQUIRED: without it, every commit waits for Kafka (measured ~30 s each while Kafka was down)
        x.FailedRetryInterval = events.RetryIntervalSeconds;
@@ -46,6 +47,7 @@ The decision and its trade-offs are in [PROBLEMS.md](PROBLEMS.md). The CAP behav
    });
    ```
    - CAP creates its tables `collections.published` and `collections.received` at startup. The names are fixed by CAP; only the schema can be set.
+   - **CAP's table script starts with `CREATE SCHEMA IF NOT EXISTS`, which `collections_service` may not run** (Postgres checks the database's CREATE privilege before `IF NOT EXISTS`; found in the integration tests, the spike ran as superuser). `OwnedSchemaStorageInitializer` subclasses CAP's `PostgreSqlStorageInitializer`, drops that statement and replaces CAP's `IStorageInitializer`; the init script already made the schema.
    - Leave `UseStorageLock` off: there is one instance, and the duplicates it prevents are harmless to consumers (02).
    - Register CAP's tracing with `.AddCapInstrumentation()` on the OpenTelemetry tracer provider.
    - **Topic:** a small hosted service creates `Events:Topic` with `Events:Partitions` partitions and replication factor 1, using the Confluent `AdminClient` (which comes with `DotNetCore.CAP.Kafka`), and ignores `TopicAlreadyExists`. It retries in the background while Kafka is down and never blocks startup. Don't rely on broker auto-create, which makes 1 partition.
@@ -56,7 +58,7 @@ The decision and its trade-offs are in [PROBLEMS.md](PROBLEMS.md). The CAP behav
    - **Size guard**, so no event is ever refused by Kafka (a refused message is retried for nothing, see "Retry policy"):
      - IMAGE: a `data:` value becomes `null`. AUDIO: `src` / `cover` are removed when they are `data:` URLs.
      - Any card value still over 256 KB becomes `null`.
-     - Any other string field over 64 KB is cut to 64 KB.
+     - Any other string field is cut to 16K chars (at most 48 KB in UTF-8, within the contract's 64 KB), never splitting a surrogate pair.
      - `valueOmitted = true` whenever the guard changed something.
 6. **`Services/Events/EventPublisher.cs`.** A small class injected into the repository, so the repository doesn't grow helpers.
    - `PublishAsync(CollectionsEvent e)` calls `ICapPublisher.PublishAsync(topic, e, headers)`, with `KafkaHeaders.KafkaKey` (`cap-kafka-key`) = `e.UserId`.
@@ -69,12 +71,15 @@ The decision and its trade-offs are in [PROBLEMS.md](PROBLEMS.md). The CAP behav
    | `UpdateCollectionAsync` | Keep `ExecuteUpdate`. If 1 row changed, re-read the row (`AsNoTracking`) in the same transaction for its new version | `COLLECTION_UPDATED` |
    | `RemoveCollectionAsync` | In the transaction: read the collection's card ids, `ExecuteDelete` the collection (the FK cascade deletes the cards), then read the tombstones of those cards and of the collection | One `CARD_DELETED` per card + `COLLECTION_DELETED`, published in tombstone-version order |
    | `CreateCardAsync` | After `SaveChanges` | `CARD_CREATED` |
-   | `UpdateCardAsync` | Only if EF actually updated the row | `CARD_UPDATED` |
+   | `UpdateCardAsync` | Only if EF actually updated the row. `SetValues` also copies the never-saved `CreatedAt` / `Version` / `UpdatedAt`, so those are reset first, and `Card.Value` (`JsonElement`) gets a by-content `ValueComparer` (EF compared it by reference, so an identical PUT bumped the version) | `CARD_UPDATED` |
    | `MoveCardAsync` | Only if `CollectionId` or `Rank` changed (EF sends no UPDATE otherwise) | `CARD_MOVED` |
    | `DeleteCardAsync` | Keep `ExecuteDelete`. If 1 row was deleted, read its tombstone | `CARD_DELETED` |
 
    Embeddings emit nothing. `TombstonePurgeService` emits nothing.
-8. **Observability.** On a `Meter("CollectionsService.Events")`, an `ObservableGauge` `collections.events.failed`: `SELECT count(*) FROM collections.published WHERE "StatusName" = 'Failed'`, read at most every 10 s. Above 0 means messages stopped retrying and need a requeue. Register the meter with `AddMeter`.
+8. **Observability** (`Services/Events/EventMetrics.cs`, meter `CollectionsService.Events`, registered with `AddMeter`; shown in the Aspire dashboard's Metrics tab). CAP has no failure metrics of its own (its EventCounter source only counts throughput), so:
+   - **Counters from CAP's `DiagnosticListener`** (`CapDiagnosticListener`, one event per send attempt): `collections.events.sent`, `collections.events.send_errors` (tag `error` = the Kafka error code such as `Local_MsgTimedOut` / `MsgSizeTooLarge`, else the exception type), `collections.events.send_duration` (ms histogram).
+   - `collections.events.gave_up`: counter from `FailedThresholdCallback`, which also logs an error with the requeue SQL.
+   - **Gauges read from `collections.published` every 10 s:** `collections.events.pending` (`Scheduled`, or `Failed` with `Retries < RetryCount`), `collections.events.failed` (`Failed` with `Retries >= RetryCount`: gave up, needs a requeue) and `collections.events.oldest_pending_age` (s, how far consumers lag). CAP marks a row `Failed` after **every** failed attempt (measured), so `StatusName = 'Failed'` alone would count events that are still retrying.
 
 ### Retry policy (why 1 day, and what is never retried)
 CAP retries **every** failed send the same way. Its source has no "don't retry" path: `KafkaOptions.RetriableErrorCodes` only applies to consuming. So:
@@ -101,9 +106,9 @@ CAP retries **every** failed send the same way. Its source has no "don't retry" 
 - 02 (the generated `CollectionsEvent` / `CollectionsEventType`).
 
 ## Check When Done
-- [ ] `dotnet build Collections.slnx` passes, and `aspire run` shows `kafka` and `kafka-ui` healthy, with collections-service waiting for Kafka.
-- [ ] **Unit tests** (`CollectionsService.Tests`) for `CollectionsEventFactory`: every type, `data:` stripping, the 256 KB and 64 KB caps, `valueOmitted`, and delete events from tombstones.
-- [ ] **Integration tests** (`CollectionsService.IntegrationTests`). Point CAP at an unreachable broker with a short timeout: the messages stay in `collections.published`, which is exactly what the tests check (`"Name"` = the topic, `"Content"` holds the event).
+- [ ] `dotnet build Collections.slnx` passes (✅ build and all tests; `aspire run` not checked yet), and `aspire run` shows `kafka` and `kafka-ui` healthy, with collections-service waiting for Kafka.
+- [x] **Unit tests** (`CollectionsService.Tests`) for `CollectionsEventFactory`: every type, `data:` stripping, the 256 KB and 64 KB caps, `valueOmitted`, and delete events from tombstones.
+- [x] **Integration tests** (`CollectionsService.IntegrationTests`). Point CAP at an unreachable broker with a short timeout: the messages stay in `collections.published`, which is exactly what the tests check (`"Name"` = the topic, `"Content"` holds the event).
   - Each of the 8 write methods stores the right event(s), with versions equal to the row's or tombstone's.
   - An idempotent replay (create twice, a move to the same rank, an update with no change) stores nothing new.
   - A failed write (a card in a missing collection) stores nothing.
@@ -114,10 +119,10 @@ CAP retries **every** failed send the same way. Its source has no "don't retry" 
 - [ ] **Kafka outage:** stop `kafka` in the Aspire dashboard and make 5 changes. The app stays fast, and the 5 rows are `Scheduled`/`Failed` with retries growing. Start Kafka: all 5 arrive within a few minutes.
 - [ ] **Crash:** `kill -9` the service right after a few changes, restart it, and every confirmed change reaches the topic.
 - [ ] **Tracing:** in the Aspire dashboard, a card create shows the CAP publish span in the same trace.
-- [ ] `CLAUDE.md`:
+- [x] `CLAUDE.md`:
   - Kafka in the AppHost list.
   - An events bullet under the backend structure: CAP, the topic and key, "every repository write publishes its event in the same transaction", parallel send, the retry policy, `Events:*` config.
   - Outbox → Kafka in the request flow diagram.
-- [ ] `CollectionsDB/README.md`: an "Events" section with a Mermaid flow (write + publish in one tx → `collections.published` → CAP → Kafka) and the crash table.
-- [ ] `SaveApp.AppHost/README.md`: the `kafka` and `kafka-ui` resources.
+- [x] `CollectionsDB/README.md`: an "Events" section with a Mermaid flow (write + publish in one tx → `collections.published` → CAP → Kafka) and the crash table.
+- [x] `SaveApp.AppHost/README.md`: the `kafka` and `kafka-ui` resources.
 - [ ] `CollectionsArchitecture/` diagram: add Kafka.

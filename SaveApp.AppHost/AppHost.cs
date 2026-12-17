@@ -49,6 +49,13 @@ const string answerModelName = "qwen3:4b-instruct-2507-q4_K_M";
 var answerModel = ollama.AddModel(answerModelName);
 
 
+// EVENTS: Kafka for the event outbox (CAP in collections-service publishes collections.events.v1).
+// The heap cap matters: this laptop also keeps two Ollama models loaded.
+var kafka = builder.AddKafka("kafka")
+    .WithKafkaUI()
+    .WithEnvironment("KAFKA_HEAP_OPTS", "-Xmx512m -Xms256m");
+
+
 // BACKEND: collections-service
 var server = builder.AddDotnetProject("collections-service", "../CollectionsDB/src/CollectionsService.csproj")
     // Unproxied: Aspire's proxy doesn't pass a client abort on, so a dropped suggestion kept Ollama busy.
@@ -67,7 +74,9 @@ var server = builder.AddDotnetProject("collections-service", "../CollectionsDB/s
             env.EnvironmentVariables[$"{section}__Ollama__Model"] = answerModelName;
         }
     })
+    .WithReference(kafka)                    // ConnectionStrings__kafka
     .WaitFor(collectionsDb)
+    .WaitFor(kafka)
     // Start only once both models are pulled, so the warm-up and the first search find them.
     .WaitFor(embeddingModel)
     .WaitFor(answerModel)
@@ -132,6 +141,7 @@ if (isPersistent)
 {
     postgres.WithVolume("collections-pgdata", "/var/lib/postgresql");
     keycloak.WithDataVolume();
+    kafka.WithDataVolume();
 }
 
 builder.Build().Run();

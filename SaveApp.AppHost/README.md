@@ -15,6 +15,7 @@ flowchart LR
         PGA[pgAdmin]
         OL["ollama<br/>nomic-embed-text, qwen3:4b-instruct-2507"]
         KC["keycloak :8443<br/>realm import ./Realms"]
+        KF["kafka + kafka-ui<br/>topic collections.events.v1"]
     end
 
     subgraph Processes
@@ -28,6 +29,7 @@ flowchart LR
     INIT["Postgres/init<br/>roles, schemas, grants"] -.->|fresh volume| PG
     CS -->|"CollectionsDB__ConnectionString<br/>(role collections_service)"| PG
     CS -->|"Embedding__* / Answer__Ollama__* / Suggest__Ollama__*"| OL
+    CS -->|"ConnectionStrings__kafka<br/>(CAP event outbox)"| KF
     AS -->|"AnalyticsDB__ConnectionString<br/>(role analytics_service, read views only)"| PG
     GW -->|"COLLECTIONS_DB_URL"| CS
     GW -->|"ANALYTICS_SERVICE_URL"| AS
@@ -36,7 +38,7 @@ flowchart LR
     UI -.->|login| KC
 ```
 
-Startup order: `collections-service` waits for the database, `analytics-service` waits for `collections-service` (it creates the read views), and `gateway` waits for Keycloak.
+Startup order: `collections-service` waits for the database and Kafka, `analytics-service` waits for `collections-service` (it creates the read views), and `gateway` waits for Keycloak.
 
 ### Postgres (shared by all services)
 
@@ -55,13 +57,17 @@ A new service adds its own init file with its schema and role. With `IsPersisten
 
 The server is a CPU-only laptop, so `ollama` runs with `OLLAMA_KEEP_ALIVE=-1` (never unload a model; a reload took ~30 s and thrashed the disk), `OLLAMA_MAX_LOADED_MODELS=2` (embedding and answer model stay loaded together) and `OLLAMA_NUM_PARALLEL=1` (one KV cache). The answer model is `qwen3:4b-instruct-2507-q4_K_M` (~2.5 GB), picked to keep RAM free. `collections-service` waits for both models to be pulled before it starts. The container is persistent: if it keeps old env values after a change, `docker rm` it once (the model volume stays).
 
+### Kafka
+
+`kafka` (with `kafka-ui`) carries CollectionsService's change events (topic `collections.events.v1`, see [CollectionsDB → Events](../CollectionsDB/README.md#events)). `KAFKA_HEAP_OPTS=-Xmx512m -Xms256m` caps its heap, since the laptop also keeps two Ollama models loaded. With `IsPersistent` it gets a data volume, so unsent and sent events survive a restart. `collections-service` gets `ConnectionStrings__kafka` from `WithReference(kafka)`.
+
 ### Telemetry
 
 The Aspire dashboard receives traces, metrics and logs from the backend services. A request shows as one trace: gateway → collections-service → Postgres/Ollama.
 
 | Resource | How |
 |---|---|
-| `collections-service`, `analytics-service` | [SaveApp.ServiceDefaults](../SaveApp.ServiceDefaults/README.md) |
+| `collections-service`, `analytics-service` | [SaveApp.ServiceDefaults](../SaveApp.ServiceDefaults/README.md). collections-service adds the `CollectionsService.Events` meter (outbox metrics) and CAP's publish spans. |
 | `gateway` | OpenTelemetry Java agent, from `WithOtlpExporter()`. Java doesn't trust the dashboard's ASP.NET dev certificate, so `WithCertificateTrustConfiguration` passes Aspire's CA bundle as `OTEL_EXPORTER_OTLP_CERTIFICATE`. |
 | `keycloak` | Keycloak's built-in OpenTelemetry. `WithKeycloakTelemetry()` (`KeycloakTelemetryExtensions.cs`) maps the `OTEL_*` values onto `KC_TRACING_*` / `KC_TELEMETRY_*` (including the API-key header), enables the `opentelemetry-logs` and `opentelemetry-metrics` features, and sets `KC_TRUSTSTORE_PATHS` to Aspire's CA bundle. |
 
