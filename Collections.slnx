@@ -12,4 +12,8 @@
   <Project Path="SaveApp.AppHost/SaveApp.AppHost.csproj" />
   <Project Path="contracts/dotnet/SaveApp.Contracts.csproj" />
   <Project Path="SaveApp.ServiceDefaults/SaveApp.ServiceDefaults.csproj" />
+  <Folder Name="/SaveApp.Users/">
+    <Project Path="SaveApp.Users/src/SaveApp.Users.csproj" />
+    <Project Path="SaveApp.Users/tests/SaveApp.Users.Tests/SaveApp.Users.Tests.csproj" />
+  </Folder>
 </Solution>

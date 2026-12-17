@@ -1,8 +1,8 @@
 using System.Text.Json.Serialization;
 using Npgsql;
-using SaveApp.Analytics.Api;
 using SaveApp.Analytics.Application;
 using SaveApp.Analytics.Persistence;
+using SaveApp.Users;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults(); // OpenTelemetry (ASP.NET Core, HttpClient, Npgsql, runtime) + health checks
@@ -11,8 +11,8 @@ builder.AddServiceDefaults(); // OpenTelemetry (ASP.NET Core, HttpClient, Npgsql
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
-builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+// The request's user from X-Profile (SaveApp.Users); the repository hands it to Postgres as app.user_id.
+builder.Services.AddCurrentUser();
 
 // The analytics_service login: it may read CollectionsService's collections_read views, nothing else of it.
 builder.Services.AddSingleton(sp => NpgsqlDataSource.Create(
@@ -25,6 +25,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 
 var app = builder.Build();
 
+app.UseUnauthorizedAs401(); // no X-Profile: 401, not a 500
 app.MapControllers();
 app.MapHealthChecks("/health");
 

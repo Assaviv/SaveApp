@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The request's user, shared by every .NET backend service: CurrentUser reads the gateway's X-Profile header,
+       and a missing user answers 401. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>SaveApp.Users</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- UserProfile, the X-Profile JSON (contracts/schemas/user-profile.yaml). -->
+    <ProjectReference Include="..\..\contracts\dotnet\SaveApp.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -18,7 +18,7 @@ flowchart LR
 | Layer | What |
 |---|---|
 | `Api/AnalyticsController` | `GET api/Analytics/overview`. 401 without a valid `X-Profile`, 404 for a collection that isn't the user's. |
-| `Api/CurrentUser` | Reads the gateway's `X-Profile` (the generated `UserProfile`). |
+| `CurrentUser` | From the shared [SaveApp.Users](../SaveApp.Users/README.md): reads the gateway's `X-Profile`; no user → 401 (`UseUnauthorizedAs401`). |
 | `Application/AnalyticsService` | Turns the raw rows into `AnalyticsOverviewResponse`: ranking, Monday weeks in UTC (last 12), field classification (NUMERIC / CATEGORICAL / OTHER), histogram bins, the top 10 fields. Thresholds are constants here. |
 | `Application/WordGroups` | Rare keys sharing whole first or last words with number values (`Grades in …`, `… grade`) become one NUMERIC field. |
 | `Persistence/NpgsqlAnalyticsRepository` | Plain Npgsql (no EF: no entities, no migrations). Every read of a request runs in one read-only `REPEATABLE READ` transaction that first sets `app.user_id`; the views keep only that user's rows, so no query filters on the user. Archived cards count only in `totals.archived`. |

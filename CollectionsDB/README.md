@@ -20,7 +20,7 @@ flowchart TD
         C["CollectionsController<br/>/api/Collections"]
         R["RAGController<br/>/api/RAG"]
         SG["SuggestController<br/>/api/Suggest"]
-        CU["CurrentUser<br/>(reads X-Profile)"]
+        CU["CurrentUser (SaveApp.Users)<br/>(reads X-Profile; none → 401)"]
     end
 
     subgraph Application
@@ -112,7 +112,7 @@ erDiagram
 All of these tables live in the Postgres schema `collections` (`HasDefaultSchema`, EF history in `collections."__EFMigrationsHistory"`), owned by the `collections_service` login role the service connects as. The Postgres is shared with other services; each writes only its own schema, and none reads another's tables. The one exception is the **read views** in schema `collections_read` (`Persistence/Sql/read_views.sql`): `collections_v1` and `cards_v1`, `security_barrier` views that keep only the rows of `current_setting('app.user_id', true)` (none when it isn't set) and never expose an IMAGE/AUDIO value. Reader roles (group `shared_reader`, e.g. AnalyticsService's `analytics_service`) may `SELECT` them and nothing else; the init script's default privileges grant that. A view is a contract: add columns at the end only, or ship a `*_v2`.
 
 - **Multi-tenancy.** Global query filters on all four tables (`collections`, `cards`, `card_embeddings`, `tombstones`) restrict every query to `ICurrentUser.UserId`. `SaveChanges` stamps the owner on new rows. Repositories never filter by user.
-- **Background work.** `CurrentUser` also implements `IUserContext`. Code without an HTTP request (future Kafka consumers) creates a DI scope and calls `Set(userId)`, so the same query filters apply.
+- **Background work.** `CurrentUser` (shared `SaveApp.Users` project) also implements `IUserContext`. Code without an HTTP request (future Kafka consumers) creates a DI scope and calls `Set(userId)`, so the same query filters apply.
 - **Inbox.** Each user has one inbox (`Kind = INBOX`). Its ID is a deterministic UUIDv5 of the user ID (`Domain/Collections/InboxId.cs`). `EnsureInboxAsync` creates it lazily on a sync reset (`GET api/Sync/changes?since=0`); every device starts with one, so a delta never needs the check. The inbox is returned first and can't be deleted (DELETE is a no-op returning 204, so the client outbox doesn't get stuck). The `Kind` value sent by the client is ignored.
 - **Card order.** Cards sort by `(Rank, Id)` with byte order (`COLLATE "C"`). Ranks are fractional-index keys, always picked by the client and stored as sent; the server never generates one. Content updates never change them, only create and move.
 - **Embeddings** are kept in a separate table, so ordinary reads don't load the vectors. The embedded text (`Card.ToText()`, also what the answer prompt gets) is `"{Key}: {Value}"`, except for media cards, whose values hold base64 data URLs: an `IMAGE` is only its key, and an `AUDIO` card is its key plus the `artist` and `album` of its `AudioCardValue` when present (`"Song · Artist · Album"`, never `src` or `cover`). If embedding fails, the error is logged and the card is still saved without a vector. Each row carries its owner's `UserId`, so search reads only that user's rows through the `UserId` index and ranks them exactly by cosine distance (no vector index).
@@ -226,7 +226,7 @@ xUnit + NSubstitute; no Postgres, Ollama or Docker. Repositories and `ICollectio
 |---|---|
 | `Domain/` | `Card.ToText()` (no base64 for IMAGE/AUDIO), the blank-id Guid, `InboxId` (checked against Python's `uuid5`) |
 | `Application/` | `SyncService` paging logic, `CollectionsService` (Kind never from the client, inbox can't be deleted, card saved when embedding fails) |
-| `Api/` | Controllers' status codes and validation, the RAG SSE stream (event order, AUDIO `src` dropped, `error` event, quiet client abort), mappers, `CurrentUser` / `X-Profile` |
+| `Api/` | Controllers' status codes and validation, the RAG SSE stream (event order, AUDIO `src` dropped, `error` event, quiet client abort), mappers (`CurrentUser` / `X-Profile` parsing is tested in `SaveApp.Users`) |
 | `Services/` | Embedding request shape and prefixes, LLM prompts and request options, `Clean`, `TextLimits`, options validators |
 
 ### Integration tests (`tests/CollectionsService.IntegrationTests`)

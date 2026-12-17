@@ -1,7 +1,7 @@
 using System.Data;
 using Npgsql;
-using SaveApp.Analytics.Api;
 using SaveApp.Contracts;
+using SaveApp.Users;
 
 namespace SaveApp.Analytics.Persistence;
 
@@ -105,7 +105,7 @@ public sealed class NpgsqlAnalyticsRepository(NpgsqlDataSource dataSource, ICurr
     /// <summary>A read-only REPEATABLE READ transaction acting as the current user (app.user_id, local to it).</summary>
     private async Task<Session> BeginAsync()
     {
-        var userId = currentUser.Id ?? throw new UnauthorizedAccessException("No user id on the request.");
+        var userId = currentUser.UserId; // throws without a user: a 401, and never a query without app.user_id
         var connection = await dataSource.OpenConnectionAsync();
         try
         {

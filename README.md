@@ -76,6 +76,7 @@ flowchart LR
 | [AnalyticsService](AnalyticsService/README.md) | ASP.NET Core 10, Npgsql | Automatic insights (`GET api/Analytics/overview`) over CollectionsService's read views |
 | [contracts](contracts/README.md) | OpenAPI 3.1 | Source of truth for every wire shape; each stack generates its models from it |
 | [SaveApp.AppHost](SaveApp.AppHost/README.md) | .NET Aspire | Local orchestration: Postgres, Ollama, Keycloak, every service |
+| [SaveApp.Users](SaveApp.Users/README.md) | ASP.NET Core 10 | The request's user (`X-Profile`) for every .NET service; a missing user is a 401 |
 | [SaveApp.ServiceDefaults](SaveApp.ServiceDefaults/README.md) | OpenTelemetry .NET | Shared telemetry and health-check defaults |
 
 ## Getting started

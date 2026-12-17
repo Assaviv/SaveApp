@@ -1,4 +1,4 @@
-using CollectionsDB.Api.Users;
+using SaveApp.Users;
 using CollectionsDB.Persistence;
 using CollectionsDB.Persistence.Repositories;
 using CollectionsDB.Services.Embeddings;

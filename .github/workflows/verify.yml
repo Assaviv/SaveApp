@@ -61,7 +61,7 @@ jobs:
             contracts=$(touched '^contracts/')
             ui=$(touched '^(SaveApp-UI|contracts)/')
             ui_all=$contracts # Nx only sees SaveApp-UI/, so a contract change runs every UI target
-            dotnet=$(touched '^(CollectionsDB|AnalyticsService|contracts|SaveApp\.ServiceDefaults|SaveApp\.AppHost/Postgres/init)/')
+            dotnet=$(touched '^(CollectionsDB|AnalyticsService|contracts|SaveApp\.ServiceDefaults|SaveApp\.Users|SaveApp\.AppHost/Postgres/init)/')
             gateway=$(touched '^(SaveAppGateway|contracts)/')
           fi
           {
@@ -135,13 +135,14 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('CollectionsDB/**/*.csproj', 'AnalyticsService/**/*.csproj', 'contracts/dotnet/*.csproj', 'SaveApp.ServiceDefaults/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('CollectionsDB/**/*.csproj', 'AnalyticsService/**/*.csproj', 'contracts/dotnet/*.csproj', 'SaveApp.ServiceDefaults/*.csproj', 'SaveApp.Users/**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Test
         run: |
           dotnet test CollectionsDB/tests/CollectionsService.Tests --logger trx --results-directory TestResults
           dotnet test AnalyticsService/tests/AnalyticsService.Tests --logger trx --results-directory TestResults
+          dotnet test SaveApp.Users/tests/SaveApp.Users.Tests --logger trx --results-directory TestResults
 
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -165,7 +166,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('CollectionsDB/**/*.csproj', 'AnalyticsService/**/*.csproj', 'contracts/dotnet/*.csproj', 'SaveApp.ServiceDefaults/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('CollectionsDB/**/*.csproj', 'AnalyticsService/**/*.csproj', 'contracts/dotnet/*.csproj', 'SaveApp.ServiceDefaults/*.csproj', 'SaveApp.Users/**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
       # The same pgvector image the AppHost uses. Compiling pgvector takes a few minutes, so layers are cached.

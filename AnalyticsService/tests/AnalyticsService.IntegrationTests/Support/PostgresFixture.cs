@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using CollectionsUser = CollectionsDB.Api.Users.CurrentUser;
 using CollectionsDB.Domain.Cards;
 using CollectionsDB.Domain.Collections;
 using CollectionsDB.Persistence;
@@ -12,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using SaveApp.Analytics.Api;
+using SaveApp.Users;
 using SaveApp.Contracts;
 using Testcontainers.PostgreSql;
 
@@ -78,7 +78,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     /// <summary>CollectionsService's context acting as <paramref name="userId"/> (its query filters and UserId stamping).</summary>
     private CollectionsDBContext CreateContext(string userId)
     {
-        var user = new CollectionsUser(new HttpContextAccessor(), NullLogger<CollectionsUser>.Instance);
+        var user = new CurrentUser(new HttpContextAccessor(), NullLogger<CurrentUser>.Instance);
         user.Set(userId);
         var options = new DbContextOptionsBuilder<CollectionsDBContext>()
             .UseNpgsql(CollectionsConnectionString, o => o
