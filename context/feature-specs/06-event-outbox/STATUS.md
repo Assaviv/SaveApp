@@ -3,7 +3,7 @@
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
 | 02 | [Event contract](02-event-contract.md) | Contract (`contracts/schemas/events.yaml`) | – | 🟨 In review | [#88](https://github.com/Assaviv/SaveApp/pull/88) |
-| 01 | [CAP outbox: Kafka, CAP, publishing](01-cap-outbox.md) | Backend (`CollectionsDB/src/Services/Events/`, repository) + AppHost | 02 | 🟦 Implemented, manual checks left | `feat/event-outbox-01-cap-outbox` |
+| 01 | [CAP outbox: Kafka, CAP, publishing](01-cap-outbox.md) | Backend (`CollectionsDB/src/Services/Events/`, repository) + AppHost | 02 | 🟨 In review, manual checks left | #89 |
 
 Legend: ⬜ Not started · 🟨 In review · ✅ Done · ⏸ Deferred
 
