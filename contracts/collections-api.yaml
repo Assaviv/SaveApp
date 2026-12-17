@@ -300,6 +300,10 @@ components:
       $ref: './schemas/sync.yaml#/components/schemas/DeletedResponse'
     UserProfile:
       $ref: './schemas/user-profile.yaml#/components/schemas/UserProfile'
+    CollectionsEventType:
+      $ref: './schemas/events.yaml#/components/schemas/CollectionsEventType'
+    CollectionsEvent:
+      $ref: './schemas/events.yaml#/components/schemas/CollectionsEvent'
     AnalyticsOverviewResponse:
       $ref: './schemas/analytics.yaml#/components/schemas/AnalyticsOverviewResponse'
     AnalyticsTotals:

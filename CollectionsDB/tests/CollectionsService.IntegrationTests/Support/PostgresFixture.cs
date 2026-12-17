@@ -103,7 +103,11 @@ public sealed class UserScope(PostgresFixture fixture, string userId) : IAsyncDi
     public string UserId { get; } = userId;
     public CollectionsDBContext Db { get; } = fixture.CreateContext(userId);
 
-    public ICollectionsRepository Collections => new EfCollectionsRepository(Db, PostgresFixture.FakeEmbeddings());
+    /// <summary>The events this scope's repository writes published (recorded, not sent; committed ones only).</summary>
+    public RecordingEventPublisher Events => _events ??= new RecordingEventPublisher(Db, UserId);
+    private RecordingEventPublisher? _events;
+
+    public ICollectionsRepository Collections => new EfCollectionsRepository(Db, PostgresFixture.FakeEmbeddings(), Events);
 
     public EfSyncRepository Sync => new(Db, User());
 

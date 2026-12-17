@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using System.Text.Json;
 using SaveApp.Users;
 using CollectionsDB.Domain.Cards;
 using CollectionsDB.Domain.Collections;
@@ -76,7 +78,12 @@ public sealed class CollectionsDBContext : DbContext
             e.Property(c => c.CollectionId).IsRequired();
             // "C" = byte order, the same order JavaScript and IndexedDB use for rank strings.
             e.Property(c => c.Rank).IsRequired().UseCollation("C");
-            e.Property(c => c.Value).HasColumnType("jsonb");
+            e.Property(c => c.Value).HasColumnType("jsonb")
+                // By content: EF compares a JsonElement by reference, so an identical PUT bumped the version and sent CARD_UPDATED.
+                .Metadata.SetValueComparer(new ValueComparer<JsonElement?>(
+                    (a, b) => a.HasValue == b.HasValue && (!a.HasValue || JsonElement.DeepEquals(a.Value, b.Value)),
+                    v => v.HasValue ? v.Value.GetRawText().GetHashCode() : 0,
+                    v => v));
             e.Property(c => c.CardType).HasConversion<string>();   // stores "STORY" instead of 1
 
             // Denormalized owner so the filter is a plain column compare, not a join.
