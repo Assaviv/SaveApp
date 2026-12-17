@@ -1,6 +1,6 @@
-using CollectionsDB.Persistence.Repositories;
+using SaveApp.Analytics.Persistence;
 
-namespace CollectionsDB.Application.Analytics;
+namespace SaveApp.Analytics.Application;
 
 /// <summary>
 /// Groups keys that are too rare to be a field on their own but share whole words at their start ("Grades in math",

@@ -7,7 +7,7 @@ The `<save-app-analytics>` insights panel, hosted by both apps (web: the Analyti
 ```mermaid
 flowchart LR
     Panel["AnalyticsComponent"] -->|scope, collectionId, refresh| Svc["AnalyticsService<br/>(HttpClient)"]
-    Svc -->|GET api/Analytics/overview| API[(CollectionsService)]
+    Svc -->|GET api/Analytics/overview| API[(AnalyticsService)]
     Panel --> View["analytics-view.ts<br/>response → chart rows"]
     View --> Charts["@save-app/ui charts<br/>BarList · ColumnChart"]
 ```

@@ -1,6 +1,6 @@
 using SaveApp.Contracts;
 
-namespace CollectionsDB.Persistence.Repositories;
+namespace SaveApp.Analytics.Persistence;
 
 public sealed record CollectionRow(string Id, string Title, string Emoji, long Ordinal);
 
@@ -31,6 +31,9 @@ public sealed record AnalyticsRows(
 
 public interface IAnalyticsRepository
 {
+    /// <summary>Whether the user has a collection with this id.</summary>
+    Task<bool> CollectionExistsAsync(string collectionId);
+
     /// <summary>
     /// The user's aggregates, all read in one snapshot. <paramref name="collectionId"/> null = all collections.
     /// <c>CreatedSince</c> holds the creation times at or after <paramref name="createdSince"/>; <c>Recent</c> counts

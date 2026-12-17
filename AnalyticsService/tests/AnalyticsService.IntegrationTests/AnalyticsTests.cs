@@ -1,45 +1,37 @@
 using System.Net;
 using System.Net.Http.Json;
-using CollectionsService.IntegrationTests.Support;
+using SaveApp.Analytics.IntegrationTests.Support;
 using SaveApp.Contracts;
 
-namespace CollectionsService.IntegrationTests.Api;
+namespace SaveApp.Analytics.IntegrationTests;
 
 /// <summary>GET api/Analytics/overview against real data: the spec's acceptance criteria, scopes and tenant isolation.</summary>
 [Collection(PostgresCollection.Name)]
 public class AnalyticsTests(PostgresFixture fixture)
 {
-    private static readonly System.Text.Json.JsonSerializerOptions Json = ApiFactory.Json;
+    private static readonly System.Text.Json.JsonSerializerOptions Json = AnalyticsApi.Json;
 
-    private HttpClient Client(string userId) => fixture.Api.ClientFor(userId);
+    /// <summary>A fresh user: its id (to seed cards as CollectionsService stores them) and an analytics client.</summary>
+    private sealed record User(string Id, HttpClient Client);
 
-    private static async Task<string> CreateCollectionAsync(HttpClient client, string title)
+    private User NewUser()
     {
-        var id = Data.NewId();
-        var response = await client.PostAsJsonAsync("api/Collections",
-            new CreateCollectionRequest { Id = id, Title = title, Description = "", Emoji = "📊" }, Json);
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return id;
+        var id = $"user-{Guid.NewGuid()}";
+        return new User(id, fixture.Api.ClientFor(id));
     }
 
-    private static async Task CreateCardAsync(HttpClient client, string collectionId, CardType type, string key, object? value,
-        bool archived = false, bool favorite = false, DateTimeOffset? createdAt = null)
-    {
-        var card = new CardRequest
-        {
-            Id = Data.NewId(), Key = key, Value = value!, CardType = type, Rank = "a0",
-            IsArchived = archived, IsFavorite = favorite, CreatedAt = createdAt,
-        };
-        var response = await client.PostAsJsonAsync($"api/Collections/{collectionId}/Cards", card, Json);
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-    }
+    private Task<string> CreateCollectionAsync(User user, string title) => fixture.CreateCollectionAsync(user.Id, title);
 
-    private static async Task<AnalyticsOverviewResponse> OverviewAsync(HttpClient client, string? collectionId = null) =>
-        (await client.GetFromJsonAsync<AnalyticsOverviewResponse>(
+    private Task CreateCardAsync(User user, string collectionId, CardType type, string key, object? value,
+        bool archived = false, bool favorite = false, DateTimeOffset? createdAt = null) =>
+        fixture.CreateCardAsync(user.Id, collectionId, type, key, value, archived, favorite, createdAt);
+
+    private static async Task<AnalyticsOverviewResponse> OverviewAsync(User user, string? collectionId = null) =>
+        (await user.Client.GetFromJsonAsync<AnalyticsOverviewResponse>(
             collectionId is null ? "api/Analytics/overview" : $"api/Analytics/overview?collectionId={collectionId}", Json))!;
 
     /// <summary>The spec's seed: 5 checkboxes (2 done) and Score on 6 cards, one of them "n/a".</summary>
-    private static async Task<string> SeedAsync(HttpClient client)
+    private async Task<string> SeedAsync(User client)
     {
         var id = await CreateCollectionAsync(client, "Games");
         foreach (var done in new[] { true, true, false, false, false })
@@ -53,7 +45,7 @@ public class AnalyticsTests(PostgresFixture fixture)
     [Fact]
     public async Task NewUser_GetsEmptyInsights()
     {
-        var overview = await OverviewAsync(Client(Data.NewUser()));
+        var overview = await OverviewAsync(NewUser());
 
         Assert.Equal((0, 0, 0, 0), (overview.Totals.Cards, overview.Totals.Collections!.Value, overview.Totals.Favorites, overview.Totals.Archived));
         Assert.Empty(overview.ByType);
@@ -66,7 +58,7 @@ public class AnalyticsTests(PostgresFixture fixture)
     [Fact]
     public async Task SeededCollection_ShowsChecklistProgress_AndANumericField()
     {
-        var client = Client(Data.NewUser());
+        var client = NewUser();
         var id = await SeedAsync(client);
 
         var overview = await OverviewAsync(client, id);
@@ -86,7 +78,7 @@ public class AnalyticsTests(PostgresFixture fixture)
     [Fact]
     public async Task Fields_GroupNumberedKeys_ByTheirPrefix()
     {
-        var client = Client(Data.NewUser());
+        var client = NewUser();
         var id = await CreateCollectionAsync(client, "Diary");
         foreach (var part in new[] { "Yesterday part 1", "Yesterday part 2", "yesterday part 3" })
             await CreateCardAsync(client, id, CardType.STORY, part, $"What happened in {part}");
@@ -109,7 +101,7 @@ public class AnalyticsTests(PostgresFixture fixture)
     [Fact]
     public async Task Fields_GroupNumberKeys_SharingTheirFirstOrLastWords()
     {
-        var client = Client(Data.NewUser());
+        var client = NewUser();
         var id = await CreateCollectionAsync(client, "School");
         foreach (var (key, grade) in new[] { ("Grades in math", "100"), ("Grades in English", "89"), ("Grades in history", "76") })
             await CreateCardAsync(client, id, CardType.KEY_VALUE, key, grade);
@@ -128,7 +120,7 @@ public class AnalyticsTests(PostgresFixture fixture)
     [Fact]
     public async Task Scope_LimitsEverySection_ToThatCollection()
     {
-        var client = Client(Data.NewUser());
+        var client = NewUser();
         var games = await SeedAsync(client);
         var books = await CreateCollectionAsync(client, "Books");
         await CreateCardAsync(client, books, CardType.SUBJECT, "Dune", "");
@@ -154,7 +146,7 @@ public class AnalyticsTests(PostgresFixture fixture)
     [Fact]
     public async Task ArchivedCards_ChangeOnlyTheArchivedTile()
     {
-        var client = Client(Data.NewUser());
+        var client = NewUser();
         var id = await SeedAsync(client);
         var before = await OverviewAsync(client, id);
 
@@ -173,7 +165,7 @@ public class AnalyticsTests(PostgresFixture fixture)
     [Fact]
     public async Task ACardCreatedOffline_CountsInTheWeekItWasCreated()
     {
-        var client = Client(Data.NewUser());
+        var client = NewUser();
         var id = await CreateCollectionAsync(client, "Trip");
 
         await CreateCardAsync(client, id, CardType.SUBJECT, "Packed", "", createdAt: DateTimeOffset.UtcNow.AddDays(-14));
@@ -187,7 +179,7 @@ public class AnalyticsTests(PostgresFixture fixture)
     [Fact]
     public async Task WeekStart_TravelsAsADate()
     {
-        var raw = await Client(Data.NewUser()).GetStringAsync("api/Analytics/overview");
+        var raw = await NewUser().Client.GetStringAsync("api/Analytics/overview");
 
         Assert.Matches("\"weekStart\":\"\\d{4}-\\d{2}-\\d{2}\"", raw);
     }
@@ -195,11 +187,11 @@ public class AnalyticsTests(PostgresFixture fixture)
     [Fact]
     public async Task AnotherUser_NeverSeesTheNumbers()
     {
-        var owner = Client(Data.NewUser());
+        var owner = NewUser();
         var id = await SeedAsync(owner);
-        var other = Client(Data.NewUser());
+        var other = NewUser();
 
-        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"api/Analytics/overview?collectionId={id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.Client.GetAsync($"api/Analytics/overview?collectionId={id}")).StatusCode);
         var theirs = await OverviewAsync(other);
         Assert.Equal((0, 0), (theirs.Totals.Cards, theirs.Totals.Collections!.Value));
         Assert.Empty(theirs.Fields);
@@ -209,7 +201,7 @@ public class AnalyticsTests(PostgresFixture fixture)
     [Fact]
     public async Task UnknownCollection_Is404()
     {
-        var response = await Client(Data.NewUser()).GetAsync($"api/Analytics/overview?collectionId={Data.NewId()}");
+        var response = await NewUser().Client.GetAsync($"api/Analytics/overview?collectionId={Guid.NewGuid()}");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }

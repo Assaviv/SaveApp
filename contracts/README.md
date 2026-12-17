@@ -7,7 +7,7 @@ The source of truth for every wire shape, as OpenAPI 3.1. Each stack uses a libr
 | `schemas/card.yaml` | `CardType`, `CardResponse`, `CardRequest` |
 | `schemas/collection.yaml` | `CollectionKind`, collection responses and create/update requests |
 | `schemas/sync.yaml` | `ChangesResponse`, `DeletedResponse`, `TombstoneKind` |
-| `schemas/analytics.yaml` | `AnalyticsOverviewResponse` and its parts (`DetectedField`, `FieldKind`, `NumericSummary`, …) |
+| `schemas/analytics.yaml` | `AnalyticsOverviewResponse` and its parts (`DetectedField`, `FieldKind`, `NumericSummary`, …). Served by AnalyticsService; the path stays in `collections-api.yaml`, the one public API behind the gateway. |
 | `schemas/user-profile.yaml` | `UserProfile`, the `X-Profile` header JSON (gateway → services) |
 | `collections-api.yaml` | CollectionsService paths. It `$ref`s `schemas/*` and lists them under `components.schemas`, so every generator names them. |
 

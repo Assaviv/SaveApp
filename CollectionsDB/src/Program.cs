@@ -1,6 +1,5 @@
 using System.Text.Json.Serialization;
 using CollectionsDB.Api.Users;
-using CollectionsDB.Application.Analytics;
 using CollectionsDB.Application.Collections;
 using CollectionsDB.Application.Rag;
 using CollectionsDB.Application.Sync;
@@ -44,9 +43,6 @@ builder.Services.AddScoped<ICollectionsService, CollectionsService>();
 builder.Services.AddScoped<IRagService, RagService>();
 builder.Services.AddScoped<ISyncRepository, EfSyncRepository>();
 builder.Services.AddScoped<ISyncService, SyncService>();
-builder.Services.AddScoped<IAnalyticsRepository, EfAnalyticsRepository>();
-builder.Services.AddScoped<IAnalyticsService, AnalyticsService>();
-builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddHttpClient<EmbeddingService>();
 // Each LLM service has its own config section (Answer, Suggest), so either can move to another Ollama server.

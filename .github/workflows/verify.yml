@@ -1,6 +1,6 @@
 # The one required check. A `changes` job reads the diff, then only the affected stacks run:
 #   - UI: `nx affected -t lint test build` (everything when contracts/ or this file changed)
-#   - .NET: CollectionsService unit + integration tests (Testcontainers Postgres)
+#   - .NET: CollectionsService and AnalyticsService unit + integration tests (Testcontainers Postgres)
 #   - Gateway: `./gradlew test`
 # `verify` passes when every job that ran passed (a skipped job counts as passed): make it the
 # only required status check in branch protection.
@@ -61,7 +61,7 @@ jobs:
             contracts=$(touched '^contracts/')
             ui=$(touched '^(SaveApp-UI|contracts)/')
             ui_all=$contracts # Nx only sees SaveApp-UI/, so a contract change runs every UI target
-            dotnet=$(touched '^(CollectionsDB|contracts|SaveApp\.ServiceDefaults|SaveApp\.AppHost/Postgres/init)/')
+            dotnet=$(touched '^(CollectionsDB|AnalyticsService|contracts|SaveApp\.ServiceDefaults|SaveApp\.AppHost/Postgres/init)/')
             gateway=$(touched '^(SaveAppGateway|contracts)/')
           fi
           {
@@ -135,11 +135,13 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('CollectionsDB/**/*.csproj', 'contracts/dotnet/*.csproj', 'SaveApp.ServiceDefaults/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('CollectionsDB/**/*.csproj', 'AnalyticsService/**/*.csproj', 'contracts/dotnet/*.csproj', 'SaveApp.ServiceDefaults/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Test
-        run: dotnet test CollectionsDB/tests/CollectionsService.Tests --logger trx --results-directory TestResults
+        run: |
+          dotnet test CollectionsDB/tests/CollectionsService.Tests --logger trx --results-directory TestResults
+          dotnet test AnalyticsService/tests/AnalyticsService.Tests --logger trx --results-directory TestResults
 
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -163,7 +165,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('CollectionsDB/**/*.csproj', 'contracts/dotnet/*.csproj', 'SaveApp.ServiceDefaults/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('CollectionsDB/**/*.csproj', 'AnalyticsService/**/*.csproj', 'contracts/dotnet/*.csproj', 'SaveApp.ServiceDefaults/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
       # The same pgvector image the AppHost uses. Compiling pgvector takes a few minutes, so layers are cached.
@@ -180,7 +182,9 @@ jobs:
           cache-to: type=gha,scope=postgres-vector,mode=max
 
       - name: Test
-        run: dotnet test CollectionsDB/tests/CollectionsService.IntegrationTests --logger trx --results-directory TestResults
+        run: |
+          dotnet test CollectionsDB/tests/CollectionsService.IntegrationTests --logger trx --results-directory TestResults
+          dotnet test AnalyticsService/tests/AnalyticsService.IntegrationTests --logger trx --results-directory TestResults
 
       - uses: actions/upload-artifact@v7
         if: failure()

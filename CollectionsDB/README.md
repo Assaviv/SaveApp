@@ -20,19 +20,16 @@ flowchart TD
         C["CollectionsController<br/>/api/Collections"]
         R["RAGController<br/>/api/RAG"]
         SG["SuggestController<br/>/api/Suggest"]
-        AN["AnalyticsController<br/>/api/Analytics"]
         CU["CurrentUser<br/>(reads X-Profile)"]
     end
 
     subgraph Application
         CSvc[CollectionsService]
         RSvc[RagService]
-        ASvc["AnalyticsService<br/>shapes insights, detects fields"]
     end
 
     subgraph Persistence
         Repo[EfCollectionsRepository]
-        ARepo["EfAnalyticsRepository<br/>group-bys + one raw SQL"]
         Ctx["CollectionsDBContext<br/>per-user query filters"]
     end
 
@@ -47,7 +44,6 @@ flowchart TD
     RSvc --> Llm --> OL[Ollama]
     CSvc --> Emb --> OL
     SG --> Sug --> OL
-    AN --> ASvc --> ARepo --> Ctx
     Repo -->|query embedding| Emb
     CU -.->|UserId| Ctx
 ```
@@ -113,7 +109,7 @@ erDiagram
     }
 ```
 
-All of these tables live in the Postgres schema `collections` (`HasDefaultSchema`, EF history in `collections."__EFMigrationsHistory"`), owned by the `collections_service` login role the service connects as. The Postgres is shared with future services; each writes only its own schema, and none reads another's tables (they call the API).
+All of these tables live in the Postgres schema `collections` (`HasDefaultSchema`, EF history in `collections."__EFMigrationsHistory"`), owned by the `collections_service` login role the service connects as. The Postgres is shared with other services; each writes only its own schema, and none reads another's tables. The one exception is the **read views** in schema `collections_read` (`Persistence/Sql/read_views.sql`): `collections_v1` and `cards_v1`, `security_barrier` views that keep only the rows of `current_setting('app.user_id', true)` (none when it isn't set) and never expose an IMAGE/AUDIO value. Reader roles (group `shared_reader`, e.g. AnalyticsService's `analytics_service`) may `SELECT` them and nothing else; the init script's default privileges grant that. A view is a contract: add columns at the end only, or ship a `*_v2`.
 
 - **Multi-tenancy.** Global query filters on all four tables (`collections`, `cards`, `card_embeddings`, `tombstones`) restrict every query to `ICurrentUser.UserId`. `SaveChanges` stamps the owner on new rows. Repositories never filter by user.
 - **Background work.** `CurrentUser` also implements `IUserContext`. Code without an HTTP request (future Kafka consumers) creates a DI scope and calls `Set(userId)`, so the same query filters apply.
@@ -122,7 +118,7 @@ All of these tables live in the Postgres schema `collections` (`HasDefaultSchema
 - **Embeddings** are kept in a separate table, so ordinary reads don't load the vectors. The embedded text (`Card.ToText()`, also what the answer prompt gets) is `"{Key}: {Value}"`, except for media cards, whose values hold base64 data URLs: an `IMAGE` is only its key, and an `AUDIO` card is its key plus the `artist` and `album` of its `AudioCardValue` when present (`"Song · Artist · Album"`, never `src` or `cover`). If embedding fails, the error is logged and the card is still saved without a vector. Each row carries its owner's `UserId`, so search reads only that user's rows through the `UserId` index and ranks them exactly by cosine distance (no vector index).
 - **Sync versions.** Every insert or update of a collection or card gets the next value of its owner's counter (`user_versions`) in `version`, and every delete (cascades included) writes a `tombstones` row with its own version. So "what changed since V" is `version > V` on the three tables. Taking the counter row lock serializes one user's writes until commit, so commit order equals version order. `version` is read-only for EF (read back with `RETURNING`).
 - **Timestamps.** Collections and cards have `created_at` and `updated_at` (for analytics). On create the server keeps the client's `createdAt` when it is present and not in the future (a card made offline or shared while signed out keeps the device time, since the outbox replays the original request), else the column default `now()`. Updates never write `created_at` (EF after-save behavior `Ignore`). `updated_at` is stamped by the same `stamp_version` trigger as `version`, so moves, `ExecuteUpdate` and raw SQL count too; it is read-only for EF, like `version`.
-- **Gotcha: the triggers are invisible to EF.** `user_versions`, `next_user_version()`, the `BEFORE INSERT OR UPDATE` trigger (`stamp_version`) and the `AFTER DELETE` triggers (`write_card_tombstone`, `write_collection_tombstone`) are raw SQL in `Persistence/Sql/sync_versioning.sql` (every name schema-qualified, so they work whatever the `search_path`), not in a migration. `Persistence/SqlScripts.cs` (`ApplySqlScripts()`, called from `Program.cs`) runs every embedded `Persistence/Sql/*.sql` file after `Migrate()` on each startup, straight on the connection (not `ExecuteSqlRaw`, which would choke on `{` `}` in a literal), so regenerating `InitialCreate` can't drop them; keep the files idempotent (they run in name order, so `views.sql` comes after `sync_versioning.sql`). EF doesn't know about them, so they also fire for `ExecuteUpdate/ExecuteDelete` and raw SQL. Give any new versioned table the same triggers there.
+- **Gotcha: the triggers are invisible to EF.** `user_versions`, `next_user_version()`, the `BEFORE INSERT OR UPDATE` trigger (`stamp_version`) and the `AFTER DELETE` triggers (`write_card_tombstone`, `write_collection_tombstone`) are raw SQL in `Persistence/Sql/sync_versioning.sql` (every name schema-qualified, so they work whatever the `search_path`), not in a migration. `Persistence/SqlScripts.cs` (`ApplySqlScripts()`, called from `Program.cs`) runs every embedded `Persistence/Sql/*.sql` file after `Migrate()` on each startup, straight on the connection (not `ExecuteSqlRaw`, which would choke on `{` `}` in a literal), so regenerating `InitialCreate` can't drop them; keep the files idempotent (they run in name order: `read_views.sql`, then `sync_versioning.sql`). EF doesn't know about them, so they also fire for `ExecuteUpdate/ExecuteDelete` and raw SQL. Give any new versioned table the same triggers there.
 - **Tombstone purge.** `TombstonePurgeService` (a `BackgroundService`, shortly after startup and then every `Sync:TombstonePurgeInterval`, default 1 day) deletes tombstones whose `deleted_at` (indexed) is older than `Sync:TombstoneRetentionDays` (default 90) in one set-based raw SQL statement for all users, and raises each affected user's `user_versions.purged_before` to the highest version it deleted. It is a system job with no current user, so it bypasses the query filters on purpose.
 - Migrations are in `Persistence/Migrations` and run automatically at startup.
 
@@ -185,7 +181,6 @@ Collection and card responses carry `version`, `createdAt` and `updatedAt`; coll
 | POST | `/api/Collections/{targetId}/Cards/{cardId}/move` | Body `{ rank }` (required). Moves a card to `rank` in the target. Same collection + rank = reorder. The card keeps its ID and embedding. Idempotent. 404 if the card or the target isn't visible to the user. |
 | GET | `/health` | Liveness check used by the AppHost. |
 | POST | `/api/RAG/search` | Server-sent events (SSE) stream, see above. |
-| GET | `/api/Analytics/overview?collectionId=` | Automatic insights for all collections, or one (404 if it isn't the user's). Archived cards count only in `totals.archived`. Returns `totals` (`collections` for all only), `byType`, `topCollections` (5 by card count), `weekly` (cards created per week, by `createdAt`, Monday weeks in UTC, last 12, empty weeks 0), `activeCollections` (3 with the most cards added or edited in 30 days), `staleCollections` (cards but no card change in 90 days, at most 10), `checklists` (CHECKBOX done/total per collection, least complete first) and `fields`; the collection lists are empty for one collection. `EfAnalyticsRepository` reads everything in one `REPEATABLE READ` snapshot: EF group-bys (scoped by the query filters) plus one raw SQL query for **detected fields**, which filters on `"UserId"` itself and reads only KEY_VALUE/STORY values. A field is a key prefix: the key without a trailing number (`Yesterday part 3`, `Trip #2`, `Run-4`, `Room (5)`; a key that is only a number stays whole), trimmed, case-insensitive, most common spelling shown, on 3+ cards. Keys too rare for that which share whole words at their start or end form a NUMERIC **word group** when 80%+ of their values are numbers (`Grades in math`/`Grades in English` → `Grades in …`, `Math grade`/`English grade` → `… grade`; case and plurals ignored; the shared words need one that isn't filler like "my" or "in"), listing each card's differing words and number in `items` (highest first, at most 10). The SQL returns every key; `WordGroups` does the word grouping in C#; NUMERIC when 80%+ of its values are numbers (a JSON number or a string matching `^\s*-?\d+(\.\d+)?\s*$`, the regex guarding every cast) with min/avg/max, 5 equal bins and the non-number count; CATEGORICAL when not, with at most 8 distinct values (none over 100 chars); else OTHER. The 10 most frequent are returned. `AnalyticsService` shapes the response (thresholds are constants there). |
 | POST | `/api/Suggest` | AI completion of a card's value being typed (never the key). Body `{ cardType, key, value, collection?: { title, description, examples: [{ key, value }] } }` → `{ text }`: the text to append (a continuation, or the whole value when it is empty). `examples` are the collection's latest cards, so the model copies their style and topic. KEY_VALUE and STORY only; 400 when key and value are both blank, or the value has a line break or is longer than `Suggest:MaxValueChars`; 503 when Ollama fails or times out (30 s). The context is cut, not rejected: the key, title, description and each example to their `Suggest:*` limits, and examples beyond `Suggest:MaxExamples`. Reads no stored data (the client sends the collection context). `OllamaCardSuggestService` uses the answer model with the same `num_ctx` (no reload) and puts the typed text last in the prompt, so Ollama reuses its cached prefix while the user types. A client that aborts the request also stops generation. |
 
 Calling the API directly needs an `X-Profile: {"id":"…","name":"…"}` header. Without it, DB access throws `Unauthorized`.
@@ -230,7 +225,7 @@ xUnit + NSubstitute; no Postgres, Ollama or Docker. Repositories and `ICollectio
 | Folder | Covers |
 |---|---|
 | `Domain/` | `Card.ToText()` (no base64 for IMAGE/AUDIO), the blank-id Guid, `InboxId` (checked against Python's `uuid5`) |
-| `Application/` | `AnalyticsService` (field detection and classification, histogram bins, Monday weeks, collection list ranking, 404), `SyncService` paging logic, `CollectionsService` (Kind never from the client, inbox can't be deleted, card saved when embedding fails) |
+| `Application/` | `SyncService` paging logic, `CollectionsService` (Kind never from the client, inbox can't be deleted, card saved when embedding fails) |
 | `Api/` | Controllers' status codes and validation, the RAG SSE stream (event order, AUDIO `src` dropped, `error` event, quiet client abort), mappers, `CurrentUser` / `X-Profile` |
 | `Services/` | Embedding request shape and prefixes, LLM prompts and request options, `Clean`, `TextLimits`, options validators |
 
@@ -244,7 +239,6 @@ Testcontainers starts one Postgres for the run, set up like the AppHost's: the `
 | `Persistence/TenancyTests` | Owner stamping and the query filters: another user can't read, change, move, delete or add to a user's data, nor reach their embeddings in search |
 | `Persistence/CollectionsRepositoryTests` | Idempotent creates, `(Rank, Id)` byte order (`COLLATE "C"`), update keeps rank, move keeps id and embedding, cascades, one inbox per user, pgvector search (nearest first, ≤ 0.5, top 3) |
 | `Persistence/SyncVersioningTests` | Per-user version counter from the triggers (`ExecuteUpdate`/`ExecuteDelete` included), tombstones (cascaded cards too), reset vs delta, paging through `SyncService`, inbox on `since=0`, purge and `purged_before` forcing a reset |
-| `Api/AnalyticsTests` | `GET api/Analytics/overview` over real data: the spec's seed (checklist 2/5, `Score` numeric with 1 non-number), scope narrowing, archived cards only in the Archived tile, an offline-created card in its own week, `weekStart` as a date, 404 and another user seeing none of it |
 | `Api/TimestampTests` | `createdAt` keeps a past client time and falls back to server time when missing or in the future; PUT and move bump `updatedAt` but never `createdAt`; both reach `GET api/Sync/changes` |
 | `Api/ApiTests` | The real `Program.cs` through `WebApplicationFactory` (`Support/ApiFactory`, fake embeddings and Ollama, background jobs removed): first sync, create → delta → delete round trip, enums as names, move, 404 for another user, inbox delete, RAG search over SSE |
 

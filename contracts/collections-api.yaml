@@ -20,7 +20,7 @@ tags:
   - name: Suggest
     description: LLM completion of a card value being typed.
   - name: Analytics
-    description: Automatic insights computed from the user's synced cards.
+    description: Automatic insights computed from the user's synced cards. Served by AnalyticsService (the gateway routes /api/Analytics/** there).
 
 paths:
   /api/Collections:

@@ -1,9 +1,9 @@
-using CollectionsDB.Application.Analytics;
-using CollectionsDB.Persistence.Repositories;
+using SaveApp.Analytics.Application;
+using SaveApp.Analytics.Persistence;
 using NSubstitute;
 using SaveApp.Contracts;
 
-namespace CollectionsService.Tests.Application;
+namespace SaveApp.Analytics.Tests;
 
 public class AnalyticsServiceTests
 {
@@ -11,8 +11,7 @@ public class AnalyticsServiceTests
     private static readonly DateTimeOffset Now = new(2026, 12, 16, 15, 0, 0, TimeSpan.Zero);
 
     private readonly IAnalyticsRepository _repository = Substitute.For<IAnalyticsRepository>();
-    private readonly ICollectionsRepository _collections = Substitute.For<ICollectionsRepository>();
-    private AnalyticsService Service => new(_repository, _collections, new FixedTime(Now));
+    private AnalyticsService Service => new(_repository, new FixedTime(Now));
 
     private static FieldValueRow Value(string key, double? number, string? text, int count = 1, bool isLong = false) =>
         new(key.Trim().ToLowerInvariant(), key.Trim(), number, text, isLong, count);
@@ -25,7 +24,7 @@ public class AnalyticsServiceTests
     [Fact]
     public async Task UnknownCollection_IsNull_WithoutReading()
     {
-        _collections.CollectionExistsAsync("missing").Returns(false);
+        _repository.CollectionExistsAsync("missing").Returns(false);
 
         Assert.Null(await Service.GetOverviewAsync("missing"));
         await _repository.DidNotReceiveWithAnyArgs().GetRowsAsync(default, default, default);
@@ -68,7 +67,7 @@ public class AnalyticsServiceTests
         };
         var rows = Rows(cols, stats, checklists: [new("c1", 1, 4), new("c2", 3, 3), new("c3", 0, 2)]);
         _repository.GetRowsAsync(Arg.Any<string?>(), Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>()).Returns(rows);
-        _collections.CollectionExistsAsync("c1").Returns(true);
+        _repository.CollectionExistsAsync("c1").Returns(true);
 
         var all = (await Service.GetOverviewAsync(null))!;
 

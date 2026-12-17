@@ -3,7 +3,7 @@
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
 | 01 | [Card and collection timestamps](01-card-timestamps.md) | Contract + Backend + Client | – | ✅ Done | [#84](https://github.com/Assaviv/SaveApp/pull/84) |
-| 02 | [Automatic insights (Release 1)](02-auto-insights.md) | Contract + Backend + Client (`libs/feature-analytics/`, `libs/ui/`, both apps) | 01 (Activity section) | 🟨 In review | |
+| 02 | [Automatic insights (Release 1)](02-auto-insights.md) | Contract + AnalyticsService (new) + Client (`libs/feature-analytics/`, `libs/ui/`, both apps) | 01 (Activity section) | 🟨 In review | |
 | 03 | [Metrics: user-defined rules (Release 2)](03-metrics.md) | Contract + Backend + Client | 02 | ⬜ Not started | |
 
 Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred
@@ -19,7 +19,7 @@ Both apps already have an Analytics panel, but it only says "not ready yet" (web
 - **Timestamps come first.**
   - Cards and collections get `createdAt` / `updatedAt`. Without them there are no trends.
   - The client sends `createdAt`, so cards made offline or shared from Android keep their real creation time.
-- **Numbers are computed on the server** (SQL aggregates through `GET api/Analytics/…`).
+- **Numbers are computed on the server** (SQL aggregates through `GET api/Analytics/…`), in a standalone **AnalyticsService** that reads CollectionsService's user-scoped read views (never its tables).
   - Cards load into Dexie only when a collection is opened, and media values are base64. Client-side numbers would need every card downloaded first.
   - The cost is that analytics require a connection, like the chat.
 - **One scope switch for the whole panel**: **All collections** | **This collection** (defaults to the selected collection).

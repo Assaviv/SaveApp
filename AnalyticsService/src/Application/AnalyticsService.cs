@@ -1,11 +1,10 @@
-using CollectionsDB.Persistence.Repositories;
+using SaveApp.Analytics.Persistence;
 using SaveApp.Contracts;
 
-namespace CollectionsDB.Application.Analytics;
+namespace SaveApp.Analytics.Application;
 
 public sealed class AnalyticsService(
     IAnalyticsRepository repository,
-    ICollectionsRepository collections,
     TimeProvider time) : IAnalyticsService
 {
     internal const int Weeks = 12;
@@ -24,7 +23,7 @@ public sealed class AnalyticsService(
 
     public async Task<AnalyticsOverviewResponse?> GetOverviewAsync(string? collectionId)
     {
-        if (collectionId is not null && !await collections.CollectionExistsAsync(collectionId))
+        if (collectionId is not null && !await repository.CollectionExistsAsync(collectionId))
         {
             return null;
         }

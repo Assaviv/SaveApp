@@ -1,6 +1,6 @@
 using SaveApp.Contracts;
 
-namespace CollectionsDB.Application.Analytics;
+namespace SaveApp.Analytics.Application;
 
 public interface IAnalyticsService
 {

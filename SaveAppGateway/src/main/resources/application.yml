@@ -7,6 +7,12 @@ spring:
       server:
         webflux:
           routes:
+            # Before the catch-all below (lower order wins): analytics has its own service.
+            - id: analytics
+              uri: ${ANALYTICS_SERVICE_URL:}
+              order: -1
+              predicates:
+                - Path=/api/Analytics/**
             - id: collections
               uri: ${COLLECTIONS_DB_URL:}
               predicates:
