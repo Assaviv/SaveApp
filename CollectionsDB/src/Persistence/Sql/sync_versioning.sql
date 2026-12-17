@@ -1,4 +1,5 @@
 -- Invisible to EF: per-user counter, plus triggers that stamp versions (and updated_at) and write tombstones.
+-- The tombstone functions also write the delete events to collections.outbox (outbox.sql), with the tombstone's version.
 -- Runs after Migrate() on every startup (Program.cs), so it must stay idempotent; edit it here, never in a migration.
 -- The counter row lock serializes one user's writes until commit, so commit order = version order.
 -- Every name is schema-qualified, so the triggers work whatever the caller's search_path is.
@@ -23,16 +24,33 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION collections.write_card_tombstone() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE v bigint;
 BEGIN
     INSERT INTO collections.tombstones ("UserId", kind, entity_id, collection_id, version)
-    VALUES (OLD."UserId", 'card', OLD."Id", OLD."CollectionId", collections.next_user_version(OLD."UserId"));
+    VALUES (OLD."UserId", 'card', OLD."Id", OLD."CollectionId", collections.next_user_version(OLD."UserId"))
+    RETURNING version INTO v;
+    PERFORM collections.write_outbox(OLD."UserId", 'CARD_DELETED', OLD."Id", v,
+        collections.deleted_payload('CARD', OLD."Id", OLD."CollectionId", v), false);
     RETURN OLD;
 END $$;
 
 CREATE OR REPLACE FUNCTION collections.write_collection_tombstone() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE v bigint;
 BEGIN
     INSERT INTO collections.tombstones ("UserId", kind, entity_id, collection_id, version)
-    VALUES (OLD."UserId", 'collection', OLD."Id", NULL, collections.next_user_version(OLD."UserId"));
+    VALUES (OLD."UserId", 'collection', OLD."Id", NULL, collections.next_user_version(OLD."UserId"))
+    RETURNING version INTO v;
+    PERFORM collections.write_outbox(OLD."UserId", 'COLLECTION_DELETED', OLD."Id", v,
+        collections.deleted_payload('COLLECTION', OLD."Id", NULL, v), false);
+    RETURN OLD;
+END $$;
+
+-- Deletes a collection's cards before the collection itself, so their tombstones and CARD_DELETED events get lower
+-- versions than the collection's. The FK cascade alone would queue the card triggers after the collection's
+-- (RI actions run with fire_triggers = false), giving the cards the higher versions. The cascade then finds nothing.
+CREATE OR REPLACE FUNCTION collections.delete_collection_cards() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    DELETE FROM collections.cards WHERE "CollectionId" = OLD."Id";
     RETURN OLD;
 END $$;
 
@@ -40,6 +58,8 @@ CREATE OR REPLACE TRIGGER collections_version BEFORE INSERT OR UPDATE ON collect
     FOR EACH ROW EXECUTE FUNCTION collections.stamp_version();
 CREATE OR REPLACE TRIGGER cards_version BEFORE INSERT OR UPDATE ON collections.cards
     FOR EACH ROW EXECUTE FUNCTION collections.stamp_version();
+CREATE OR REPLACE TRIGGER collections_delete_cards BEFORE DELETE ON collections.collections
+    FOR EACH ROW EXECUTE FUNCTION collections.delete_collection_cards();
 CREATE OR REPLACE TRIGGER collections_tombstone AFTER DELETE ON collections.collections
     FOR EACH ROW EXECUTE FUNCTION collections.write_collection_tombstone();
 CREATE OR REPLACE TRIGGER cards_tombstone AFTER DELETE ON collections.cards

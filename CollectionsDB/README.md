@@ -61,6 +61,8 @@ erDiagram
     user_versions ||--o{ collections : "stamps version"
     user_versions ||--o{ cards : "stamps version"
     user_versions ||--o{ tombstones : "stamps version"
+    collections ||--o{ outbox : "event per write (trigger)"
+    cards ||--o{ outbox : "event per write (trigger)"
 
     collections {
         string Id PK "client-generated GUID (36 chars)"
@@ -107,6 +109,17 @@ erDiagram
         long version
         timestamptz deleted_at "default now(), drives the purge"
     }
+    outbox {
+        long id PK "bigserial, relay order"
+        uuid event_id "gen_random_uuid()"
+        string user_id "owner, from the source row"
+        string type "CollectionsEventType name, e.g. CARD_MOVED"
+        string entity_id
+        long version "the change's sync version (= tombstone's for deletes)"
+        jsonb payload "CardResponse | CollectionMetadataResponse | DeletedResponse"
+        bool value_omitted "card value stripped (data: media or > 256 KB)"
+        timestamptz created_at
+    }
 ```
 
 All of these tables live in the Postgres schema `collections` (`HasDefaultSchema`, EF history in `collections."__EFMigrationsHistory"`), owned by the `collections_service` login role the service connects as. The Postgres is shared with other services; each writes only its own schema, and none reads another's tables. The one exception is the **read views** in schema `collections_read` (`Persistence/Sql/read_views.sql`): `collections_v1` and `cards_v1`, `security_barrier` views that keep only the rows of `current_setting('app.user_id', true)` (none when it isn't set) and never expose an IMAGE/AUDIO value. Reader roles (group `shared_reader`, e.g. AnalyticsService's `analytics_service`) may `SELECT` them and nothing else; the init script's default privileges grant that. A view is a contract: add columns at the end only, or ship a `*_v2`.
@@ -118,7 +131,8 @@ All of these tables live in the Postgres schema `collections` (`HasDefaultSchema
 - **Embeddings** are kept in a separate table, so ordinary reads don't load the vectors. The embedded text (`Card.ToText()`, also what the answer prompt gets) is `"{Key}: {Value}"`, except for media cards, whose values hold base64 data URLs: an `IMAGE` is only its key, and an `AUDIO` card is its key plus the `artist` and `album` of its `AudioCardValue` when present (`"Song · Artist · Album"`, never `src` or `cover`). If embedding fails, the error is logged and the card is still saved without a vector. Each row carries its owner's `UserId`, so search reads only that user's rows through the `UserId` index and ranks them exactly by cosine distance (no vector index).
 - **Sync versions.** Every insert or update of a collection or card gets the next value of its owner's counter (`user_versions`) in `version`, and every delete (cascades included) writes a `tombstones` row with its own version. So "what changed since V" is `version > V` on the three tables. Taking the counter row lock serializes one user's writes until commit, so commit order equals version order. `version` is read-only for EF (read back with `RETURNING`).
 - **Timestamps.** Collections and cards have `created_at` and `updated_at` (for analytics). On create the server keeps the client's `createdAt` when it is present and not in the future (a card made offline or shared while signed out keeps the device time, since the outbox replays the original request), else the column default `now()`. Updates never write `created_at` (EF after-save behavior `Ignore`). `updated_at` is stamped by the same `stamp_version` trigger as `version`, so moves, `ExecuteUpdate` and raw SQL count too; it is read-only for EF, like `version`.
-- **Gotcha: the triggers are invisible to EF.** `user_versions`, `next_user_version()`, the `BEFORE INSERT OR UPDATE` trigger (`stamp_version`) and the `AFTER DELETE` triggers (`write_card_tombstone`, `write_collection_tombstone`) are raw SQL in `Persistence/Sql/sync_versioning.sql` (every name schema-qualified, so they work whatever the `search_path`), not in a migration. `Persistence/SqlScripts.cs` (`ApplySqlScripts()`, called from `Program.cs`) runs every embedded `Persistence/Sql/*.sql` file after `Migrate()` on each startup, straight on the connection (not `ExecuteSqlRaw`, which would choke on `{` `}` in a literal), so regenerating `InitialCreate` can't drop them; keep the files idempotent (they run in name order: `read_views.sql`, then `sync_versioning.sql`). EF doesn't know about them, so they also fire for `ExecuteUpdate/ExecuteDelete` and raw SQL. Give any new versioned table the same triggers there.
+- **Event outbox.** Every insert, update, move and delete of a collection or card (cascades included) inserts one `collections.outbox` row in the same transaction: `AFTER INSERT OR UPDATE` triggers in `Persistence/Sql/outbox.sql` (`CARD_CREATED` / `CARD_UPDATED` / `CARD_MOVED` when `CollectionId` or `Rank` changed, `COLLECTION_CREATED` / `COLLECTION_UPDATED`), and the tombstone functions for `CARD_DELETED` / `COLLECTION_DELETED` (same version as the tombstone). A collection delete removes its cards first (`collections_delete_cards`, `BEFORE DELETE`), so every `CARD_DELETED` has a lower version than the `COLLECTION_DELETED`. The payload is built with explicit keys by plain SQL functions (`card_payload`, `collection_payload`, `deleted_payload`) in the contract shapes; `event_value` drops `data:` media (an IMAGE string, an AUDIO `src`/`cover`) and any value over 256 KB, and `value_omitted` flags it. Not an EF entity (no query filters): the relay (06/03) reads it across users and deletes what Kafka acknowledged. Until then it only grows.
+- **Gotcha: the triggers are invisible to EF.** `user_versions`, `next_user_version()`, the `BEFORE INSERT OR UPDATE` trigger (`stamp_version`) and the `AFTER DELETE` triggers (`write_card_tombstone`, `write_collection_tombstone`) are raw SQL in `Persistence/Sql/sync_versioning.sql` (every name schema-qualified, so they work whatever the `search_path`), not in a migration. `Persistence/SqlScripts.cs` (`ApplySqlScripts()`, called from `Program.cs`) runs every embedded `Persistence/Sql/*.sql` file after `Migrate()` on each startup, straight on the connection (not `ExecuteSqlRaw`, which would choke on `{` `}` in a literal), so regenerating `InitialCreate` can't drop them; keep the files idempotent (they run in name order: `outbox.sql`, `read_views.sql`, then `sync_versioning.sql`). EF doesn't know about them, so they also fire for `ExecuteUpdate/ExecuteDelete` and raw SQL. Give any new versioned table the same triggers there.
 - **Tombstone purge.** `TombstonePurgeService` (a `BackgroundService`, shortly after startup and then every `Sync:TombstonePurgeInterval`, default 1 day) deletes tombstones whose `deleted_at` (indexed) is older than `Sync:TombstoneRetentionDays` (default 90) in one set-based raw SQL statement for all users, and raises each affected user's `user_versions.purged_before` to the highest version it deleted. It is a system job with no current user, so it bypasses the query filters on purpose.
 - Migrations are in `Persistence/Migrations` and run automatically at startup.
 
@@ -239,6 +253,7 @@ Testcontainers starts one Postgres for the run, set up like the AppHost's: the `
 | `Persistence/TenancyTests` | Owner stamping and the query filters: another user can't read, change, move, delete or add to a user's data, nor reach their embeddings in search |
 | `Persistence/CollectionsRepositoryTests` | Idempotent creates, `(Rank, Id)` byte order (`COLLATE "C"`), update keeps rank, move keeps id and embedding, cascades, one inbox per user, pgvector search (nearest first, ≤ 0.5, top 3) |
 | `Persistence/SyncVersioningTests` | Per-user version counter from the triggers (`ExecuteUpdate`/`ExecuteDelete` included), tombstones (cascaded cards too), reset vs delta, paging through `SyncService`, inbox on `since=0`, purge and `purged_before` forcing a reset |
+| `Persistence/OutboxTests` | One outbox event per write with its type, entity and version (moves, cascades: card deletes before the collection's), delete version = tombstone version, versions increasing per user, `data:` media and > 256 KB values left out with `value_omitted`, payload keys and types of `CardResponse` / `CollectionMetadataResponse` / `DeletedResponse`, nothing on rollback, idempotent rerun |
 | `Api/TimestampTests` | `createdAt` keeps a past client time and falls back to server time when missing or in the future; PUT and move bump `updatedAt` but never `createdAt`; both reach `GET api/Sync/changes` |
 | `Api/ApiTests` | The real `Program.cs` through `WebApplicationFactory` (`Support/ApiFactory`, fake embeddings and Ollama, background jobs removed): first sync, create → delta → delete round trip, enums as names, move, 404 for another user, inbox delete, RAG search over SSE |
 

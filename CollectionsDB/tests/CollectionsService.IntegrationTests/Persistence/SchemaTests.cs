@@ -23,7 +23,7 @@ public class SchemaTests(PostgresFixture fixture)
             "SELECT array_agg(table_name::text ORDER BY table_name) FROM information_schema.tables WHERE table_schema = 'collections'");
 
         Assert.Equal(
-            ["__EFMigrationsHistory", "card_embeddings", "cards", "collections", "tombstones", "user_versions"],
+            ["__EFMigrationsHistory", "card_embeddings", "cards", "collections", "outbox", "tombstones", "user_versions"],
             tables!);
         Assert.Equal(0L, await fixture.ScalarAsync<long>(
             "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'"));
@@ -49,7 +49,10 @@ public class SchemaTests(PostgresFixture fixture)
             JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = 'collections' AND NOT t.tgisinternal
             """);
-        Assert.Equal(["cards_tombstone", "cards_version", "collections_tombstone", "collections_version"], triggers!);
+        Assert.Equal(
+            ["cards_outbox", "cards_tombstone", "cards_version", "collections_delete_cards", "collections_outbox",
+             "collections_tombstone", "collections_version"],
+            triggers!);
     }
 
     [Fact]
