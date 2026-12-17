@@ -1,5 +1,5 @@
 using System.Data;
-using CollectionsDB.Application.Users;
+using SaveApp.Users;
 using Microsoft.EntityFrameworkCore;
 
 namespace CollectionsDB.Persistence.Repositories;

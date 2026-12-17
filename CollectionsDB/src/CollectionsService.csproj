@@ -34,6 +34,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\SaveApp.ServiceDefaults\SaveApp.ServiceDefaults.csproj" />
+    <!-- CurrentUser (X-Profile) and the 401 for a request without a user. -->
+    <ProjectReference Include="..\..\SaveApp.Users\src\SaveApp.Users.csproj" />
     <!-- Wire models, generated from contracts/. -->
     <ProjectReference Include="..\..\contracts\dotnet\SaveApp.Contracts.csproj" />
   </ItemGroup>

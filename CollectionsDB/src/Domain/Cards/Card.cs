@@ -39,6 +39,13 @@ public class Card
     // Per-user change counter, set by a Postgres trigger on every write. Read-only for the app.
     public long Version { get; set; }
 
+    // When it was created: the client's time if it sent one that isn't in the future (offline creates and
+    // replays keep the device time), else the DB default now(). Updates never change it.
+    public DateTimeOffset CreatedAt { get; set; }
+
+    // Last write, set by the same Postgres trigger as Version (so moves and ExecuteUpdate count). Read-only for the app.
+    public DateTimeOffset UpdatedAt { get; set; }
+
     // Input only: the controller sets it, the service saves it into
     // card_embeddings. Not a column on cards and never sent to the client.
     [JsonIgnore]

@@ -33,6 +33,14 @@ components:
           type: integer
           format: int64
           description: Insertion order. Every device sorts collections by it.
+        createdAt:
+          type: string
+          format: date-time
+          description: When the collection was created on the device (the client's time, if not in the future), else when the server stored it.
+        updatedAt:
+          type: string
+          format: date-time
+          description: Server time of the last metadata write, set by a trigger.
 
     CollectionResponse:
       description: A collection with all its cards, in (rank, id) order.
@@ -59,6 +67,14 @@ components:
         ordinal:
           type: integer
           format: int64
+        createdAt:
+          type: string
+          format: date-time
+          description: When the collection was created on the device (the client's time, if not in the future), else when the server stored it.
+        updatedAt:
+          type: string
+          format: date-time
+          description: Server time of the last metadata write, set by a trigger.
 
     CreateCollectionRequest:
       description: Metadata only. Cards are created one by one.
@@ -76,6 +92,10 @@ components:
           type: string
         emoji:
           type: string
+        createdAt:
+          type: string
+          format: date-time
+          description: When the client created the collection. Used unless it is later than the server's time.
 
     UpdateCollectionRequest:
       description: Metadata only. The id comes from the route.

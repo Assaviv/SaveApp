@@ -1,4 +1,4 @@
-namespace CollectionsDB.Application.Users;
+namespace SaveApp.Users;
 
 public interface ICurrentUser
 {

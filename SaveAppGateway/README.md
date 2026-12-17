@@ -1,6 +1,6 @@
 # SaveAppGateway
 
-A Spring Cloud Gateway (WebFlux, Spring Boot 4, Java 25) that sits in front of `CollectionsService`. It checks the Keycloak JWT, forwards the user's identity to the backend, and proxies `/api/**`.
+A Spring Cloud Gateway (WebFlux, Spring Boot 4, Java 25) that sits in front of the backend services. It checks the Keycloak JWT, forwards the user's identity to the backend, and proxies `/api/Analytics/**` to `AnalyticsService` and every other `/api/**` to `CollectionsService`.
 
 ## Architecture
 
@@ -11,10 +11,12 @@ flowchart LR
     subgraph Gateway[":8000"]
         CORS[CORS] --> SEC["SecurityWebFilterChain<br/>JWT resource server"]
         SEC --> PHF["ProfileHeaderFilter<br/>(highest precedence)"]
+        PHF --> RA["route 'analytics' (order -1)<br/>Path=/api/Analytics/**"]
         PHF --> ROUTE["route 'collections'<br/>Path=/api/**"]
     end
 
     SEC -.->|"JWKS (TLS via keycloak-dev.pem)"| KC[Keycloak]
+    RA -->|"X-Profile: {id, name}"| AS[AnalyticsService]
     ROUTE -->|"X-Profile: {id, name}"| CS[CollectionsService]
 ```
 
@@ -31,7 +33,8 @@ With security disabled no `X-Profile` is sent, and the backend rejects data acce
 | Env var | Purpose |
 |---|---|
 | `SERVER_PORT` | Port (default 8080; Aspire uses 8000). |
-| `COLLECTIONS_DB_URL` | Backend base URL that requests are routed to. |
+| `COLLECTIONS_DB_URL` | CollectionsService base URL: every `/api/**` request not routed elsewhere. |
+| `ANALYTICS_SERVICE_URL` | AnalyticsService base URL: `/api/Analytics/**` (route `order: -1`, so it wins over the catch-all). |
 | `APP_SECURITY_ENABLED` | Turns JWT checks on or off. |
 | `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWK_SET_URI` | Where JWKS comes from (defaults to `<issuer>/protocol/openid-connect/certs`). |
 | `APP_SECURITY_ALLOWED_ISSUERS` | Comma-separated list of accepted `iss` values. |

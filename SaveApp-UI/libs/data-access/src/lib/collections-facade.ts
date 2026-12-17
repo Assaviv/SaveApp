@@ -37,9 +37,12 @@ export class CollectionsFacade {
     shareReplay({ bufferSize: 1, refCount: true }),
   );
 
-  /** A card without an `id` gets a new one. */
+  /**
+   * A card without an `id` gets a new one. It is stamped with the device's `createdAt`, which the outbox keeps,
+   * so a card created offline keeps the time it was made, not the upload time.
+   */
   createCard(collectionId: string, card: CardRequest): Promise<void> {
-    return this.api.createCardByCollectionId(collectionId, card);
+    return this.api.createCardByCollectionId(collectionId, { createdAt: new Date().toISOString(), ...card });
   }
 
   updateCard(collectionId: string, card: CardResponse): Promise<void> {
@@ -83,7 +86,7 @@ export class CollectionsFacade {
   /** Creates an empty collection with these details (title, description, emoji) and a new id, which is returned. */
   async insertCollection(collection: UpdateCollectionRequest): Promise<string> {
     const id = crypto.randomUUID();
-    await this.api.insert({ ...collection, id });
+    await this.api.insert({ ...collection, id, createdAt: new Date().toISOString() }); // device time, see createCard
     return id;
   }
 

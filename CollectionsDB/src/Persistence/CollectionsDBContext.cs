@@ -1,4 +1,4 @@
-using CollectionsDB.Application.Users;
+using SaveApp.Users;
 using CollectionsDB.Domain.Cards;
 using CollectionsDB.Domain.Collections;
 using CollectionsDB.Domain.Sync;
@@ -62,6 +62,7 @@ public sealed class CollectionsDBContext : DbContext
             e.Property(c => c.Ordinal).ValueGeneratedOnAdd().UseIdentityByDefaultColumn();
 
             MapVersion(e.Property(c => c.Version));
+            MapTimestamps(e.Property(c => c.CreatedAt), e.Property(c => c.UpdatedAt));
             // Also serves plain UserId lookups, so there is no separate UserId index.
             e.HasIndex(c => new { c.UserId, c.Version });
 
@@ -89,6 +90,7 @@ public sealed class CollectionsDBContext : DbContext
             e.HasIndex(c => new { c.CollectionId, c.Rank });
 
             MapVersion(e.Property(c => c.Version));
+            MapTimestamps(e.Property(c => c.CreatedAt), e.Property(c => c.UpdatedAt));
             e.HasIndex(UserIdProperty, nameof(Card.Version));
 
             e.HasOne<Collection>()
@@ -143,6 +145,18 @@ public sealed class CollectionsDBContext : DbContext
         version.HasColumnName("version").HasDefaultValue(0L).ValueGeneratedOnAddOrUpdate();
         version.Metadata.SetBeforeSaveBehavior(PropertySaveBehavior.Ignore);
         version.Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+    }
+
+    // created_at: the value set on create, or now() when it is left at default. Never written on update, so
+    // UpdateCardAsync's SetValues can't change it. updated_at: stamped by the version trigger, read-only like version.
+    private static void MapTimestamps(PropertyBuilder<DateTimeOffset> createdAt, PropertyBuilder<DateTimeOffset> updatedAt)
+    {
+        createdAt.HasColumnName("created_at").HasDefaultValueSql("now()");
+        createdAt.Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+
+        updatedAt.HasColumnName("updated_at").HasDefaultValueSql("now()").ValueGeneratedOnAddOrUpdate();
+        updatedAt.Metadata.SetBeforeSaveBehavior(PropertySaveBehavior.Ignore);
+        updatedAt.Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
     }
 
     // Stamp the owner on every new row so no repository method can forget it.

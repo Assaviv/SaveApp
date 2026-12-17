@@ -1,9 +1,7 @@
 using System.Text.Json.Serialization;
-using CollectionsDB.Api.Users;
 using CollectionsDB.Application.Collections;
 using CollectionsDB.Application.Rag;
 using CollectionsDB.Application.Sync;
-using CollectionsDB.Application.Users;
 using CollectionsDB.Configuration;
 using CollectionsDB.Persistence;
 using CollectionsDB.Persistence.Repositories;
@@ -14,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using CollectionsDB.Services.Llm;
 using CollectionsDB.Services.Sync;
+using SaveApp.Users;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults(); // OpenTelemetry (ASP.NET Core, HttpClient, Npgsql, runtime) + health checks
@@ -24,10 +23,8 @@ builder.Services.AddControllers()
 
 builder.Services.Configure<CollectionsDBSettings>(builder.Configuration.GetSection("CollectionsDB"));
 
-builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<CurrentUser>();
-builder.Services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUser>());
-builder.Services.AddScoped<IUserContext>(sp => sp.GetRequiredService<CurrentUser>());
+// The request's user from X-Profile (SaveApp.Users); the query filters scope every EF query to it.
+builder.Services.AddCurrentUser();
 
 // Database: EF Core + Npgsql + pgvector
 builder.Services.AddDbContext<CollectionsDBContext>((sp, options) =>
@@ -65,6 +62,7 @@ using (var scope = app.Services.CreateScope())
     db.Database.ApplySqlScripts();
 }
 
+app.UseUnauthorizedAs401(); // no X-Profile: 401, not a 500
 app.MapControllers();
 app.MapHealthChecks("/health");
 

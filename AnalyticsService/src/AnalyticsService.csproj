@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- AnalyticsService: GET api/Analytics/overview. Reads CollectionsService data only through its read views. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SaveApp.Analytics</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql" Version="10.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AnalyticsService.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\SaveApp.ServiceDefaults\SaveApp.ServiceDefaults.csproj" />
+    <!-- CurrentUser (X-Profile) and the 401 for a request without a user. -->
+    <ProjectReference Include="..\..\SaveApp.Users\src\SaveApp.Users.csproj" />
+    <!-- Wire models, generated from contracts/. -->
+    <ProjectReference Include="..\..\contracts\dotnet\SaveApp.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

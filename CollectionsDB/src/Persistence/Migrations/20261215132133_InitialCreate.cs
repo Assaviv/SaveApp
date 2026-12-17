@@ -33,7 +33,9 @@ namespace CollectionsDB.Persistence.Migrations
                     Kind = table.Column<string>(type: "text", nullable: false, defaultValue: "NORMAL"),
                     version = table.Column<long>(type: "bigint", nullable: false, defaultValue: 0L),
                     Ordinal = table.Column<long>(type: "bigint", nullable: false)
-                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()"),
+                    updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()")
                 },
                 constraints: table =>
                 {
@@ -74,6 +76,8 @@ namespace CollectionsDB.Persistence.Migrations
                     IsArchived = table.Column<bool>(type: "boolean", nullable: false),
                     Rank = table.Column<string>(type: "text", nullable: false, collation: "C"),
                     version = table.Column<long>(type: "bigint", nullable: false, defaultValue: 0L),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()"),
+                    updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()"),
                     UserId = table.Column<string>(type: "text", nullable: false)
                 },
                 constraints: table =>

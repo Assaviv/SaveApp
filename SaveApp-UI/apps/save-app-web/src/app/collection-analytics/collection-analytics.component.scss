@@ -1,16 +1,10 @@
-.analytics {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-
-    img {
-        width: 75%;
-    }
-
-    p {
-        font-size: 1.125rem;
-        color: white;
-        text-align: center;
-    }
+// The host also carries the side panel's .collections class (a flex container).
+:host {
+  flex-direction: column;
+  padding: 1rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
 }
+
+save-app-analytics { width: 100%; }

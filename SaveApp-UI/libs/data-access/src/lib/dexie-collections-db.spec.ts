@@ -96,14 +96,15 @@ describe('DexieCollectionsDB live queries', () => {
   });
 
   it('stores a new card as a full server-shaped row: a new id, a rank at the end, "not synced yet" values', async () => {
-    await store.createCardByCollectionId('A', { key: 'New', cardType: CardType.SUBJECT });
+    const createdAt = '2026-01-02T03:04:05.000Z';
+    await store.createCardByCollectionId('A', { key: 'New', cardType: CardType.SUBJECT, createdAt });
 
     const created = (await db.cards.where('collectionId').equals('A').toArray()).find((c) => c.key === 'New')!;
-    expect(created).toMatchObject({ collectionId: 'A', value: null, isFavorite: false, isArchived: false, version: 0 });
+    expect(created).toMatchObject({ collectionId: 'A', value: null, isFavorite: false, isArchived: false, version: 0, createdAt });
     expect(created.id).toBeTruthy();
     expect(created.rank > 'a1').toBe(true); // after the last card of A
     const [queued] = await db.outbox.toArray();
-    expect(queued.card).toMatchObject({ id: created.id, rank: created.rank }); // the server gets the same id and order
+    expect(queued.card).toMatchObject({ id: created.id, rank: created.rank, createdAt }); // a replay sends the same id, order and time
   });
 
   it('renaming or adding a collection emits from the collection list but from no cards stream', async () => {
