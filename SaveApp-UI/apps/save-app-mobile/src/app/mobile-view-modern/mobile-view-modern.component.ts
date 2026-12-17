@@ -3,6 +3,7 @@ import { Component, ElementRef, inject, OnDestroy } from '@angular/core';
 import { BehaviorSubject, combineLatest, distinctUntilChanged, map, Observable, of, shareReplay, switchMap } from 'rxjs';
 import { CardResponse } from '@save-app/contracts';
 import { CollectionsFacade } from '@save-app/data-access';
+import { AnalyticsComponent } from '@save-app/feature-analytics';
 import { CollectionSelection } from '@save-app/feature-collections';
 import { CardHighlight } from '@save-app/feature-cards';
 import { InputsManagmentService } from '@save-app/feature-inputs';
@@ -22,7 +23,7 @@ type MobileSection = 'collections' | 'cards' | 'search' | 'analytics' | 'setting
 @Component({
   selector: 'save-app-mobile-view-modern',
   standalone: true,
-  imports: [CommonModule, MobileCollectionsViewComponent, VectorSearchComponent, LoginRequiredComponent, SettingsComponent, MobileBottomNavComponent, MobileCardsSectionComponent, MobileHeaderComponent, MobileSectionHeadingComponent],
+  imports: [CommonModule, MobileCollectionsViewComponent, VectorSearchComponent, LoginRequiredComponent, SettingsComponent, AnalyticsComponent, MobileBottomNavComponent, MobileCardsSectionComponent, MobileHeaderComponent, MobileSectionHeadingComponent],
   templateUrl: './mobile-view-modern.component.html',
   styleUrl: './mobile-view-modern.component.scss',
 })

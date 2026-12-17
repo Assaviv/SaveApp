@@ -18,6 +18,21 @@ public class ApiTests(PostgresFixture fixture)
 
     private HttpClient Client(string userId) => fixture.Api.ClientFor(userId);
 
+    /// <summary>No X-Profile (gateway security off, or a direct call): 401 from UseUnauthorizedAs401, not a 500.</summary>
+    [Theory]
+    [InlineData("GET", "api/Sync/changes?since=0")]
+    [InlineData("GET", "api/Collections/00000000-0000-0000-0000-000000000000")]
+    [InlineData("POST", "api/RAG/search")]
+    public async Task ARequestWithoutAUser_Is401(string method, string url)
+    {
+        var request = new HttpRequestMessage(new HttpMethod(method), url);
+        if (method == "POST") request.Content = JsonContent.Create("my dog");
+
+        var response = await fixture.Api.CreateClient().SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     private static async Task<ChangesResponse> ChangesAsync(HttpClient client, long since) =>
         (await client.GetFromJsonAsync<ChangesResponse>($"api/Sync/changes?since={since}", Json))!;
 

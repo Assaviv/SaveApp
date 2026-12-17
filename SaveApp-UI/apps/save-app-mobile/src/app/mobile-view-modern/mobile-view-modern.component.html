@@ -30,10 +30,10 @@
 
     <save-app-vector-search *ngSwitchCase="'search'" class="panel search-panel" [class.waves-enabled]="wavesEnabled()" (openCard)="openCard($event)" />
 
-    <section *ngSwitchCase="'analytics'" class="panel feature-panel">
-      <ng-container *ngIf="auth.hasAccess; else analyticsLogin"><img src="icons/data-analytics.webp" alt="" /><h2>Collection analytics</h2><p>Analytics is coming soon.</p></ng-container>
-      <ng-template #analyticsLogin><save-app-login-required feature="analytics" /></ng-template>
-    </section>
+    <ng-container *ngSwitchCase="'analytics'">
+      <save-app-analytics *ngIf="auth.hasAccess; else analyticsLogin" class="panel analytics-panel" />
+      <ng-template #analyticsLogin><section class="panel feature-panel"><save-app-login-required feature="analytics" /></section></ng-template>
+    </ng-container>
 
     <save-app-settings *ngSwitchCase="'settings'" class="panel" />
 

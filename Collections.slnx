@@ -4,7 +4,16 @@
     <Project Path="CollectionsDB/tests/CollectionsService.Tests/CollectionsService.Tests.csproj" />
     <Project Path="CollectionsDB/tests/CollectionsService.IntegrationTests/CollectionsService.IntegrationTests.csproj" />
   </Folder>
+  <Folder Name="/AnalyticsService/">
+    <Project Path="AnalyticsService/src/AnalyticsService.csproj" />
+    <Project Path="AnalyticsService/tests/AnalyticsService.Tests/AnalyticsService.Tests.csproj" />
+    <Project Path="AnalyticsService/tests/AnalyticsService.IntegrationTests/AnalyticsService.IntegrationTests.csproj" />
+  </Folder>
   <Project Path="SaveApp.AppHost/SaveApp.AppHost.csproj" />
   <Project Path="contracts/dotnet/SaveApp.Contracts.csproj" />
   <Project Path="SaveApp.ServiceDefaults/SaveApp.ServiceDefaults.csproj" />
+  <Folder Name="/SaveApp.Users/">
+    <Project Path="SaveApp.Users/src/SaveApp.Users.csproj" />
+    <Project Path="SaveApp.Users/tests/SaveApp.Users.Tests/SaveApp.Users.Tests.csproj" />
+  </Folder>
 </Solution>

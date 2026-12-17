@@ -49,12 +49,13 @@ User stories:
 - The section is hidden when the scope has no CHECKBOX cards.
 
 ### FR-7 Detected fields
-- A **field** is a key repeated in **≥ 3** KEY_VALUE or STORY cards in the scope. Keys are matched trimmed and case-insensitively, and the most common spelling is shown (e.g. `Rating ×12`).
+- A **field** is a key prefix shared by **≥ 3** KEY_VALUE or STORY cards in the scope: the key without a trailing number, so `Yesterday part 1`, `Yesterday part 2` and `Yesterday part 3` are one field `Yesterday part` (the number may follow a space, `#`, `-`, `.` or sit in brackets; a key that is only a number stays whole). Keys are matched trimmed and case-insensitively, and the most common spelling is shown (e.g. `Rating · 12 cards`). Every count is a number of different cards.
 - **Numeric field**: at least 80% of its values are numbers (a JSON number, or a string matching `^\s*-?\d+(\.\d+)?\s*$`). It shows:
   - min / average / max
   - a 5-bin histogram
   - the count of values that are not numbers
-- **Categorical field**: not numeric, with at most 8 distinct values. It shows each value with its count, e.g. `Status: done 7 · todo 3`.
+- **Categorical field**: not numeric, with at most 8 distinct values. When a value repeats it shows each value with its number of cards, e.g. `done · 7 cards`, `todo · 3 cards`; when no value repeats it lists the values (`cow · dogs · pigs`).
+- **Word groups**: keys too rare to be a field on their own that share whole words at their start or end, e.g. `Grades in math`, `Grades in English` (`Grades in …`) or `Math grade`, `English grade` (`… grade`), form a field when 3+ cards share the words and 80%+ of the values are numbers (case and plurals ignored; the shared words must include one that isn't filler such as "my", "the" or "in"). Text values never form a word group: names like "My trip" or "Best movie" would be noise. A word group is numeric and lists each card's differing words with its number (`math 100`, `English 89`), highest first, at most 10.
 - Any other field shows only its name and count.
 - At most 10 fields are shown, the most frequent first.
 - Leave room for 03's **Make a metric** action on each field.
@@ -70,10 +71,11 @@ User stories:
    - `fields [{ key, count, kind: NUMERIC | CATEGORICAL | OTHER, numeric?: { min, avg, max, nonNumeric, bins [{ from, to, count }] }, values?: [{ value, count }] }]`
 
    Add `GET /api/Analytics/overview?collectionId=` (optional) to `collections-api.yaml`.
-2. **Backend**: `Api/Controllers/AnalyticsController.cs` → `Application/Analytics/AnalyticsService.cs` (+ interface), registered in `Program.cs`.
-   - Totals, mix, top collections, weekly, activity and checklists use EF group-bys. The query filters scope them to the user, so don't add a user filter by hand.
-   - Field detection is one raw SQL query (`jsonb_typeof`, `"Value" #>> '{}'`, the numeric regex guarding every cast), schema-qualified (`collections.cards`) and filtered on `"UserId"` explicitly, since raw SQL skips the EF filters. The query never reads IMAGE/AUDIO values.
-   - An unknown `collectionId` returns 404.
+2. **Backend**: a standalone **AnalyticsService** (`AnalyticsService/`: `Api/AnalyticsController.cs` → `Application/AnalyticsService.cs` → `Persistence/NpgsqlAnalyticsRepository.cs`), routed by the gateway (`/api/Analytics/**`, `ANALYTICS_SERVICE_URL`) and started by the AppHost as `analytics-service` on :5057. CollectionsService's code is unchanged.
+   - It never reads `collections.*`. CollectionsService publishes user-scoped read views (`collections_read.cards_v1`, `collections_read.collections_v1`, in `Persistence/Sql/read_views.sql`); the service logs in as `analytics_service` (group `shared_reader`, `SELECT` on the views only; `Postgres/init/20-analytics.sh`).
+   - Every read runs in one read-only `REPEATABLE READ` transaction that first sets `app.user_id`; the views keep only that user's rows, so no query filters on the user.
+   - Field detection is one SQL query (`jsonb_typeof`, `value #>> '{}'`, the numeric regex guarding every cast). The view has no IMAGE/AUDIO values, and the query reads only KEY_VALUE/STORY.
+   - No `X-Profile` returns 401. An unknown `collectionId` returns 404.
 3. **Chart parts** in `libs/ui`, exported from `@save-app/ui`:
    - `BarListComponent` (horizontal bars with label and value; used for the mix, top collections, histogram and categorical values)
    - `ProgressBarComponent`
@@ -86,7 +88,7 @@ User stories:
 5. **Hosts**:
    - Web: `collection-analytics.component.html` keeps its `LoginRequired` gate and renders `<save-app-analytics>`.
    - Mobile: the `*ngSwitchCase="'analytics'"` section in `mobile-view-modern.component.html` does the same.
-6. **Docs**: CLAUDE.md (the endpoint, the new lib in the Nx project list and in Frontend structure), `CollectionsDB/README.md`, `SaveApp-UI/README.md`.
+6. **Docs**: CLAUDE.md (the endpoint, the new service, the new lib in the Nx project list and in Frontend structure), `AnalyticsService/README.md`, `CollectionsDB/README.md` (read views), `SaveApp.AppHost/README.md`, `SaveAppGateway/README.md`, `SaveApp-UI/README.md`.
 
 ## Acceptance criteria
 - A new user with 0 cards sees the empty state and no errors.
@@ -98,6 +100,6 @@ User stories:
 - Works on web (side panel) and mobile (Analytics tab), light and dark theme.
 
 ## Verification
-- Seed the data above through the API on :5056 with `X-Profile: {"id":"dev","name":"dev"}`, then `curl` the overview for both scopes.
+- Seed the data above through the API on :5056 with `X-Profile: {"id":"dev","name":"dev"}`, then `curl` the overview on :5057 (AnalyticsService) for both scopes.
 - `npx nx test feature-analytics`, `npx nx test ui`, `npx nx lint feature-analytics`.
 - Check the acceptance criteria manually on web and mobile, then sign in as a second user to confirm isolation.

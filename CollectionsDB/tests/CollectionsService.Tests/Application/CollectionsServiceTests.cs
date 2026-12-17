@@ -1,5 +1,5 @@
 using System.Net;
-using CollectionsDB.Application.Users;
+using SaveApp.Users;
 using CollectionsDB.Domain.Cards;
 using CollectionsDB.Domain.Collections;
 using CollectionsDB.Persistence.Repositories;

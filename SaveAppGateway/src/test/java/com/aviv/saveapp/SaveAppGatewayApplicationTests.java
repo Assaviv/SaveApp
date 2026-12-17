@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 @SpringBootTest(properties = {
         "app.security.issuer-uri=https://keycloak.test/realms/save-app",
         "COLLECTIONS_DB_URL=http://localhost:5056",
+        "ANALYTICS_SERVICE_URL=http://localhost:5057",
 })
 class SaveAppGatewayApplicationTests {
 

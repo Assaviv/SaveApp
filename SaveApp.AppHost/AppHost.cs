@@ -13,6 +13,8 @@ var isPersistent = configMap.GetValue<bool>("IsPersistent");
 // No special characters, so the password needs no escaping in the connection string.
 var collectionsServicePassword = builder.AddParameter("collections-service-password",
     new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true, persist: true);
+var analyticsServicePassword = builder.AddParameter("analytics-service-password",
+    new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true, persist: true);
 
 var postgres = builder.AddPostgres("postgres")
     .WithImageRegistry(null)
@@ -20,12 +22,16 @@ var postgres = builder.AddPostgres("postgres")
     .WithImageTag("latest")
     .WithInitFiles("./Postgres/init")
     .WithEnvironment("COLLECTIONS_SERVICE_PASSWORD", collectionsServicePassword)
+    .WithEnvironment("ANALYTICS_SERVICE_PASSWORD", analyticsServicePassword)
     .WithPgAdmin();
 
 var collectionsDb = postgres.AddDatabase("collections");
 // The service's own least-privilege login, not the superuser (so no WithReference(collectionsDb)).
 var collectionsServiceConnection = ReferenceExpression.Create(
     $"Host={postgres.Resource.Host};Port={postgres.Resource.Port};Database={collectionsDb.Resource.DatabaseName};Username=collections_service;Password={collectionsServicePassword}");
+// AnalyticsService's login: it can read CollectionsService's collections_read views only (Postgres/init/20-analytics.sh).
+var analyticsServiceConnection = ReferenceExpression.Create(
+    $"Host={postgres.Resource.Host};Port={postgres.Resource.Port};Database={collectionsDb.Resource.DatabaseName};Username=analytics_service;Password={analyticsServicePassword}");
 
 
 // MODELS: nomic-embed-text + answer model
@@ -69,6 +75,14 @@ var server = builder.AddDotnetProject("collections-service", "../CollectionsDB/s
     .WithExternalHttpEndpoints(); 
 
 
+// BACKEND: analytics-service (GET api/Analytics/overview), on its launchSettings port 5057
+var analytics = builder.AddDotnetProject("analytics-service", "../AnalyticsService/src/AnalyticsService.csproj")
+    .WithEnvironment("AnalyticsDB__ConnectionString", analyticsServiceConnection)
+    // CollectionsService creates the read views at its startup.
+    .WaitFor(server)
+    .WithHttpHealthCheck("/health");
+
+
 // SECURITY: Keycloak
 var keycloakLocal = configMap["KeycloakUrl"];
 var keycloakPublic = configMap["KeycloakPublicUrl"];
@@ -87,6 +101,7 @@ var keycloak = builder.AddKeycloak("keycloak", 8443)
 var gateway = builder.AddExecutable("gateway", "./gradlew", "../SaveAppGateway", "bootRun")
     .WithHttpEndpoint(port: 8000, env: "SERVER_PORT", name: "http")
     .WithEnvironment("COLLECTIONS_DB_URL", server.GetEndpoint("http"))
+    .WithEnvironment("ANALYTICS_SERVICE_URL", analytics.GetEndpoint("http"))
     .WithEnvironment("APP_SECURITY_ENABLED", isSecure)
     .WithEnvironment("KEYCLOAK_ISSUER_URI", $"{keycloakLocal}/realms/{realm}")
     .WithEnvironment("KEYCLOAK_JWK_SET_URI", $"https://localhost:8443/realms/{realm}/protocol/openid-connect/certs")
