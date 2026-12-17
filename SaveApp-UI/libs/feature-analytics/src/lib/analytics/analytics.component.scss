@@ -1,4 +1,5 @@
-:host { display: block; color: var(--app-text); }
+// --muted / --line: secondary text and borders, resolved once (style budget: this file is close to the 4 kB error limit).
+:host { display: block; color: var(--app-text); --muted: var(--text-secondary, var(--app-body-text)); --line: var(--border, rgb(127 127 127 / 35%)); }
 
 .analytics { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 0.25rem 0; }
 // Long titles, keys and option text wrap or truncate instead of widening the panel.
@@ -15,20 +16,20 @@
 }
 .scope button.active { background: var(--app-button-background); color: var(--app-button-text); font-weight: 600; }
 .refresh, .message button {
-  min-width: 2.4rem; min-height: 2.4rem; border: 1px solid var(--border, rgb(127 127 127 / 35%)); border-radius: 999px;
+  min-width: 2.4rem; min-height: 2.4rem; border: 1px solid var(--line); border-radius: 999px;
   background: transparent; color: var(--app-text); font: inherit; cursor: pointer;
 }
 .refresh:disabled { opacity: 0.5; cursor: default; }
 button:focus-visible, select:focus-visible { outline: 2px solid var(--app-button-background); outline-offset: 2px; }
 
 .picker select {
-  width: 100%; max-width: 100%; text-overflow: ellipsis; min-height: 2.4rem; padding: 0 0.6rem; border: 1px solid var(--border, rgb(127 127 127 / 35%));
+  width: 100%; text-overflow: ellipsis; min-height: 2.4rem; padding: 0 0.6rem; border: 1px solid var(--line);
   border-radius: 0.7rem; background: var(--app-card-background); color: var(--app-text); font: inherit;
 }
 
 .tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.4rem; } // one row: 3 or 4 tiles
-.tile { display: grid; gap: 0.05rem; padding: 0.4rem 0.4rem; border-radius: 0.8rem; background: var(--app-card-background); }
-.tile-label { overflow: hidden; color: var(--text-secondary, var(--app-body-text)); font-size: 0.65rem; text-overflow: ellipsis; white-space: nowrap; }
+.tile { display: grid; gap: 0.05rem; padding: 0.4rem; border-radius: 0.8rem; background: var(--app-card-background); }
+.tile-label { overflow: hidden; color: var(--muted); font-size: 0.65rem; text-overflow: ellipsis; white-space: nowrap; }
 .tile-value { font-size: 1.15rem; font-weight: 650; line-height: 1.2; }
 
 // Not ".card": both apps style that class globally (fixed width, margin, shadow) for collection cards.
@@ -39,7 +40,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--app-button
 h3 { margin: 0 0 0.35rem; font-size: 0.88rem; }
 h4 { margin: 0.5rem 0 0.2rem; font-size: 0.78rem; }
 ul { margin: 0; padding: 0; list-style: none; }
-.muted { color: var(--text-secondary, var(--app-body-text)); font-size: 0.78rem; }
+.muted { color: var(--muted); font-size: 0.78rem; }
 p.muted { margin: 0.15rem 0; }
 .row { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
 
@@ -64,8 +65,8 @@ progress::-moz-progress-bar { border-radius: 999px; background: var(--app-button
 
 .message { display: grid; justify-items: center; gap: 0.5rem; padding: 1rem; text-align: center; }
 .message p { margin: 0; }
-.message.small { padding: 0.25rem; color: var(--text-secondary, var(--app-body-text)); font-size: 0.85rem; }
-.footnote { margin: 0; color: var(--text-secondary, var(--app-body-text)); font-size: 0.72rem; text-align: center; }
+.message.small { padding: 0.25rem; color: var(--muted); font-size: 0.85rem; }
+.footnote { margin: 0; color: var(--muted); font-size: 0.72rem; text-align: center; }
 
 .skeleton { display: grid; gap: 0.5rem; }
 .bone {
