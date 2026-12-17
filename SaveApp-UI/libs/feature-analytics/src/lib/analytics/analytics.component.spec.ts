@@ -130,6 +130,10 @@ describe('AnalyticsComponent', () => {
     expect(text()).not.toContain('Collections2');
 
     const select = (fixture.nativeElement as HTMLElement).querySelector('select') as HTMLSelectElement;
+    // The picker shows the selected collection, not the first option (the inbox, pinned first).
+    expect(select.value).toBe('books');
+    expect(select.selectedOptions[0]?.textContent).toContain('Books');
+
     select.value = 'games';
     select.dispatchEvent(new Event('change'));
     render();

@@ -10,9 +10,11 @@
   @if (scope() === 'one' && collections().length) {
     <label class="picker">
       <span class="sr-only">Collection</span>
-      <select [value]="collectionId() ?? ''" (change)="pick($any($event.target).value)">
+      <!-- [selected] on each option, not [value] on the select: that is set before the options exist, so the
+           browser fell back to the first option (the inbox). -->
+      <select (change)="pick($any($event.target).value)">
         @for (c of collections(); track c.id) {
-          <option [value]="c.id">{{ c.emoji }} {{ c.title }}</option>
+          <option [value]="c.id" [selected]="c.id === collectionId()">{{ c.emoji }} {{ c.title }}</option>
         }
       </select>
     </label>
