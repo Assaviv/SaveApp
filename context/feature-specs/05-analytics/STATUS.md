@@ -3,7 +3,7 @@
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
 | 01 | [Card and collection timestamps](01-card-timestamps.md) | Contract + Backend + Client | – | ✅ Done | [#84](https://github.com/Assaviv/SaveApp/pull/84) |
-| 02 | [Automatic insights (Release 1)](02-auto-insights.md) | Contract + AnalyticsService (new) + Client (`libs/feature-analytics/`, `libs/ui/`, both apps) | 01 (Activity section) | 🟨 In review | |
+| 02 | [Automatic insights (Release 1)](02-auto-insights.md) | Contract + AnalyticsService (new) + Client (`libs/feature-analytics/`, `libs/ui/`, both apps) | 01 (Activity section) | ✅ Done | [#85](https://github.com/Assaviv/SaveApp/pull/85) |
 | 03 | [Metrics: user-defined rules (Release 2)](03-metrics.md) | Contract + Backend + Client | 02 | ⬜ Not started | |
 
 Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred
