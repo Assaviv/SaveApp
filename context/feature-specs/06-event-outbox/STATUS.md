@@ -4,7 +4,7 @@
 |---|---|---|---|---|---|
 | 02 | [Event contract](02-event-contract.md) | Contract (`contracts/schemas/events.yaml`) | – | ✅ Done | [#88](https://github.com/Assaviv/SaveApp/pull/88) |
 | 01 | [CAP outbox: Kafka, CAP, publishing](01-cap-outbox.md) | Backend (`CollectionsDB/src/Services/Events/`, repository) + AppHost | 02 | ✅ Done (`aspire run` with Kafka UI, the trace and the diagram not checked yet) | [#89](https://github.com/Assaviv/SaveApp/pull/89) |
-| 03 | Hardening after verification: size guard on escaped JSON, topic partitions, `gave_up` count, no `null` event fields ([PROBLEMS.md](PROBLEMS.md) #3, #7, #15–17) | Backend + Contract | 01 | 🟨 In review | PRNUM |
+| 03 | Hardening after verification: size guard on escaped JSON, topic partitions, `gave_up` count, no `null` event fields ([PROBLEMS.md](PROBLEMS.md) #3, #7, #15–17) | Backend + Contract | 01 | 🟨 In review | [#90](https://github.com/Assaviv/SaveApp/pull/90) |
 
 Legend: ⬜ Not started · 🟨 In review · ✅ Done · ⏸ Deferred
 
