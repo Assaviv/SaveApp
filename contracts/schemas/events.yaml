@@ -84,5 +84,5 @@ components:
           type: boolean
           description: >-
             True when the entity in the event is incomplete: base64 data: URLs were removed (an IMAGE value,
-            an AUDIO src or cover), a card value over 256 KB is null, or a text field over 64 KB was cut.
+            an AUDIO src or cover), a card value over 512 KB of JSON is null, or a text field over 16K characters was cut.
             Fetch the entity from the API for the full content.

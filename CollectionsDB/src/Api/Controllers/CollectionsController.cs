@@ -9,6 +9,9 @@ namespace CollectionsDB.Controllers;
 [Route("api/[controller]")]
 public class CollectionsController : ControllerBase
 {
+    // Clients send GUIDs (36). An event carries the id whole, so a huge one would make an event Kafka refuses.
+    private const int MaxIdLength = 100;
+
     private readonly ICollectionsService _collectionsService;
 
     public CollectionsController(ICollectionsService collectionsService)
@@ -33,6 +36,11 @@ public class CollectionsController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Post(CreateCollectionRequest request)
     {
+        if (request.Id.Length > MaxIdLength)
+        {
+            return BadRequest("The collection id is too long");
+        }
+
         var newCollection = request.ToDomain();
 
         await _collectionsService.CreateCollectionAsync(newCollection);
@@ -69,6 +77,11 @@ public class CollectionsController : ControllerBase
         if (request is null)
         {
             return BadRequest("The card was not inserted, card is null");
+        }
+
+        if (request.Id?.Length > MaxIdLength)
+        {
+            return BadRequest("The card id is too long");
         }
 
         var newCard = request.ToDomain();

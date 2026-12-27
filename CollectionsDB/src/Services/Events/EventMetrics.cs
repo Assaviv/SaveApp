@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using CollectionsDB.Configuration;
@@ -28,6 +29,7 @@ public sealed class EventMetrics : BackgroundService, IObserver<DiagnosticListen
     private readonly int _retryCount;
     private readonly ILogger<EventMetrics> _logger;
     private readonly List<IDisposable> _subscriptions = [];
+    private readonly ConcurrentDictionary<string, bool> _givenUp = new(); // message ids already counted
     private volatile Snapshot _snapshot = new(0, 0, 0);
 
     private sealed record Snapshot(long Pending, long Failed, double OldestPendingSeconds);
@@ -54,9 +56,13 @@ public sealed class EventMetrics : BackgroundService, IObserver<DiagnosticListen
             description: "Age of the oldest unsent event: how far consumers lag behind.");
     }
 
-    /// <summary>CAP's FailedThresholdCallback: an event used up its retries.</summary>
+    /// <summary>
+    /// CAP's FailedThresholdCallback: an event used up its retries. CAP's retry passes can overlap and call this more
+    /// than once for one event, so each is counted once until no event is Failed any more (a requeue).
+    /// </summary>
     public void OnGaveUp(FailedInfo failed)
     {
+        if (!_givenUp.TryAdd(failed.Message.GetId(), true)) return;
         _gaveUp.Add(1);
         _logger.LogError(
             "Event {MessageId} ({Name}) stopped retrying and is Failed. Fix the cause, then requeue it: " +
@@ -75,7 +81,7 @@ public sealed class EventMetrics : BackgroundService, IObserver<DiagnosticListen
         lock (_subscriptions) _subscriptions.ForEach(s => s.Dispose());
     }
 
-    private async Task RefreshAsync(CancellationToken ct)
+    public async Task RefreshAsync(CancellationToken ct)
     {
         try
         {
@@ -97,6 +103,7 @@ public sealed class EventMetrics : BackgroundService, IObserver<DiagnosticListen
             // CAP writes "Added" as the app's local time (DateTime.Now).
             var oldest = reader.IsDBNull(2) ? 0 : Math.Max(0, (DateTime.Now - reader.GetDateTime(2)).TotalSeconds);
             _snapshot = new Snapshot(reader.GetInt64(0), reader.GetInt64(1), oldest);
+            if (_snapshot.Failed == 0) _givenUp.Clear();
         }
         catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UndefinedTable)
         {

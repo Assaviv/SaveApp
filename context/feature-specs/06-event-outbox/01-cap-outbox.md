@@ -50,15 +50,16 @@ The decision and its trade-offs are in [PROBLEMS.md](PROBLEMS.md). The CAP behav
    - **CAP's table script starts with `CREATE SCHEMA IF NOT EXISTS`, which `collections_service` may not run** (Postgres checks the database's CREATE privilege before `IF NOT EXISTS`; found in the integration tests, the spike ran as superuser). `OwnedSchemaStorageInitializer` subclasses CAP's `PostgreSqlStorageInitializer`, drops that statement and replaces CAP's `IStorageInitializer`; the init script already made the schema.
    - Leave `UseStorageLock` off: there is one instance, and the duplicates it prevents are harmless to consumers (02).
    - Register CAP's tracing with `.AddCapInstrumentation()` on the OpenTelemetry tracer provider.
-   - **Topic:** a small hosted service creates `Events:Topic` with `Events:Partitions` partitions and replication factor 1, using the Confluent `AdminClient` (which comes with `DotNetCore.CAP.Kafka`), and ignores `TopicAlreadyExists`. It retries in the background while Kafka is down and never blocks startup. Don't rely on broker auto-create, which makes 1 partition.
+   - **Topic:** a small hosted service creates `Events:Topic` with `Events:Partitions` partitions and replication factor 1, using the Confluent `AdminClient` (which comes with `DotNetCore.CAP.Kafka`), and grows an existing topic to that count (a send that reaches Kafka first makes the broker auto-create it with 1 partition). It retries in the background while Kafka is down and never blocks startup. Don't rely on broker auto-create, which makes 1 partition.
 5. **`Services/Events/CollectionsEventFactory.cs`.** A pure static class, unit-tested. It builds the `CollectionsEvent` (generated type from 02):
    - For created, updated and moved events, from the saved domain `Card` / `Collection`. It reuses `CollectionMapper.ToResponse` / `ToMetadataResponse` (`Api/Mapping/CollectionMapper.cs`), so the event has exactly the API's shape.
    - For deletes, from the `Tombstone` row: a `DeletedResponse` with `kind` `CARD` / `COLLECTION` and the tombstone's version.
    - `eventId` = `Guid.NewGuid()`. `occurredAt` = the row's `UpdatedAt`, or the tombstone's `deleted_at`.
    - **Size guard**, so no event is ever refused by Kafka (a refused message is retried for nothing, see "Retry policy"):
      - IMAGE: a `data:` value becomes `null`. AUDIO: `src` / `cover` are removed when they are `data:` URLs.
-     - Any card value still over 256 KB becomes `null`.
-     - Any other string field is cut to 16K chars (at most 48 KB in UTF-8, within the contract's 64 KB), never splitting a surrogate pair.
+     - Any card value still over 512 KB becomes `null`, measured as the JSON CAP writes: `'`, `<` and non-ASCII characters are escaped to 6 bytes each.
+     - Any other string field (`rank` included) is cut to 16K chars (at most 96 KB escaped), never splitting a surrogate pair. Ids can't be cut, so the API refuses a new id over 100 characters (400).
+     - The largest possible event stays under the producer's 1,000,000 byte limit (unit-tested).
      - `valueOmitted = true` whenever the guard changed something.
 6. **`Services/Events/EventPublisher.cs`.** A small class injected into the repository, so the repository doesn't grow helpers.
    - `PublishAsync(CollectionsEvent e)` calls `ICapPublisher.PublishAsync(topic, e, headers)`, with `KafkaHeaders.KafkaKey` (`cap-kafka-key`) = `e.UserId`.
@@ -78,7 +79,7 @@ The decision and its trade-offs are in [PROBLEMS.md](PROBLEMS.md). The CAP behav
    Embeddings emit nothing. `TombstonePurgeService` emits nothing.
 8. **Observability** (`Services/Events/EventMetrics.cs`, meter `CollectionsService.Events`, registered with `AddMeter`; shown in the Aspire dashboard's Metrics tab). CAP has no failure metrics of its own (its EventCounter source only counts throughput), so:
    - **Counters from CAP's `DiagnosticListener`** (`CapDiagnosticListener`, one event per send attempt): `collections.events.sent`, `collections.events.send_errors` (tag `error` = the Kafka error code such as `Local_MsgTimedOut` / `MsgSizeTooLarge`, else the exception type), `collections.events.send_duration` (ms histogram).
-   - `collections.events.gave_up`: counter from `FailedThresholdCallback`, which also logs an error with the requeue SQL.
+   - `collections.events.gave_up`: counter from `FailedThresholdCallback`, which also logs an error with the requeue SQL. Each event counts once: CAP's overlapping retry passes can call it several times.
    - **Gauges read from `collections.published` every 10 s:** `collections.events.pending` (`Scheduled`, or `Failed` with `Retries < RetryCount`), `collections.events.failed` (`Failed` with `Retries >= RetryCount`: gave up, needs a requeue) and `collections.events.oldest_pending_age` (s, how far consumers lag). CAP marks a row `Failed` after **every** failed attempt (measured), so `StatusName = 'Failed'` alone would count events that are still retrying.
 
 ### Retry policy (why 1 day, and what is never retried)
@@ -107,7 +108,7 @@ CAP retries **every** failed send the same way. Its source has no "don't retry" 
 
 ## Check When Done
 - [ ] `dotnet build Collections.slnx` passes (✅ build and all tests; `aspire run` not checked yet), and `aspire run` shows `kafka` and `kafka-ui` healthy, with collections-service waiting for Kafka.
-- [x] **Unit tests** (`CollectionsService.Tests`) for `CollectionsEventFactory`: every type, `data:` stripping, the 256 KB and 64 KB caps, `valueOmitted`, and delete events from tombstones.
+- [x] **Unit tests** (`CollectionsService.Tests`) for `CollectionsEventFactory`: every type, `data:` stripping, the value and text caps, `valueOmitted`, and delete events from tombstones.
 - [x] **Integration tests** (`CollectionsService.IntegrationTests`). Point CAP at an unreachable broker with a short timeout: the messages stay in `collections.published`, which is exactly what the tests check (`"Name"` = the topic, `"Content"` holds the event).
   - Each of the 8 write methods stores the right event(s), with versions equal to the row's or tombstone's.
   - An idempotent replay (create twice, a move to the same rank, an update with no change) stores nothing new.

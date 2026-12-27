@@ -61,7 +61,7 @@ builder.Services.AddCap(x =>
     x.FailedRetryInterval = events.RetryIntervalSeconds;
     x.FailedRetryCount = events.RetryCount;
     x.FailedMessageExpiredAfter = events.FailedExpirySeconds;
-    x.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()); // enums travel by name, like the API
+    EventJson.Configure(x.JsonSerializerOptions);
     x.FailedThresholdCallback = failed => failed.ServiceProvider.GetRequiredService<EventMetrics>().OnGaveUp(failed);
 });
 builder.Services.Replace(ServiceDescriptor.Singleton<IStorageInitializer, OwnedSchemaStorageInitializer>());

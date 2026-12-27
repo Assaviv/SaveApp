@@ -17,7 +17,16 @@ public class CollectionsEventFactoryTests
         UpdatedAt = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero),
     };
 
-    private static string Json(CollectionsEvent e) => JsonSerializer.Serialize(e);
+    // As CAP writes it (Program.cs).
+    private static readonly JsonSerializerOptions Options = CapOptions();
+    private static JsonSerializerOptions CapOptions()
+    {
+        var options = new JsonSerializerOptions();
+        EventJson.Configure(options);
+        return options;
+    }
+
+    private static string Json(CollectionsEvent e) => JsonSerializer.Serialize(e, Options);
 
     [Fact]
     public void AnOrdinaryCard_IsCopiedWhole_WithItsVersionAndTime()
@@ -74,6 +83,54 @@ public class CollectionsEventFactoryTests
 
         Assert.Null(e.Card!.Value);
         Assert.True(e.ValueOmitted);
+    }
+
+    [Theory]
+    [InlineData("'")]   // 1 byte, but \u0027 (6 bytes) in the event
+    [InlineData("<")]
+    [InlineData("ש")]
+    public void AValueIsMeasuredAsEscapedJson(string character)
+    {
+        var fits = (CollectionsEventFactory.MaxValueBytes - 2) / 6;      // 2 = the quotes
+
+        var kept = CollectionsEventFactory.ForCard(CollectionsEventType.CARD_UPDATED, Card(CardType.STORY, string.Concat(Enumerable.Repeat(character, fits))), "u1");
+        var dropped = CollectionsEventFactory.ForCard(CollectionsEventType.CARD_UPDATED, Card(CardType.STORY, string.Concat(Enumerable.Repeat(character, fits + 1))), "u1");
+
+        Assert.NotNull(kept.Card!.Value);
+        Assert.Null(dropped.Card!.Value);
+        Assert.True(dropped.ValueOmitted);
+    }
+
+    [Fact]
+    public void TheLargestEvents_StayUnderKafkasLimit()
+    {
+        const int producerLimit = 1_000_000;                             // librdkafka's message.max.bytes
+        var text = new string('<', 200_000);
+        var card = Card(CardType.STORY, new string('<', (CollectionsEventFactory.MaxValueBytes - 2) / 6), text);
+        card.Rank = text;
+        var collection = new Collection { Id = "col-1", Title = text, Description = text, Emoji = text };
+
+        var cardEvent = CollectionsEventFactory.ForCard(CollectionsEventType.CARD_CREATED, card, "u1");
+        var collectionEvent = CollectionsEventFactory.ForCollection(CollectionsEventType.COLLECTION_CREATED, collection, "u1");
+
+        Assert.NotNull(cardEvent.Card!.Value);
+        Assert.InRange(Json(cardEvent).Length, 0, producerLimit - 10_000);   // room for CAP's headers
+        Assert.InRange(Json(collectionEvent).Length, 0, producerLimit - 10_000);
+    }
+
+    [Fact]
+    public void UnsetEventFields_AreLeftOut_ButANullCardValueStays()
+    {
+        using var json = JsonDocument.Parse(Json(CollectionsEventFactory.ForCard(
+            CollectionsEventType.CARD_CREATED, Card(CardType.IMAGE, "data:image/png;base64,AAAA"), "u1")));
+        using var plain = JsonDocument.Parse(Json(CollectionsEventFactory.ForCard(
+            CollectionsEventType.CARD_CREATED, Card(CardType.KEY_VALUE, "Rex"), "u1")));
+
+        Assert.Equal(["eventId", "type", "userId", "version", "occurredAt", "card", "valueOmitted"],
+            json.RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("card").GetProperty("value").ValueKind);
+        Assert.False(plain.RootElement.TryGetProperty("valueOmitted", out _));
+        Assert.Equal("CARD_CREATED", json.RootElement.GetProperty("type").GetString());
     }
 
     [Fact]

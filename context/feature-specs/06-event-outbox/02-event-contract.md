@@ -11,11 +11,12 @@ The Kafka event shape is defined once, in `contracts/`, like every other wire sh
      - `type`: `CollectionsEventType`.
      - `userId`: string, the Keycloak `sub`. Events are internal (service to service), so they carry the user, unlike API responses.
      - `version`: int64, the user's sync version of this change (the same number `GET api/Sync/changes` returns). It increases per user, so it also increases per card and per collection.
-     - `occurredAt`: `date-time`, the `created_at` of the outbox row.
+     - `occurredAt`: `date-time`, when the change was written: the row's `updated_at`, or the tombstone's `deleted_at`.
      - `collection`: `$ref: './collection.yaml#/components/schemas/CollectionMetadataResponse'`, set for `COLLECTION_CREATED` / `COLLECTION_UPDATED`.
      - `card`: `$ref: './card.yaml#/components/schemas/CardResponse'`, set for `CARD_CREATED` / `CARD_UPDATED` / `CARD_MOVED`. It carries the **full** card after the change, with its current `collectionId`.
      - `deleted`: `$ref: './sync.yaml#/components/schemas/DeletedResponse'`, set for the two `*_DELETED` types.
-     - `valueOmitted`: boolean, optional. True when the entity is incomplete: base64 `data:` URLs were removed (IMAGE value, AUDIO `src` / `cover`), a card value over 256 KB is `null`, or a text field over 64 KB was cut (01's size guard). Fetch the entity from the API.
+     - `valueOmitted`: boolean, optional. True when the entity is incomplete: base64 `data:` URLs were removed (IMAGE value, AUDIO `src` / `cover`), a card value over 512 KB of JSON is `null`, or a text field over 16K characters was cut (01's size guard). Fetch the entity from the API.
+   - Optional fields are left out when unset, never sent as `null`.
    - The `CollectionsEvent` description documents the guarantees and the **consumer rules**:
      - Topic `collections.events.v1`, key = `userId`.
      - Delivery is **at-least-once**: an event can arrive twice.
@@ -41,8 +42,8 @@ The Kafka event shape is defined once, in `contracts/`, like every other wire sh
 - None. It can run in parallel with 01.
 
 ## Check When Done
-- [ ] `dotnet build Collections.slnx`: `SaveApp.Contracts` generates `CollectionsEvent` and `CollectionsEventType` (namespace `SaveApp.Contracts`).
-- [ ] `./gradlew build` in `SaveAppGateway/` still passes (the contracts build generates the new models).
-- [ ] `npx nx run contracts:generate` in `SaveApp-UI/` writes both types to `api.generated.ts`, and `npx nx lint data-access` still passes.
-- [ ] `scripts/check-breaking.sh feat/event-outbox` passes: the change is additive.
-- [ ] `contracts/README.md` updated (file table + events note with the consumer rules), and the `contracts/` row in `CLAUDE.md` mentions the event schema.
+- [x] `dotnet build Collections.slnx`: `SaveApp.Contracts` generates `CollectionsEvent` and `CollectionsEventType` (namespace `SaveApp.Contracts`).
+- [x] `./gradlew build` in `SaveAppGateway/` still passes (the contracts build generates the new models).
+- [x] `npx nx run contracts:generate` in `SaveApp-UI/` writes both types to `api.generated.ts`, and `npx nx lint data-access` still passes.
+- [x] `scripts/check-breaking.sh feat/event-outbox` passes: the change is additive.
+- [x] `contracts/README.md` updated (file table + events note with the consumer rules), and the `contracts/` row in `CLAUDE.md` mentions the event schema.

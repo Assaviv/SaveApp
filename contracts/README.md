@@ -22,7 +22,7 @@ Each `schemas/*.yaml` is a complete OpenAPI document (empty `paths`), so a stack
 
 ## Events
 
-`CollectionsEvent` (`schemas/events.yaml`) is one change to a user's cards or collections, published on Kafka topic `collections.events.v1` with key = `userId`. It carries the full `CardResponse` / `CollectionMetadataResponse` after the change, or a `DeletedResponse`. `valueOmitted` says the entity is incomplete: base64 media removed, a card value over 256 KB nulled, or a text field over 64 KB cut (fetch it from the API).
+`CollectionsEvent` (`schemas/events.yaml`) is one change to a user's cards or collections, published on Kafka topic `collections.events.v1` with key = `userId`. It carries the full `CardResponse` / `CollectionMetadataResponse` after the change, or a `DeletedResponse`. `valueOmitted` says the entity is incomplete: base64 media removed, a card value over 512 KB of JSON nulled, or a text field over 16K characters cut (fetch it from the API).
 
 - Delivery is **at-least-once**: an event can arrive twice.
 - Events are **not ordered**, not even per user: they are sent in parallel, and a failed send is retried later, after newer events.

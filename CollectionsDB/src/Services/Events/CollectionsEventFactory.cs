@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CollectionsDB.Api.Mapping;
@@ -16,10 +15,14 @@ namespace CollectionsDB.Services.Events;
 /// </summary>
 public static class CollectionsEventFactory
 {
-    /// <summary>A card value over this many UTF-8 bytes is sent as null (Kafka's default limit is ~1 MB).</summary>
-    public const int MaxValueBytes = 256 * 1024;
+    /// <summary>
+    /// A card value over this many bytes of JSON is sent as null. Measured as CAP writes it, since the serializer
+    /// escapes characters such as ' and &lt; and all non-ASCII text to 6 bytes each. With the text fields below, an
+    /// event stays under the Kafka producer's 1,000,000 byte limit.
+    /// </summary>
+    public const int MaxValueBytes = 512 * 1024;
 
-    /// <summary>Any other text field is cut to this many chars (at most 48 KB in UTF-8).</summary>
+    /// <summary>Any other text field is cut to this many chars (at most 96 KB of escaped JSON).</summary>
     public const int MaxTextChars = 16 * 1024;
 
     public static CollectionsEvent ForCollection(CollectionsEventType type, Collection collection, string userId)
@@ -37,6 +40,7 @@ public static class CollectionsEventFactory
         var omitted = false;
         var response = card.ToResponse();
         response.Key = Cut(response.Key, ref omitted);
+        response.Rank = Cut(response.Rank, ref omitted);
         response.Value = EventValue(card.CardType, card.Value, ref omitted)!;
         return New(type, userId, card.Version, card.UpdatedAt, omitted, card: response);
     }
@@ -85,7 +89,7 @@ public static class CollectionsEventFactory
             element = JsonSerializer.SerializeToElement(audio);
         }
 
-        if (Encoding.UTF8.GetByteCount(element.GetRawText()) > MaxValueBytes)
+        if (JsonSerializer.SerializeToUtf8Bytes(element).Length > MaxValueBytes)
         {
             omitted = true;
             return null;

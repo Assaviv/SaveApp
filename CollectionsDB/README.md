@@ -161,7 +161,7 @@ flowchart LR
     CAP -.->|"failed: retry every 60 s, ~1 day"| T
 ```
 
-- `Services/Events/`: `CollectionsEventFactory` (event from the saved entity or its tombstone, with the API's shape; the size guard drops `data:` media and values over 256 KB and cuts long text, setting `valueOmitted`), `EventPublisher` (`IEventPublisher`: the CAP transaction and the publish with the Kafka key), `KafkaTopicInitializer` (creates the topic with `Events:Partitions`), `OwnedSchemaStorageInitializer` (CAP's table script without `CREATE SCHEMA`, which `collections_service` may not run), `EventMetrics`.
+- `Services/Events/`: `CollectionsEventFactory` (event from the saved entity or its tombstone, with the API's shape; the size guard drops `data:` media and values over 512 KB of escaped JSON and cuts long text, setting `valueOmitted`), `EventPublisher` (`IEventPublisher`: the CAP transaction and the publish with the Kafka key), `EventJson` (event JSON as the contract declares it: enums by name, unset fields left out), `KafkaTopicInitializer` (creates the topic with `Events:Partitions`, or grows one the broker auto-created), `OwnedSchemaStorageInitializer` (CAP's table script without `CREATE SCHEMA`, which `collections_service` may not run), `EventMetrics`.
 - Which write emits what: create/update/move → `*_CREATED` / `*_UPDATED` / `CARD_MOVED` with the row's version; deletes → `*_DELETED` from the tombstone (a collection delete emits `COLLECTION_DELETED` and one `CARD_DELETED` per card, in version order). No-ops (replays, missing rows, unchanged updates, a move to the same place) emit nothing. Events are **not ordered** (parallel send): consumers order by `version`.
 - Config `Events:*`: `Topic`, `Partitions` (3), `SendTimeoutSeconds` (30), `RetryIntervalSeconds` (60), `RetryCount` (1440 ≈ 1 day of Kafka outage), `FailedExpirySeconds` (90 days). After its retries an event stays `Failed`; requeue with `UPDATE collections.published SET "Retries" = 0 WHERE "StatusName" = 'Failed';`.
 - **Metrics** (meter `CollectionsService.Events`, Aspire dashboard → Metrics): `collections.events.sent`, `send_errors` (tag `error`: the Kafka error code), `send_duration`, `gave_up`, and gauges `pending`, `failed` (gave up: needs a requeue), `oldest_pending_age`.
@@ -171,7 +171,7 @@ flowchart LR
 | Before the commit | Neither the change nor the event exists |
 | After the commit, before CAP sends | The event is in `collections.published`; the retry processor sends it after the restart |
 | After Kafka's ack, before CAP marks it `Succeeded` | Sent again: a duplicate, which consumers ignore (same `version`) |
-| Kafka down | Writes stay fast; events retry for a day, then stay `Failed` for a requeue |
+| Kafka down | Writes stay fast; events retry for a day, then stay `Failed` for a requeue. Two CAP limits: past ~500 unsent events per CPU core (e.g. one huge collection delete) writes wait for Kafka, and afterwards 200 events per minute are resent |
 
 ## RAG flow
 

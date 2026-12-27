@@ -41,6 +41,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CollectionResponse'
+        '400':
+          description: The id is longer than 100 characters.
 
   /api/Collections/{id}:
     parameters:
@@ -103,6 +105,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CardResponse'
+        '400':
+          description: The id is longer than 100 characters.
     put:
       tags: [Collections]
       operationId: updateCard
