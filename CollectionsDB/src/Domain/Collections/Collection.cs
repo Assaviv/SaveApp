@@ -7,7 +7,7 @@ public class Collection
 {
     public required string Id { get; set; }
     
-    public string UserId { get; set; }
+    public string UserId { get; set; } = null!;
 
     public string Title { get; set; } = null!;
 

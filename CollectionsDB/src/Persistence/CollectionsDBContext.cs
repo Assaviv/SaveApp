@@ -81,7 +81,7 @@ public sealed class CollectionsDBContext : DbContext
             e.Property(c => c.Value).HasColumnType("jsonb")
                 // By content: EF compares a JsonElement by reference, so an identical PUT bumped the version and sent CARD_UPDATED.
                 .Metadata.SetValueComparer(new ValueComparer<JsonElement?>(
-                    (a, b) => a.HasValue == b.HasValue && (!a.HasValue || JsonElement.DeepEquals(a.Value, b.Value)),
+                    (a, b) => a.HasValue ? b.HasValue && JsonElement.DeepEquals(a.Value, b.Value) : !b.HasValue,
                     v => v.HasValue ? v.Value.GetRawText().GetHashCode() : 0,
                     v => v));
             e.Property(c => c.CardType).HasConversion<string>();   // stores "STORY" instead of 1
