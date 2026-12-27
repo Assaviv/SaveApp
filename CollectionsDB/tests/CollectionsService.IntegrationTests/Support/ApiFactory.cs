@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using CollectionsDB.Controllers;
 using CollectionsDB.Services.Embeddings;
+using CollectionsDB.Services.Events;
 using CollectionsDB.Services.Llm;
 using CollectionsDB.Services.Sync;
 using CollectionsService.Tests.Support;
@@ -15,12 +16,16 @@ namespace CollectionsService.IntegrationTests.Support;
 
 /// <summary>
 /// The real Program.cs (startup migrations included) against the test container, as <c>collections_service</c>.
-/// Embeddings and Ollama are fakes; the LLM warm-up and tombstone purge background jobs are removed.
+/// Embeddings and Ollama are fakes; the LLM warm-up, tombstone purge and Kafka topic background jobs are removed.
+/// Kafka is unreachable on purpose: CAP keeps every event in collections.published, which is what the tests check.
 /// </summary>
 public sealed class ApiFactory(string connectionString) : WebApplicationFactory<CollectionsController>
 {
     /// <summary>What the fake Ollama answers every RAG question with.</summary>
     public static readonly string[] AnswerTokens = ["Your dog is ", "Rex [1]."];
+
+    /// <summary>Nothing listens there, so CAP's sends fail fast and the events stay stored.</summary>
+    public const string UnreachableKafka = "127.0.0.1:1";
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -31,12 +36,16 @@ public sealed class ApiFactory(string connectionString) : WebApplicationFactory<
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("CollectionsDB:ConnectionString", connectionString);
+        builder.UseSetting("ConnectionStrings:kafka", UnreachableKafka);
+        builder.UseSetting("Events:SendTimeoutSeconds", "1");    // a failed send is noticed after 1 s, not 30
+        builder.UseSetting("Events:RetryCount", "2");            // so a test can see an event give up
         builder.ConfigureTestServices(services =>
         {
             foreach (var hosted in services
                          .Where(d => d.ServiceType == typeof(IHostedService) &&
                                      (d.ImplementationType == typeof(LlmWarmupService) ||
-                                      d.ImplementationType == typeof(TombstonePurgeService)))
+                                      d.ImplementationType == typeof(TombstonePurgeService) ||
+                                      d.ImplementationType == typeof(KafkaTopicInitializer)))
                          .ToList())
             {
                 services.Remove(hosted);

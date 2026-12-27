@@ -6,6 +6,12 @@ using CollectionsDB.Configuration;
 using CollectionsDB.Persistence;
 using CollectionsDB.Persistence.Repositories;
 using CollectionsDB.Services.Embeddings;
+using CollectionsDB.Services.Events;
+using DotNetCore.CAP;
+using DotNetCore.CAP.Persistence;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
@@ -34,6 +40,37 @@ builder.Services.AddDbContext<CollectionsDBContext>((sp, options) =>
         .UseVector()
         .MigrationsHistoryTable("__EFMigrationsHistory", CollectionsDBContext.Schema));
 });
+
+// Event outbox (CAP): each repository write stores its event in the same transaction; CAP sends it to Kafka
+// after the commit and retries it. Settings and the retry policy: context/feature-specs/06-event-outbox/01-cap-outbox.md
+builder.Services.AddOptions<EventsOptions>().BindConfiguration(EventsOptions.Section).ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<EventsOptions>, EventsOptionsValidator>();
+var events = builder.Configuration.GetSection(EventsOptions.Section).Get<EventsOptions>() ?? new EventsOptions();
+builder.Services.AddCap(x =>
+{
+    x.UseEntityFramework<CollectionsDBContext>(o => o.Schema = CollectionsDBContext.Schema); // the service can't create schemas
+    x.UseKafka(k =>
+    {
+        k.Servers = builder.Configuration.GetConnectionString("kafka")!;
+        k.MainConfig["acks"] = "all";
+        k.MainConfig["enable.idempotence"] = "true";
+        k.MainConfig["compression.type"] = "lz4";
+        k.MainConfig["message.timeout.ms"] = (events.SendTimeoutSeconds * 1000).ToString();
+    });
+    x.EnablePublishParallelSend = true;                // without it every commit waits for Kafka (~30 s each while it is down)
+    x.FailedRetryInterval = events.RetryIntervalSeconds;
+    x.FailedRetryCount = events.RetryCount;
+    x.FailedMessageExpiredAfter = events.FailedExpirySeconds;
+    x.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()); // enums travel by name, like the API
+    x.FailedThresholdCallback = failed => failed.ServiceProvider.GetRequiredService<EventMetrics>().OnGaveUp(failed);
+});
+builder.Services.Replace(ServiceDescriptor.Singleton<IStorageInitializer, OwnedSchemaStorageInitializer>());
+builder.Services.AddScoped<IEventPublisher, CapEventPublisher>();
+builder.Services.AddHostedService<KafkaTopicInitializer>();
+builder.Services.AddSingleton<EventMetrics>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<EventMetrics>());
+builder.Services.ConfigureOpenTelemetryMeterProvider(m => m.AddMeter(EventMetrics.MeterName));
+builder.Services.ConfigureOpenTelemetryTracerProvider(t => t.AddCapInstrumentation()); // request → publish → Kafka in one trace
 
 builder.Services.AddScoped<ICollectionsRepository, EfCollectionsRepository>();
 builder.Services.AddScoped<ICollectionsService, CollectionsService>();
