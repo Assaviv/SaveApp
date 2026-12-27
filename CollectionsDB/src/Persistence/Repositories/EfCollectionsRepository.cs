@@ -93,12 +93,12 @@ public sealed class EfCollectionsRepository(
         return true;
     }
 
-    // The FK cascade deletes the cards (and embeddings) inside Postgres, so their ids are read first:
-    // each gets a CARD_DELETED, then the collection a COLLECTION_DELETED, with their tombstones' versions.
+    // The FK cascade deletes the cards (and embeddings) inside Postgres, so the events come from the tombstones it
+    // wrote: a CARD_DELETED per card and a COLLECTION_DELETED. Cards are matched by the tombstone's collection, not by
+    // ids read before the delete, which would miss a card another request adds in between.
     public async Task RemoveCollectionAsync(string id)
     {
         await using var tx = await events.BeginAsync();
-        var cardIds = await db.Cards.Where(c => c.CollectionId == id).Select(c => c.Id).ToListAsync();
         var before = await LastTombstoneVersionAsync();
         if (await db.Collections.Where(c => c.Id == id).ExecuteDeleteAsync() == 0)
         {
@@ -107,7 +107,7 @@ public sealed class EfCollectionsRepository(
 
         var tombstones = await db.Tombstones.AsNoTracking()
             .Where(t => t.Version > before &&
-                        ((t.Kind == "collection" && t.EntityId == id) || (t.Kind == "card" && cardIds.Contains(t.EntityId))))
+                        ((t.Kind == "collection" && t.EntityId == id) || (t.Kind == "card" && t.CollectionId == id)))
             .OrderBy(t => t.Version)
             .ToListAsync();
         foreach (var tombstone in tombstones)
@@ -170,10 +170,14 @@ public sealed class EfCollectionsRepository(
         card.Rank = rank;
         card.CollectionId = targetCollectionId;
         await db.SaveChangesAsync();
-        await events.PublishAsync(CollectionsEventType.CARD_MOVED, card);
+        await events.PublishAsync(CollectionsEventType.CARD_MOVED, await SavedCardAsync(cardId));
         await tx.CommitAsync();
         return true;
     }
+
+    // The card as stored, for its event. EF writes only the changed columns, so the tracked card can still hold old
+    // values of columns another request changed since it was read. Our UPDATE locked the row: this read is final.
+    private Task<Card> SavedCardAsync(string cardId) => db.Cards.AsNoTracking().FirstAsync(c => c.Id == cardId);
 
     // New tombstones always get a higher version (one per-user counter), so "version > before" finds this write's.
     private async Task<long> LastTombstoneVersionAsync() =>
@@ -256,7 +260,7 @@ public sealed class EfCollectionsRepository(
         await db.SaveChangesAsync();
         if (changed)
         {
-            await events.PublishAsync(CollectionsEventType.CARD_UPDATED, current);
+            await events.PublishAsync(CollectionsEventType.CARD_UPDATED, await SavedCardAsync(current.Id));
         }
         await tx.CommitAsync();
         return true;

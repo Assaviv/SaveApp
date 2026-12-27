@@ -62,17 +62,17 @@ The decision and its trade-offs are in [PROBLEMS.md](PROBLEMS.md). The CAP behav
      - `valueOmitted = true` whenever the guard changed something.
 6. **`Services/Events/EventPublisher.cs`.** A small class injected into the repository, so the repository doesn't grow helpers.
    - `PublishAsync(CollectionsEvent e)` calls `ICapPublisher.PublishAsync(topic, e, headers)`, with `KafkaHeaders.KafkaKey` (`cap-kafka-key`) = `e.UserId`.
-   - `BeginAsync()` returns `db.Database.BeginTransactionAsync(capPublisher, autoCommit: false)`.
+   - `BeginAsync()` returns `db.Database.BeginTransactionAsync(capPublisher, autoCommit: false)`. It must not be `async`: CAP keeps the transaction in an `AsyncLocal`, which an async wrapper loses, and events would then be stored outside the transaction.
 7. **Publishing from every write in `EfCollectionsRepository`.** Each write method runs in one transaction: write, build the event(s), publish, commit. When nothing was written (an idempotent replay, a missing row), it publishes nothing. `userId` is `ICurrentUser.UserId`.
 
    | Method | Change | Event(s) |
    |---|---|---|
    | `CreateCollectionAsync`, `TryCreateInboxAsync` | After `SaveChanges` (EF reads back `version` / `updated_at`) | `COLLECTION_CREATED` |
    | `UpdateCollectionAsync` | Keep `ExecuteUpdate`. If 1 row changed, re-read the row (`AsNoTracking`) in the same transaction for its new version | `COLLECTION_UPDATED` |
-   | `RemoveCollectionAsync` | In the transaction: read the collection's card ids, `ExecuteDelete` the collection (the FK cascade deletes the cards), then read the tombstones of those cards and of the collection | One `CARD_DELETED` per card + `COLLECTION_DELETED`, published in tombstone-version order |
+   | `RemoveCollectionAsync` | In the transaction: `ExecuteDelete` the collection (the FK cascade deletes the cards), then read the new tombstones of the collection and of its cards (by `collection_id`, so a card added by a concurrent request is included) | One `CARD_DELETED` per card + `COLLECTION_DELETED`, published in tombstone-version order |
    | `CreateCardAsync` | After `SaveChanges` | `CARD_CREATED` |
-   | `UpdateCardAsync` | Only if EF actually updated the row. `SetValues` also copies the never-saved `CreatedAt` / `Version` / `UpdatedAt`, so those are reset first, and `Card.Value` (`JsonElement`) gets a by-content `ValueComparer` (EF compared it by reference, so an identical PUT bumped the version) | `CARD_UPDATED` |
-   | `MoveCardAsync` | Only if `CollectionId` or `Rank` changed (EF sends no UPDATE otherwise) | `CARD_MOVED` |
+   | `UpdateCardAsync` | Only if EF actually updated the row. `SetValues` also copies the never-saved `CreatedAt` / `Version` / `UpdatedAt`, so those are reset first, and `Card.Value` (`JsonElement`) gets a by-content `ValueComparer` (EF compared it by reference, so an identical PUT bumped the version). The event is built from the row re-read after the save, since a concurrent move may have changed other columns | `CARD_UPDATED` |
+   | `MoveCardAsync` | Only if `CollectionId` or `Rank` changed (EF sends no UPDATE otherwise). Row re-read after the save, as above | `CARD_MOVED` |
    | `DeleteCardAsync` | Keep `ExecuteDelete`. If 1 row was deleted, read its tombstone | `CARD_DELETED` |
 
    Embeddings emit nothing. `TombstonePurgeService` emits nothing.

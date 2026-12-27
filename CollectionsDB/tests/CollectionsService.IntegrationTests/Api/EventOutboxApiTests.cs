@@ -1,6 +1,9 @@
 using System.Net.Http.Json;
+using CollectionsDB.Services.Events;
 using CollectionsService.IntegrationTests.Support;
+using Microsoft.Extensions.DependencyInjection;
 using SaveApp.Contracts;
+using SaveApp.Users;
 
 namespace CollectionsService.IntegrationTests.Api;
 
@@ -30,6 +33,34 @@ public class EventOutboxApiTests(PostgresFixture fixture)
               AND "Content"::jsonb -> 'Value' ->> 'type' = 'COLLECTION_CREATED'
               AND "Content"::jsonb -> 'Value' -> 'collection' ->> 'id' = $2
             """, user, id));
+    }
+
+    // The real publisher, not RecordingEventPublisher: an event must share the transaction, or it survives a rollback.
+    [Fact]
+    public async Task AnEvent_IsStoredOnlyIfItsTransactionCommits()
+    {
+        var user = Data.NewUser();
+        using var scope = fixture.Api.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IUserContext>().Set(user);
+        var events = scope.ServiceProvider.GetRequiredService<IEventPublisher>();
+        var e = new CollectionsEvent { EventId = Guid.NewGuid(), Type = CollectionsEventType.CARD_DELETED, UserId = user, Version = 1 };
+        Task<long> Stored() => fixture.ScalarAsync<long>(
+            """SELECT count(*) FROM collections.published WHERE "Content"::jsonb -> 'Headers' ->> 'cap-kafka-key' = $1""", user);
+
+        await using (var tx = await events.BeginAsync())
+        {
+            await events.PublishAsync(e);
+            await tx.RollbackAsync();
+        }
+        Assert.Equal(0L, await Stored());
+
+        await using (var tx = await events.BeginAsync())
+        {
+            await events.PublishAsync(e);
+            Assert.Equal(0L, await Stored());               // not visible (or sent) before the commit
+            await tx.CommitAsync();
+        }
+        Assert.Equal(1L, await Stored());
     }
 
     [Fact]

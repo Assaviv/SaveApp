@@ -49,8 +49,10 @@ public sealed class CapEventPublisher(
 {
     public string UserId => user.UserId;
 
-    public async Task<IDbContextTransaction> BeginAsync() =>
-        await db.Database.BeginTransactionAsync(cap, autoCommit: false);
+    // Not async on purpose: CAP keeps the transaction in an AsyncLocal, and a value set inside an async method is
+    // lost when it returns. PublishAsync would then store and send the event outside the transaction.
+    public Task<IDbContextTransaction> BeginAsync() =>
+        db.Database.BeginTransactionAsync(cap, autoCommit: false);
 
     public Task PublishAsync(CollectionsEvent e) =>
         cap.PublishAsync(options.Value.Topic, e, new Dictionary<string, string?> { [KafkaHeaders.KafkaKey] = e.UserId });
