@@ -21,7 +21,7 @@ The decision and its trade-offs are in [PROBLEMS.md](PROBLEMS.md). The CAP behav
    | Option | Default | Why |
    |---|---|---|
    | `Topic` | `collections.events.v1` | |
-   | `Partitions` | 3 | |
+   | `Partitions` | 1 | Enough at this scale; can be raised later, never lowered |
    | `SendTimeoutSeconds` | 30 | librdkafka's `message.timeout.ms` (its default is 300 s). Tests use 1 |
    | `RetryIntervalSeconds` | 60 | CAP's `FailedRetryInterval` |
    | `RetryCount` | 1440 | About 1 day of retries at 60 s: the longest Kafka outage that heals itself (see "Retry policy") |
@@ -50,7 +50,7 @@ The decision and its trade-offs are in [PROBLEMS.md](PROBLEMS.md). The CAP behav
    - **CAP's table script starts with `CREATE SCHEMA IF NOT EXISTS`, which `collections_service` may not run** (Postgres checks the database's CREATE privilege before `IF NOT EXISTS`; found in the integration tests, the spike ran as superuser). `OwnedSchemaStorageInitializer` subclasses CAP's `PostgreSqlStorageInitializer`, drops that statement and replaces CAP's `IStorageInitializer`; the init script already made the schema.
    - Leave `UseStorageLock` off: there is one instance, and the duplicates it prevents are harmless to consumers (02).
    - Register CAP's tracing with `.AddCapInstrumentation()` on the OpenTelemetry tracer provider.
-   - **Topic:** a small hosted service creates `Events:Topic` with `Events:Partitions` partitions and replication factor 1, using the Confluent `AdminClient` (which comes with `DotNetCore.CAP.Kafka`), and grows an existing topic to that count (a send that reaches Kafka first makes the broker auto-create it with 1 partition). It retries in the background while Kafka is down and never blocks startup. Don't rely on broker auto-create, which makes 1 partition.
+   - **Topic:** a small hosted service creates `Events:Topic` with `Events:Partitions` partitions and replication factor 1, using the Confluent `AdminClient` (which comes with `DotNetCore.CAP.Kafka`), and grows an existing topic to that count (so raising the setting later needs only a restart). It retries in the background while Kafka is down and never blocks startup. Don't rely on broker auto-create, which makes 1 partition.
 5. **`Services/Events/CollectionsEventFactory.cs`.** A pure static class, unit-tested. It builds the `CollectionsEvent` (generated type from 02):
    - For created, updated and moved events, from the saved domain `Card` / `Collection`. It reuses `CollectionMapper.ToResponse` / `ToMetadataResponse` (`Api/Mapping/CollectionMapper.cs`), so the event has exactly the API's shape.
    - For deletes, from the `Tombstone` row: a `DeletedResponse` with `kind` `CARD` / `COLLECTION` and the tombstone's version.

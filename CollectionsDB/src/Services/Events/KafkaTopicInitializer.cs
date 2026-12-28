@@ -5,8 +5,8 @@ using Microsoft.Extensions.Options;
 namespace CollectionsDB.Services.Events;
 
 /// <summary>
-/// Creates the events topic with its partition count. If a send got there first, the broker already made the topic with
-/// one partition, so an existing topic is grown to the count (safe: consumers don't rely on order).
+/// Creates the events topic with its partition count, or grows an existing one to it, so raising Events:Partitions
+/// needs only a restart (safe: consumers don't rely on order). Kafka can't lower the count of a topic.
 /// Runs in the background and retries while Kafka is down, so it never blocks startup.
 /// </summary>
 public sealed class KafkaTopicInitializer(

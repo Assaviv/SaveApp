@@ -4,6 +4,7 @@ using System.Text.Json;
 using CollectionsService.IntegrationTests.Support;
 using Confluent.Kafka;
 using Confluent.Kafka.Admin;
+using Microsoft.AspNetCore.Hosting;
 using SaveApp.Contracts;
 using Testcontainers.Kafka;
 
@@ -50,14 +51,15 @@ public class KafkaTests(PostgresFixture postgres, KafkaFixture kafka) : IClassFi
     }
 
     [Fact]
-    public async Task ATopicTheBrokerMadeWithOnePartition_GrowsToThree()
+    public async Task AnExistingTopic_GrowsToTheConfiguredPartitions()
     {
         var topic = $"events-{Guid.NewGuid()}";
         using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = kafka.Servers }).Build();
         await admin.CreateTopicsAsync([new TopicSpecification { Name = topic, NumPartitions = 1, ReplicationFactor = 1 }]);
 
         await using var api = new ApiFactory(postgres.ServiceConnectionString, kafka.Servers, topic);
-        api.CreateClient();
+        await using var withThree = api.WithWebHostBuilder(b => b.UseSetting("Events:Partitions", "3"));
+        withThree.CreateClient();
 
         int Partitions() => admin.GetMetadata(topic, TimeSpan.FromSeconds(5)).Topics.Single().Partitions.Count;
         for (var i = 0; i < 60 && Partitions() < 3; i++) await Task.Delay(500);
