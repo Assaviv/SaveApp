@@ -11,9 +11,8 @@ public sealed class EventsOptions
     [Required]
     public string Topic { get; set; } = "collections.events.v1";
 
-    /// <summary>How many copies of one consumer can share the work. Can be raised later (the topic grows at startup), never lowered.</summary>
     [Range(1, 100)]
-    public int Partitions { get; set; } = 1;
+    public int Partitions { get; set; } = 3;
 
     /// <summary>How long one send may wait for Kafka's ack (librdkafka's message.timeout.ms; its default is 300 s).</summary>
     [Range(1, 300)]
