@@ -18,6 +18,9 @@ import java.util.regex.Pattern;
  * the app turns it into a normal inbox card the next time it starts or resumes.
  */
 public class ShareReceiverActivity extends Activity {
+    /** A card's text limit. Same value as CardText.cs and libs/data-access card-text.ts. */
+    private static final int MAX_CARD_TEXT = 150_000;
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -29,6 +32,17 @@ public class ShareReceiverActivity extends Activity {
             return;
         }
 
+        // What ShareInboxService saves: a link's host (or URL) and URL, else the whole text.
+        String url = extractUrl(text);
+        String host = url == null ? null : extractHost(url);
+        int length = url == null ? text.length() : url.length() + (host == null ? url : host).length();
+        if (length > MAX_CARD_TEXT) {
+            // Refuse it here, where the user sees why: the server would refuse the card later and block the sync.
+            Toast.makeText(this, "Too long to save (up to 150,000 characters)", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+
         boolean saved;
         try {
             JSONObject item = new JSONObject();
@@ -36,11 +50,9 @@ public class ShareReceiverActivity extends Activity {
             item.put("text", text);
             item.put("sharedAt", System.currentTimeMillis());
 
-            String url = extractUrl(text);
             if (url != null) {
                 item.put("type", "link");
                 item.put("url", url);
-                String host = extractHost(url);
                 if (host != null) item.put("key", host);
             } else {
                 item.put("type", "any");

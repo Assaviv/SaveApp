@@ -14,14 +14,6 @@ public sealed class EventsOptions
     [Range(1, 100)]
     public int Partitions { get; set; } = 3;
 
-    /// <summary>
-    /// The largest event, set on the producer and on the topic. The API's body limit is 30 MB (Kestrel's default) and JSON
-    /// escaping at most triples text (emoji), so no text is ever too big. Must stay under the broker's
-    /// socket.request.max.bytes (default 104,857,600). Raise it with the API's body limit.
-    /// </summary>
-    [Range(1_000_000, 100_000_000)]
-    public int MaxMessageBytes { get; set; } = 100_000_000;
-
     /// <summary>How long one send may wait for Kafka's ack (librdkafka's message.timeout.ms; its default is 300 s).</summary>
     [Range(1, 300)]
     public int SendTimeoutSeconds { get; set; } = 30;

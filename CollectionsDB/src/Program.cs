@@ -55,7 +55,6 @@ builder.Services.AddCap(x =>
         k.MainConfig["acks"] = "all";
         k.MainConfig["enable.idempotence"] = "true";
         k.MainConfig["compression.type"] = "lz4";
-        k.MainConfig["message.max.bytes"] = events.MaxMessageBytes.ToString(); // the topic gets the same limit
         k.MainConfig["message.timeout.ms"] = (events.SendTimeoutSeconds * 1000).ToString();
     });
     x.EnablePublishParallelSend = true;                // without it every commit waits for Kafka (~30 s each while it is down)

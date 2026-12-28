@@ -44,6 +44,22 @@ describe('CardBuilderComponent', () => {
     expect(actions.update).toHaveBeenCalledWith(component.card);
   });
 
+  it('keeps an edit with too much text open and unsaved, with a message', () => {
+    component.edit();
+    component.card.value = 'x'.repeat(150_000);
+    component.edit();
+    component.toggleFavorite();
+    expect(component.isReadOnly).toBe(false);
+    expect(component.error).toContain('150,000 characters');
+    expect(actions.update).not.toHaveBeenCalled();
+
+    component.card.value = 'short';
+    component.edit();
+    expect(component.isReadOnly).toBe(true);
+    expect(component.error).toBe('');
+    expect(actions.update).toHaveBeenCalledTimes(1);
+  });
+
   it('removes the card only after the hide animation completes', () => {
     component.delete();
     expect(component.cardState).toBe('hidden');

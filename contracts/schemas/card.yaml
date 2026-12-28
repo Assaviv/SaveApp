@@ -46,7 +46,10 @@ components:
           description: Server time of the last write (content update or move), set by a trigger.
 
     CardRequest:
-      description: Body of card create and update. Update changes content only, never the rank.
+      description: >-
+        Body of card create and update. Update changes content only, never the rank.
+        Key and value together hold at most 150,000 characters (UTF-16 units; base64 data: media of an IMAGE or AUDIO
+        doesn't count), else 400. Clients check it first.
       type: object
       required: [key, cardType]
       properties:

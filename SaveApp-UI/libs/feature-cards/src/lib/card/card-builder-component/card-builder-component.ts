@@ -12,7 +12,7 @@ import {
 import { CardActions } from '../../card-actions';
 import { CardControlsComponent, ToolBoxComponent } from '@save-app/ui';
 import { AsyncPipe, NgClass, NgIf, NgStyle } from '@angular/common';
-import { CollectionsFacade } from '@save-app/data-access';
+import { CARD_TEXT_TOO_LONG, CollectionsFacade, isCardTextTooLong } from '@save-app/data-access';
 import { Observable, of } from 'rxjs';
 
 @Component({
@@ -48,6 +48,8 @@ export class CardBuilderComponent implements OnInit {
   cardState: Visibility = 'hidden';
   isReadOnly = true;
   isToolBoxVisible = false;
+  /** Why the last save was refused, or ''. */
+  error = '';
   private deleting = false;
 
   ngOnInit(): void {
@@ -67,10 +69,16 @@ export class CardBuilderComponent implements OnInit {
   }
 
   edit(): void {
-    if (!this.isReadOnly) {
-      this.actions.update(this.card);
-    }
+    if (!this.isReadOnly && !this.save()) return; // stays open, so the text can be shortened
     this.isReadOnly = !this.isReadOnly;
+  }
+
+  /** False, with a message, when an edit made the text too long: the server would refuse it and block the outbox. */
+  private save(): boolean {
+    this.error = isCardTextTooLong(this.card) ? CARD_TEXT_TOO_LONG : '';
+    if (this.error) return false;
+    this.actions.update(this.card);
+    return true;
   }
 
   toolBox(): void {
@@ -79,7 +87,7 @@ export class CardBuilderComponent implements OnInit {
 
   archiveCard() {
     this.card.isArchived = !this.card.isArchived;
-    this.actions.update(this.card);
+    this.save();
   }
 
   shareCard() {
@@ -90,7 +98,7 @@ export class CardBuilderComponent implements OnInit {
 
   toggleFavorite() {
     this.card.isFavorite = !this.card.isFavorite;
-    this.actions.update(this.card);
+    this.save();
   }
 
   copyCard() {

@@ -78,7 +78,7 @@ public class CollectionsEventFactoryTests
     [Fact]
     public void LongText_IsKeptWhole()
     {
-        var text = new string('ש', 2_000_000);
+        var text = new string('ש', CardText.MaxLength);
         var collection = new Collection { Id = "col-1", Title = text, Description = text, Emoji = "🐶" };
 
         var story = CollectionsEventFactory.ForCard(CollectionsEventType.CARD_UPDATED, Card(CardType.STORY, text, text), "u1");
@@ -96,29 +96,26 @@ public class CollectionsEventFactoryTests
     }
 
     [Theory]
-    [InlineData("ש")]    // as is, not \u05E9
+    [InlineData("ש")]    // as is, not \\u05E9
     [InlineData("'")]
-    [InlineData("<")]
     [InlineData("\"")]
-    [InlineData("\n")]
+    [InlineData("\u0001")]
     [InlineData("\u2028")]
-    [InlineData("😀")]   // the worst: 4 bytes become 12
-    public void TheLargestTextTheApiAccepts_FitsInAnEvent(string character)
+    [InlineData("😀")]   // 2 chars, 12 bytes
+    public void TheMostTextTheApiAccepts_FitsInKafkasDefaultLimit(string character)
     {
-        const int apiBodyLimit = 30_000_000;                             // Kestrel's MaxRequestBodySize default
-        const int repeat = 1000;
-        var text = string.Concat(Enumerable.Repeat(character, repeat));
-        var card = Card(CardType.STORY, "");
-        var empty = Bytes(card);
-        card.Value = JsonSerializer.SerializeToElement(text);
+        const int producerLimit = 1_000_000;                             // librdkafka's message.max.bytes
+        var text = string.Concat(Enumerable.Repeat(character, CardText.MaxLength / character.Length));
+        var card = Card(CardType.STORY, text, "");
+        card.Rank = text;
+        var collection = new Collection { Id = "col-1", Title = text, Description = "", Emoji = "" };
 
-        var perCharacter = (Bytes(card) - empty) / repeat;
-        var inRequest = character is "\"" or "\n" ? 2 : System.Text.Encoding.UTF8.GetByteCount(character);
+        var cardJson = Json(CollectionsEventFactory.ForCard(CollectionsEventType.CARD_CREATED, card, "u1"));
+        var collectionJson = Json(CollectionsEventFactory.ForCollection(CollectionsEventType.COLLECTION_CREATED, collection, "u1"));
 
-        Assert.InRange((long)apiBodyLimit / inRequest * perCharacter, 0, new EventsOptions().MaxMessageBytes - 1_000_000);
-
-        static int Bytes(Card c) => System.Text.Encoding.UTF8.GetByteCount(
-            Json(CollectionsEventFactory.ForCard(CollectionsEventType.CARD_CREATED, c, "u1")));
+        Assert.Equal(CardText.MaxLength, CardText.Length(card));
+        Assert.InRange(System.Text.Encoding.UTF8.GetByteCount(cardJson), 0, producerLimit - 10_000);   // room for CAP's headers
+        Assert.InRange(System.Text.Encoding.UTF8.GetByteCount(collectionJson), 0, producerLimit - 10_000);
     }
 
     [Fact]

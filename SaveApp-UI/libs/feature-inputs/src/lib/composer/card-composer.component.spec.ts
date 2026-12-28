@@ -85,6 +85,22 @@ describe('CardComposerComponent', () => {
     });
   });
 
+  it('refuses text over the limit, says so, and keeps what was typed', () => {
+    component.selectType(CardType.STORY);
+    fixture.detectChanges(); // the value field is there before anyone types
+    component.inputForm.patchValue({ keyInput: 'Title', valueInput: 'x'.repeat(150_000) });
+    component.submit();
+    fixture.detectChanges();
+
+    expect(create).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain('150,000 characters');
+    expect(component.inputForm.value.keyInput).toBe('Title');
+
+    component.inputForm.patchValue({ valueInput: 'x'.repeat(149_995) });
+    component.submit();
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
   it('sends a to-do as a boolean, even after a reset', () => {
     component.selectType(CardType.CHECKBOX);
     component.inputForm.patchValue({ keyInput: 'Call mom' });

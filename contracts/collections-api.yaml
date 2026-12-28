@@ -42,7 +42,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CollectionResponse'
         '400':
-          description: The id is longer than 100 characters.
+          description: The id is longer than 100 characters, or the text is longer than 150,000.
 
   /api/Collections/{id}:
     parameters:
@@ -73,6 +73,8 @@ paths:
       responses:
         '204':
           description: Updated.
+        '400':
+          description: The text is longer than 150,000 characters.
         '404':
           description: Not found.
     delete:
@@ -106,7 +108,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardResponse'
         '400':
-          description: The id is longer than 100 characters.
+          description: The id is longer than 100 characters, or the text is longer than 150,000.
     put:
       tags: [Collections]
       operationId: updateCard
@@ -120,6 +122,8 @@ paths:
       responses:
         '200':
           description: Updated.
+        '400':
+          description: The text is longer than 150,000 characters.
         '404':
           description: Not found.
     delete:

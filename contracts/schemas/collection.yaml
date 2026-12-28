@@ -77,7 +77,7 @@ components:
           description: Server time of the last metadata write, set by a trigger.
 
     CreateCollectionRequest:
-      description: Metadata only. Cards are created one by one.
+      description: Metadata only. Cards are created one by one. At most 150,000 characters of text in all, else 400.
       type: object
       required: [id, title, description, emoji]
       properties:
@@ -98,7 +98,7 @@ components:
           description: When the client created the collection. Used unless it is later than the server's time.
 
     UpdateCollectionRequest:
-      description: Metadata only. The id comes from the route.
+      description: Metadata only. The id comes from the route. At most 150,000 characters of text in all, else 400.
       type: object
       required: [title, description, emoji]
       properties:

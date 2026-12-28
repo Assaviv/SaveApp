@@ -57,9 +57,9 @@ The decision and its trade-offs are in [PROBLEMS.md](PROBLEMS.md). The CAP behav
    - `eventId` = `Guid.NewGuid()`. `occurredAt` = the row's `UpdatedAt`, or the tombstone's `deleted_at`.
    - **Media is stripped, text never is** (a search service will be fed from these events):
      - IMAGE: a `data:` value becomes `null`. AUDIO: `src` / `cover` are removed when they are `data:` URLs. Then `valueOmitted = true`.
-     - Every text field is sent whole. `Events:MaxMessageBytes` (100 MB, on the producer and the topic) has room for the largest text a 30 MB request body can hold (unit-tested per character), so Kafka doesn't refuse it.
+     - Every text field is sent whole. The API limits text to 150,000 characters per card (key + value, media not counted) or collection (400), at worst 900 KB of JSON, so an event fits Kafka's default 1 MB (unit-tested per character). The composer, card editing and the Android share check the limit first, since a refused change blocks the outbox.
      - `EventJson` uses the relaxed JSON encoder: Hebrew stays 2 bytes a letter instead of 6.
-     - `rank` (an order key, not text) is cut to 16K chars, and the API refuses a new id over 100 characters (400).
+     - `rank` (an order key, not text) is cut to 1,000 chars, and the API refuses a new id over 100 characters (400).
 6. **`Services/Events/EventPublisher.cs`.** A small class injected into the repository, so the repository doesn't grow helpers.
    - `PublishAsync(CollectionsEvent e)` calls `ICapPublisher.PublishAsync(topic, e, headers)`, with `KafkaHeaders.KafkaKey` (`cap-kafka-key`) = `e.UserId`.
    - `BeginAsync()` returns `db.Database.BeginTransactionAsync(capPublisher, autoCommit: false)`. It must not be `async`: CAP keeps the transaction in an `AsyncLocal`, which an async wrapper loses, and events would then be stored outside the transaction.
@@ -83,7 +83,7 @@ The decision and its trade-offs are in [PROBLEMS.md](PROBLEMS.md). The CAP behav
 
 ### Retry policy (why 1 day, and what is never retried)
 CAP retries **every** failed send the same way. Its source has no "don't retry" path: `KafkaOptions.RetriableErrorCodes` only applies to consuming. So:
-- **Failures that retrying can't fix are prevented before publishing.** Media is stripped and the size limit fits any text the API accepts (step 5), and the event is our generated contract type, so it always serializes. If a bug still lets one through, it blocks no one. It retries quietly for a day, then turns `Failed`, logs an error and shows on the gauge.
+- **Failures that retrying can't fix are prevented before publishing.** Media is stripped and the text limit keeps every event under 1 MB (step 5), and the event is our generated contract type, so it always serializes. If a bug still lets one through, it blocks no one. It retries quietly for a day, then turns `Failed`, logs an error and shows on the gauge.
 - **Failures that retrying does fix** are Kafka down, timeouts and leader changes. They are the only ones left, and the retry window is sized for them: `RetryCount` 1440 × 60 s ≈ 1 day of outage heals itself.
 - **After the window**, messages stay `Failed` (kept 90 days) and are sent again by a requeue: `UPDATE collections.published SET "Retries" = 0 WHERE "StatusName" = 'Failed';`. CAP's retry processor picks up `Failed` and `Scheduled` rows with `Retries < FailedRetryCount` that are older than `FallbackWindowLookbackSeconds`.
 

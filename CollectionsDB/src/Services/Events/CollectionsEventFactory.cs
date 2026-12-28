@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using CollectionsDB.Api.Mapping;
 using CollectionsDB.Domain.Cards;
 using CollectionsDB.Domain.Collections;
@@ -11,12 +9,12 @@ namespace CollectionsDB.Services.Events;
 /// <summary>
 /// Builds the <see cref="CollectionsEvent"/> for a saved card or collection, or a tombstone. The entity has the
 /// API's shape (the same mappers), minus base64 media. Text is never shortened: consumers such as search need all
-/// of it, and <see cref="EventsOptions.MaxMessageBytes"/> has room for the largest text the API accepts.
+/// of it. The API's limit (<see cref="CardText.MaxLength"/>) keeps the event under Kafka's 1 MB.
 /// </summary>
 public static class CollectionsEventFactory
 {
     /// <summary>A rank is an order key, not text (normally a few chars), so an absurd one is cut.</summary>
-    public const int MaxRankChars = 16 * 1024;
+    public const int MaxRankChars = 1000;
 
     public static CollectionsEvent ForCollection(CollectionsEventType type, Collection collection, string userId)
     {
@@ -25,10 +23,9 @@ public static class CollectionsEventFactory
 
     public static CollectionsEvent ForCard(CollectionsEventType type, Card card, string userId)
     {
-        var omitted = false;
         var response = card.ToResponse();
+        response.Value = CardText.WithoutMedia(card.CardType, card.Value, out var omitted)!;
         response.Rank = CutRank(response.Rank, ref omitted);
-        response.Value = EventValue(card.CardType, card.Value, ref omitted)!;
         return New(type, userId, card.Version, card.UpdatedAt, omitted, card: response);
     }
 
@@ -50,36 +47,6 @@ public static class CollectionsEventFactory
         Deleted = deleted,
         ValueOmitted = omitted ? true : null
     };
-
-    // IMAGE: a data: URL goes. AUDIO: data: src / cover go. Everything else is kept whole.
-    private static object? EventValue(CardType type, JsonElement? value, ref bool omitted)
-    {
-        if (value is not { } element) return null;
-
-        if (type == CardType.IMAGE && element.ValueKind == JsonValueKind.String && IsDataUrl(element.GetString()))
-        {
-            omitted = true;
-            return null;
-        }
-
-        if (type == CardType.AUDIO && element.ValueKind == JsonValueKind.Object)
-        {
-            var audio = JsonNode.Parse(element.GetRawText())!.AsObject();
-            foreach (var field in new[] { "src", "cover" })
-            {
-                if (audio[field] is JsonValue v && v.TryGetValue<string>(out var s) && IsDataUrl(s))
-                {
-                    audio.Remove(field);
-                    omitted = true;
-                }
-            }
-            element = JsonSerializer.SerializeToElement(audio);
-        }
-
-        return element;
-    }
-
-    private static bool IsDataUrl(string? s) => s?.StartsWith("data:", StringComparison.Ordinal) == true;
 
     private static string CutRank(string rank, ref bool omitted)
     {
