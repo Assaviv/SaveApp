@@ -28,6 +28,11 @@ export class CollectionsFacade {
     return this.api.cards$(collectionId);
   }
 
+  /** The card stored on this device, if any. Never sends a request and never loads its collection. */
+  getLocalCard(id: string): Promise<CardResponse | undefined> {
+    return this.api.getLocalCard(id);
+  }
+
   cardSynced$(cardId: string): Observable<boolean> {
     return this.api.cardSynced$(cardId);
   }

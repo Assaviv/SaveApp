@@ -19,11 +19,11 @@ After 02, the chat's `cards` event has no uploaded media. The source chips take 
 - None. Today's server still sends the media, so this changes nothing visible until 02.
 
 ## Check When Done
-- [ ] `getLocalCard` returns a stored card, returns `undefined` for an unknown id, and sends no request.
-- [ ] `card-preview` / `vector-search` tests:
-  - [ ] An uploaded IMAGE and an AUDIO cover get their thumbnail from the local card.
-  - [ ] An unknown card shows only the icon.
-  - [ ] A linked image is not looked up.
-  - [ ] A failing lookup doesn't affect the answer.
-- [ ] `npx nx run-many -t lint test build` passes for `data-access`, `feature-chat` and both apps.
+- [x] `getLocalCard` returns a stored card, returns `undefined` for an unknown id, and sends no request.
+- [x] `card-preview` / `vector-search` tests:
+  - [x] An uploaded IMAGE and an AUDIO cover get their thumbnail from the local card.
+  - [x] An unknown card shows only the icon.
+  - [x] A linked image is not looked up.
+  - [x] A failing lookup doesn't affect the answer.
+- [x] `npx nx run-many -t lint test build` passes for `data-access`, `feature-chat` and both apps.
 - [ ] Checked on web and mobile, together with 02.
