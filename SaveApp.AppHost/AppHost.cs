@@ -15,6 +15,8 @@ var collectionsServicePassword = builder.AddParameter("collections-service-passw
     new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true, persist: true);
 var analyticsServicePassword = builder.AddParameter("analytics-service-password",
     new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true, persist: true);
+var searchServicePassword = builder.AddParameter("search-service-password",
+    new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true, persist: true);
 
 var postgres = builder.AddPostgres("postgres")
     .WithImageRegistry(null)
@@ -23,6 +25,7 @@ var postgres = builder.AddPostgres("postgres")
     .WithInitFiles("./Postgres/init")
     .WithEnvironment("COLLECTIONS_SERVICE_PASSWORD", collectionsServicePassword)
     .WithEnvironment("ANALYTICS_SERVICE_PASSWORD", analyticsServicePassword)
+    .WithEnvironment("SEARCH_SERVICE_PASSWORD", searchServicePassword)
     .WithPgAdmin();
 
 var collectionsDb = postgres.AddDatabase("collections");
@@ -32,6 +35,9 @@ var collectionsServiceConnection = ReferenceExpression.Create(
 // AnalyticsService's login: it can read CollectionsService's collections_read views only (Postgres/init/20-analytics.sh).
 var analyticsServiceConnection = ReferenceExpression.Create(
     $"Host={postgres.Resource.Host};Port={postgres.Resource.Port};Database={collectionsDb.Resource.DatabaseName};Username=analytics_service;Password={analyticsServicePassword}");
+// SearchService's login: its own schema only (Postgres/init/30-search.sh). Its data comes from Kafka.
+var searchServiceConnection = ReferenceExpression.Create(
+    $"Host={postgres.Resource.Host};Port={postgres.Resource.Port};Database={collectionsDb.Resource.DatabaseName};Username=search_service;Password={searchServicePassword}");
 
 
 // MODELS: nomic-embed-text + answer model
@@ -88,6 +94,21 @@ var server = builder.AddDotnetProject("collections-service", "../CollectionsDB/s
 var analytics = builder.AddDotnetProject("analytics-service", "../AnalyticsService/src/AnalyticsService.csproj")
     .WithEnvironment("AnalyticsDB__ConnectionString", analyticsServiceConnection)
     // CollectionsService creates the read views at its startup.
+    .WaitFor(server)
+    .WithHttpHealthCheck("/health");
+
+
+// BACKEND: search-service (search index fed from Kafka), on its launchSettings port 5058
+builder.AddDotnetProject("search-service", "../SearchService/src/SearchService.csproj")
+    .WithEnvironment("SearchDB__ConnectionString", searchServiceConnection)
+    .WithEnvironment("Embedding__Endpoint",
+        ReferenceExpression.Create($"{ollama.GetEndpoint("http")}/v1/embeddings"))
+    .WithEnvironment("Embedding__Model", "nomic-embed-text")
+    .WithReference(kafka)                    // ConnectionStrings__kafka
+    .WaitFor(collectionsDb)
+    .WaitFor(kafka)
+    .WaitFor(embeddingModel)
+    // CollectionsService creates the events topic.
     .WaitFor(server)
     .WithHttpHealthCheck("/health");
 

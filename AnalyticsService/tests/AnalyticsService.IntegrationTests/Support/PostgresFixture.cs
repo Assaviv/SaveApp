@@ -44,7 +44,8 @@ public sealed class PostgresFixture : IAsyncLifetime
             new PostgreSqlBuilder(Image)
                 .WithDatabase("collections")
                 .WithEnvironment("COLLECTIONS_SERVICE_PASSWORD", CollectionsPassword)
-                .WithEnvironment("ANALYTICS_SERVICE_PASSWORD", AnalyticsPassword),
+                .WithEnvironment("ANALYTICS_SERVICE_PASSWORD", AnalyticsPassword)
+                .WithEnvironment("SEARCH_SERVICE_PASSWORD", "unused"), // 30-search.sh needs one
             (builder, script) => builder.WithResourceMapping(File.ReadAllBytes(script),
                 FilePath.Of($"/docker-entrypoint-initdb.d/{Path.GetFileName(script)}")))
         .Build();

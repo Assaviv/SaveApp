@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- SearchService: keeps a search index (card + vector) in its own schema, fed only by CollectionsService's Kafka events. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SaveApp.Search</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DotNetCore.CAP" Version="10.1.0" />
+    <PackageReference Include="DotNetCore.CAP.Kafka" Version="10.1.0" />
+    <PackageReference Include="DotNetCore.CAP.OpenTelemetry" Version="10.1.0" />
+    <PackageReference Include="DotNetCore.CAP.PostgreSql" Version="10.1.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Npgsql" Version="10.0.3" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <PackageReference Include="Pgvector.EntityFrameworkCore" Version="0.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\SaveApp.ServiceDefaults\SaveApp.ServiceDefaults.csproj" />
+    <!-- IUserContext: the consumer sets the event's user, and the query filter scopes every read to it. -->
+    <ProjectReference Include="..\..\SaveApp.Users\src\SaveApp.Users.csproj" />
+    <!-- Wire models, generated from contracts/. -->
+    <ProjectReference Include="..\..\contracts\dotnet\SaveApp.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>
