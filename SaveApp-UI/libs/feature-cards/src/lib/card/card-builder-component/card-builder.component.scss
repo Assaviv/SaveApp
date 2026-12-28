@@ -14,6 +14,12 @@
   border-radius: 0.5rem;
 }
 
+.error {
+  display: block;
+  margin-top: 0.5rem;
+  color: #d32f2f;
+}
+
 .favorite {
   transition:
     opacity 0.3s,

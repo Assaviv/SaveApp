@@ -33,6 +33,8 @@ public class CollectionsController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Post(CreateCollectionRequest request)
     {
+        if (RequestLimits.Error(request) is { } error) return BadRequest(error);
+
         var newCollection = request.ToDomain();
 
         await _collectionsService.CreateCollectionAsync(newCollection);
@@ -41,10 +43,14 @@ public class CollectionsController : ControllerBase
     }
 
     [HttpPut("{id:length(36)}")]
-    public async Task<IActionResult> Update(string id, UpdateCollectionRequest request) =>
-        await _collectionsService.UpdateCollectionAsync(id, request.Title, request.Description, request.Emoji)
+    public async Task<IActionResult> Update(string id, UpdateCollectionRequest request)
+    {
+        if (RequestLimits.Error(request) is { } error) return BadRequest(error);
+
+        return await _collectionsService.UpdateCollectionAsync(id, request.Title, request.Description, request.Emoji)
             ? NoContent()
             : NotFound();
+    }
 
     [HttpDelete("{id:length(36)}")]
     public async Task<IActionResult> Delete(string id)
@@ -72,6 +78,8 @@ public class CollectionsController : ControllerBase
         }
 
         var newCard = request.ToDomain();
+        if (RequestLimits.Error(newCard) is { } error) return BadRequest(error);
+
         await _collectionsService.CreateCardAsync(id, newCard);
 
         return CreatedAtAction(nameof(Get), new { id }, newCard.ToResponse());
@@ -93,7 +101,11 @@ public class CollectionsController : ControllerBase
 
     // Updates a card's content. Its rank is kept; reordering goes through …/move.
     [HttpPut("{id:length(36)}/Cards")]
-    public async Task<IActionResult> UpdateCardInCollection([FromRoute] string id, [FromBody] CardRequest request) =>
-        await _collectionsService.UpdateCardAsync(id, request.ToDomain()) ? Ok() : NotFound();
+    public async Task<IActionResult> UpdateCardInCollection([FromRoute] string id, [FromBody] CardRequest request)
+    {
+        var card = request.ToDomain();
+        if (RequestLimits.Error(card) is { } error) return BadRequest(error);
 
+        return await _collectionsService.UpdateCardAsync(id, card) ? Ok() : NotFound();
+    }
 }

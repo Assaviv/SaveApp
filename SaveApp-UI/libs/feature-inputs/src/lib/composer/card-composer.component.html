@@ -123,6 +123,9 @@
           ></textarea>
         </div>
       }
+      @if (inputForm.hasError('textTooLong')) {
+        <small class="hint error" role="alert">{{ textTooLong }}</small>
+      }
     </div>
 
     <div class="actions">

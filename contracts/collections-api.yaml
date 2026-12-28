@@ -41,6 +41,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CollectionResponse'
+        '400':
+          description: The id is not 36 characters, or the text is longer than 150,000.
 
   /api/Collections/{id}:
     parameters:
@@ -71,6 +73,8 @@ paths:
       responses:
         '204':
           description: Updated.
+        '400':
+          description: The text is longer than 150,000 characters.
         '404':
           description: Not found.
     delete:
@@ -103,6 +107,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CardResponse'
+        '400':
+          description: The id is longer than 36 characters, or the text is longer than 150,000.
     put:
       tags: [Collections]
       operationId: updateCard
@@ -116,6 +122,8 @@ paths:
       responses:
         '200':
           description: Updated.
+        '400':
+          description: The text is longer than 150,000 characters.
         '404':
           description: Not found.
     delete:
@@ -300,6 +308,10 @@ components:
       $ref: './schemas/sync.yaml#/components/schemas/DeletedResponse'
     UserProfile:
       $ref: './schemas/user-profile.yaml#/components/schemas/UserProfile'
+    CollectionsEventType:
+      $ref: './schemas/events.yaml#/components/schemas/CollectionsEventType'
+    CollectionsEvent:
+      $ref: './schemas/events.yaml#/components/schemas/CollectionsEvent'
     AnalyticsOverviewResponse:
       $ref: './schemas/analytics.yaml#/components/schemas/AnalyticsOverviewResponse'
     AnalyticsTotals:
