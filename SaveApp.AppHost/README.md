@@ -59,7 +59,7 @@ The server is a CPU-only laptop, so `ollama` runs with `OLLAMA_KEEP_ALIVE=-1` (n
 
 ### Kafka
 
-`kafka` (with `kafka-ui`) carries CollectionsService's change events (topic `collections.events.v1`, see [CollectionsDB → Events](../CollectionsDB/README.md#events)). `KAFKA_HEAP_OPTS=-Xmx512m -Xms256m` caps its heap, since the laptop also keeps two Ollama models loaded. With `IsPersistent` it gets a data volume, so unsent and sent events survive a restart. `collections-service` gets `ConnectionStrings__kafka` from `WithReference(kafka)`.
+`kafka` (with `kafka-ui`) carries CollectionsService's change events (topic `collections.events.v1`, see [CollectionsDB → Events](../CollectionsDB/README.md#events)). `KAFKA_HEAP_OPTS=-Xmx512m -Xms256m` caps its heap, since the laptop also keeps two Ollama models loaded. It always has a data volume, whatever `IsPersistent` says, so its messages survive a restart: an event that was already sent is never sent again. With `IsPersistent: false` Postgres starts empty while the topic still holds events of earlier runs; to start clean, stop Aspire and remove the `…-kafka-data` volume. `collections-service` gets `ConnectionStrings__kafka` from `WithReference(kafka)`.
 
 ### Telemetry
 
@@ -82,7 +82,7 @@ Use `aspire otel logs|spans|traces <resource>` to read telemetry from the termin
 | `AuthenticationEnabled` | Passed to the gateway as `APP_SECURITY_ENABLED`. |
 | `Realm`, `ClientId` | Keycloak realm (`save-app`) and the web client. |
 | `KeycloakUrl` / `KeycloakPublicUrl` | Both are accepted token issuers. The public URL is the Tailscale host, which the mobile app uses. |
-| `IsPersistent` | When `true`, Postgres and Keycloak get data volumes. When `false`, all data is lost on restart (and the init script runs on every start). |
+| `IsPersistent` | When `true`, Postgres and Keycloak get data volumes. When `false`, their data is lost on restart (Kafka and Ollama always keep theirs) (and the init script runs on every start). |
 
 `Realms/save-app-realm.json` is imported into Keycloak at startup. It defines the `save-app` realm, the public PKCE clients `save-app-ui` and `save-app-mobile`, and their redirect URIs (web origins, `capacitor://localhost`, `com.aviv.saveapp:/…`).
 

@@ -10,7 +10,7 @@ The decision and its trade-offs are in [PROBLEMS.md](PROBLEMS.md). The CAP behav
    - `SaveApp.AppHost.csproj`: add `Aspire.Hosting.Kafka` (17.0.0, like the other Aspire packages).
    - `AppHost.cs`:
      - `var kafka = builder.AddKafka("kafka").WithKafkaUI().WithEnvironment("KAFKA_HEAP_OPTS", "-Xmx512m -Xms256m");` The dev laptop is low on RAM and also keeps two Ollama models loaded.
-     - In the `isPersistent` block: `kafka.WithDataVolume();`.
+     - `.WithDataVolume()` always, not only with `isPersistent`: a restart must not lose events that were already sent.
      - On `collections-service`: `.WithReference(kafka).WaitFor(kafka)`. It receives `ConnectionStrings__kafka`.
 2. **Packages** (`CollectionsDB/src/CollectionsService.csproj`), all the same CAP version (10.1.x):
    - `DotNetCore.CAP`, `DotNetCore.CAP.Kafka`, `DotNetCore.CAP.PostgreSql`

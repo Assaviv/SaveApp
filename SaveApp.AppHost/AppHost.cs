@@ -51,7 +51,10 @@ var answerModel = ollama.AddModel(answerModelName);
 
 // EVENTS: Kafka for the event outbox (CAP in collections-service publishes collections.events.v1).
 // The heap cap matters: this laptop also keeps two Ollama models loaded.
+// Always a data volume (not only with IsPersistent): a stop and start in the dashboard replaces the container, and events
+// already sent are never sent again.
 var kafka = builder.AddKafka("kafka")
+    .WithDataVolume()
     .WithKafkaUI()
     .WithEnvironment("KAFKA_HEAP_OPTS", "-Xmx512m -Xms256m");
 
@@ -141,7 +144,6 @@ if (isPersistent)
 {
     postgres.WithVolume("collections-pgdata", "/var/lib/postgresql");
     keycloak.WithDataVolume();
-    kafka.WithDataVolume();
 }
 
 builder.Build().Run();
