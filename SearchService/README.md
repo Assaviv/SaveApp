@@ -1,8 +1,34 @@
 # SearchService
 
-Keeps a search index of every user's cards: one row per card with its vector. Its only input is CollectionsService's Kafka events, so it never calls CollectionsService or reads its data.
+Answers the chat (`POST api/RAG/search`) from its own search index: one row per card with its vector. The index's only input is CollectionsService's Kafka events, so this service never calls CollectionsService or reads its data, and search works while CollectionsService is down. A new or changed card can be found shortly after it is saved, once its event is embedded.
 
-It has no API yet, only `/health`. The chat still searches in CollectionsService until sub-feature 02 of [07-search-service](../context/feature-specs/07-search-service/STATUS.md) moves search and answers here. Until then, both services embed every new or changed card.
+## Search and answer
+
+```mermaid
+sequenceDiagram
+    participant UI
+    participant RAG as RAGController
+    participant Svc as RagService
+    participant PG as search.cards
+    participant Ollama
+    UI->>RAG: POST /api/RAG/search "question" (bare JSON string)
+    RAG->>Svc: search (no user: 401)
+    Svc->>Ollama: embed "search_query: ..."
+    Svc->>PG: the user's cards, cosine distance <= 0.5, nearest 3
+    RAG-->>UI: event: cards [CardResponse...]
+    RAG->>Ollama: stream answer (system prompt + numbered cards)
+    loop each chunk
+        RAG-->>UI: event: token
+    end
+    RAG-->>UI: event: done (or event: error)
+```
+
+- An empty question is a 400. The user is read before the stream starts, so a missing one is still a 401.
+- **Uploaded media is not in the `cards` event**, because Kafka events leave it out. The UI takes those thumbnails from its local store.
+- `CardText` is what gets embedded and what the answer prompt shows: `"{Key}: {Value}"`, only the key for an IMAGE, and `"Song · Artist · Album"` for an AUDIO card.
+- When the client disconnects, the search and the generation stop. Under Aspire the endpoint is unproxied for this: Aspire's proxy doesn't pass the disconnect on.
+- `LlmWarmupService` loads the answer model and evaluates the system prompt at startup. If that fails it is only logged, and the first search loads the model.
+- Each answer adds an `llm.answer` span with Ollama's timings and logs the same numbers.
 
 ## Event flow
 
@@ -73,13 +99,15 @@ Things about CAP that are easy to break:
 
 ## Run
 
-Under Aspire it starts as `search-service` on port 5058, after `collections-service`.
+Under Aspire it starts as `search-service` on port 5058, after `collections-service` and once both models are pulled. The gateway sends `/api/RAG/**` here. A direct call needs an `X-Profile: {"id":"…","name":"…"}` header.
 
 | Setting | Meaning |
 |---|---|
 | `SearchDB:ConnectionString` | Postgres, as `search_service` |
 | `ConnectionStrings:kafka` | Kafka bootstrap servers |
 | `Embedding:Endpoint`, `Embedding:Model` | OpenAI-compatible embeddings endpoint |
+| `Answer:MaxCardChars` | Each card's text in the prompt is cut there (default 3000), so three cards fit the 4096-token context |
+| `Answer:Ollama:*` | The shared [`OllamaChatOptions`](../SaveApp.Llm/README.md). On one Ollama server, keep `Model`, `ContextTokens` and `KeepAlive` equal to CollectionsService's `Suggest:Ollama` |
 | `Search:TombstoneRetentionDays` | Default and minimum 90 |
 
 There is one squashed `InitialCreate`. On a schema change, regenerate it from `CollectionsDB/` (where the `dotnet-ef` manifest is):
@@ -96,5 +124,5 @@ dotnet test SearchService/tests/SearchService.Tests              # unit, no Dock
 dotnet test SearchService/tests/SearchService.IntegrationTests   # Docker + postgres-vector:latest
 ```
 
-- **Unit:** card text per type, which event types are handled or skipped, the embedding request.
-- **Integration:** Postgres with the AppHost's real init scripts, as `search_service`. `CardIndexTests` applies events built by CollectionsService's own `CollectionsEventFactory` and `EventJson`. `KafkaTests` runs both services' real `Program.cs` around a real Kafka: events published before the first start, embedder timeouts, retries, an unknown type and broken messages.
+- **Unit:** card text per type, which event types are handled or skipped, the embedding request, the SSE stream, the answer prompt, `AnswerOptions` validation.
+- **Integration:** Postgres with the AppHost's real init scripts, as `search_service`. `CardIndexTests` applies events built by CollectionsService's own `CollectionsEventFactory` and `EventJson`. `KafkaTests` runs both services' real `Program.cs` around a real Kafka: events published before the first start, embedder timeouts, retries, an unknown type and broken messages. `RagApiTests` calls `POST api/RAG/search` on the real `Program.cs` with a fake embedder and Ollama: ranking, limits, another user's cards, deleted cards, 401, 400 and an Ollama failure.

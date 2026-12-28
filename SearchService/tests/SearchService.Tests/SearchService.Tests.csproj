@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Unit tests for SearchService/src. No Postgres or Kafka: the index is substituted and the embeddings endpoint is a fake. -->
+  <!-- Unit tests for SearchService/src. No Postgres or Kafka: the index is substituted and the embeddings endpoint and Ollama are fakes. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -26,8 +26,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The fake HTTP handler, shared with CollectionsService's unit tests. -->
-    <Compile Include="..\..\..\CollectionsDB\tests\CollectionsService.Tests\Support\FakeHttpHandler.cs" LinkBase="Support" />
+    <!-- The fake HTTP handler and Ollama stream builder, shared with CollectionsService's unit tests. -->
+    <Compile Include="..\..\..\CollectionsDB\tests\CollectionsService.Tests\Support\*.cs" LinkBase="Support" />
   </ItemGroup>
 
   <ItemGroup>

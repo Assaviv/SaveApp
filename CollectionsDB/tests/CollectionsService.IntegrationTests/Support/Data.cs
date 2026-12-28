@@ -24,11 +24,4 @@ public static class Data
             CardType = type,
             Rank = rank,
         };
-
-    /// <summary>A card carrying the fake embedding of its text, as CollectionsService would set it.</summary>
-    public static Card Embedded(Card card)
-    {
-        card.Embedding = [.. FakeEmbeddingHandler.Embed(card.ToText())];
-        return card;
-    }
 }

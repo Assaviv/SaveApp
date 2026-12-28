@@ -1,11 +1,7 @@
-using System.Net;
 using SaveApp.Users;
 using CollectionsDB.Domain.Cards;
 using CollectionsDB.Domain.Collections;
 using CollectionsDB.Persistence.Repositories;
-using CollectionsDB.Services.Embeddings;
-using CollectionsService.Tests.Support;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SaveApp.Contracts;
@@ -19,14 +15,12 @@ public class CollectionsServiceTests
     private static readonly string Inbox = InboxId.For(UserId);
 
     private readonly ICollectionsRepository _repository = Substitute.For<ICollectionsRepository>();
-    private FakeHttpHandler _embeddings = FakeHttpHandler.Json("""{"data":[{"embedding":[0.1,0.2,0.3]}]}""");
 
     private Service CreateService()
     {
         var user = Substitute.For<ICurrentUser>();
         user.UserId.Returns(UserId);
-        var embeddingService = new EmbeddingService(new HttpClient(_embeddings), new ConfigurationBuilder().Build());
-        return new Service(_repository, embeddingService, user, NullLogger<Service>.Instance);
+        return new Service(_repository, user, NullLogger<Service>.Instance);
     }
 
     [Fact]
@@ -102,43 +96,6 @@ public class CollectionsServiceTests
 
         Assert.True(removed);
         await _repository.Received(1).RemoveCollectionAsync(id);
-    }
-
-    [Fact]
-    public async Task CreateCard_EmbedsTheCardText_WithTheDocumentPrefix()
-    {
-        var card = new Card { Key = "Dog", Value = System.Text.Json.JsonDocument.Parse("\"Rex\"").RootElement, CardType = CardType.KEY_VALUE };
-
-        await CreateService().CreateCardAsync("col", card);
-
-        Assert.Equal([0.1f, 0.2f, 0.3f], card.Embedding);
-        Assert.Contains("search_document: Dog: Rex", _embeddings.LastBody);
-        await _repository.Received(1).CreateCardAsync("col", card);
-    }
-
-    [Fact]
-    public async Task CreateCard_EmbeddingFails_SavesTheCardWithoutOne()
-    {
-        _embeddings = FakeHttpHandler.Json("{}", HttpStatusCode.InternalServerError);
-        var card = new Card { Key = "Dog", CardType = CardType.KEY_VALUE };
-
-        await CreateService().CreateCardAsync("col", card);
-
-        Assert.Null(card.Embedding);
-        await _repository.Received(1).CreateCardAsync("col", card);
-    }
-
-    [Fact]
-    public async Task UpdateCard_EmbeddingServiceDown_StillUpdates()
-    {
-        _embeddings = FakeHttpHandler.Throwing(new HttpRequestException("down"));
-        _repository.UpdateCardAsync("col", Arg.Any<Card>()).Returns(true);
-        var card = new Card { Key = "Dog", CardType = CardType.KEY_VALUE };
-
-        var updated = await CreateService().UpdateCardAsync("col", card);
-
-        Assert.True(updated);
-        Assert.Null(card.Embedding);
     }
 
     [Fact]

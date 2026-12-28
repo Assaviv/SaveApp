@@ -20,7 +20,7 @@ public class CardIndexTests(PostgresFixture postgres)
         Value = JsonSerializer.SerializeToElement(value)
     };
 
-    private static float[] VectorOf(string text) => FakeEmbeddingHandler.Embed(text);
+    private static float[] VectorOf(string text) => FakeEmbedder.Embed(text);
 
     [Fact]
     public async Task Create_StoresTheCard_ItsVector_AndItsVersion()

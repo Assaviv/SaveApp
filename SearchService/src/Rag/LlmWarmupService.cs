@@ -1,4 +1,4 @@
-namespace CollectionsDB.Services.Llm;
+namespace SaveApp.Search.Rag;
 
 /// <summary>
 /// Loads the answer model once at startup, in the background, so the first search

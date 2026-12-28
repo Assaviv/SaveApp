@@ -1,15 +1,13 @@
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
-using CollectionsDB.Application.Rag;
-using CollectionsDB.Controllers;
-using CollectionsDB.Domain.Cards;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 using SaveApp.Contracts;
+using SaveApp.Search.Rag;
 
-namespace CollectionsService.Tests.Api;
+namespace SaveApp.Search.Tests;
 
 public class RAGControllerTests
 {
@@ -40,7 +38,7 @@ public class RAGControllerTests
         if (fail is not null) throw fail;
     }
 
-    private static Card Card(string id, string key, string valueJson, CardType type) =>
+    private static CardResponse Card(string id, string key, string valueJson, CardType type) =>
         new() { Id = id, CollectionId = "col-1", Key = key, Value = JsonDocument.Parse(valueJson).RootElement, CardType = type };
 
     [Theory]
@@ -52,14 +50,14 @@ public class RAGControllerTests
         await Controller.Search(query);
 
         Assert.Equal(400, _http.Response.StatusCode);
-        await _rag.DidNotReceive().SearchCardsAsync(Arg.Any<string>());
+        await _rag.DidNotReceive().SearchCardsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task StreamsCardsThenTokensThenDone()
     {
-        var cards = new List<Card> { Card("k1", "Dog", "\"Rex\"", CardType.KEY_VALUE) };
-        _rag.SearchCardsAsync("dog?").Returns(cards);
+        var cards = new List<CardResponse> { Card("k1", "Dog", "\"Rex\"", CardType.KEY_VALUE) };
+        _rag.SearchCardsAsync("dog?", Arg.Any<CancellationToken>()).Returns(cards);
         _rag.StreamAnswerAsync("dog?", cards, Arg.Any<CancellationToken>()).Returns(Tokens(["Rex ", "[1]"]));
 
         await Controller.Search("dog?");
@@ -75,8 +73,8 @@ public class RAGControllerTests
     [Fact]
     public async Task CardsEvent_CarriesTheRealCollectionAndTypeByName()
     {
-        var cards = new List<Card> { Card("k1", "Dog", "\"Rex\"", CardType.KEY_VALUE) };
-        _rag.SearchCardsAsync("q").Returns(cards);
+        var cards = new List<CardResponse> { Card("k1", "Dog", "\"Rex\"", CardType.KEY_VALUE) };
+        _rag.SearchCardsAsync("q", Arg.Any<CancellationToken>()).Returns(cards);
         _rag.StreamAnswerAsync("q", cards, Arg.Any<CancellationToken>()).Returns(Tokens([]));
 
         await Controller.Search("q");
@@ -90,29 +88,10 @@ public class RAGControllerTests
     }
 
     [Fact]
-    public async Task CardsEvent_DropsAudioSrc_KeepsTheTags()
-    {
-        var cards = new List<Card>
-        {
-            Card("k1", "Song", """{"src":"data:audio/mp3;base64,AAAA","artist":"A","cover":"data:image/png;base64,C"}""", CardType.AUDIO)
-        };
-        _rag.SearchCardsAsync("q").Returns(cards);
-        _rag.StreamAnswerAsync("q", cards, Arg.Any<CancellationToken>()).Returns(Tokens([]));
-
-        await Controller.Search("q");
-
-        using var json = JsonDocument.Parse(Events()[0].Data);
-        var value = json.RootElement[0].GetProperty("value");
-        Assert.False(value.TryGetProperty("src", out _));
-        Assert.Equal("A", value.GetProperty("artist").GetString());
-        Assert.True(value.TryGetProperty("cover", out _));
-    }
-
-    [Fact]
     public async Task GenerationFails_SendsAnErrorEvent()
     {
-        _rag.SearchCardsAsync("q").Returns(new List<Card>());
-        _rag.StreamAnswerAsync("q", Arg.Any<IReadOnlyList<Card>>(), Arg.Any<CancellationToken>())
+        _rag.SearchCardsAsync("q", Arg.Any<CancellationToken>()).Returns(new List<CardResponse>());
+        _rag.StreamAnswerAsync("q", Arg.Any<IReadOnlyList<CardResponse>>(), Arg.Any<CancellationToken>())
             .Returns(Tokens(["partial"], new HttpRequestException("ollama down")));
 
         await Controller.Search("q");
@@ -127,8 +106,8 @@ public class RAGControllerTests
     {
         using var aborted = new CancellationTokenSource();
         _http.RequestAborted = aborted.Token;
-        _rag.SearchCardsAsync("q").Returns(new List<Card>());
-        _rag.StreamAnswerAsync("q", Arg.Any<IReadOnlyList<Card>>(), Arg.Any<CancellationToken>())
+        _rag.SearchCardsAsync("q", Arg.Any<CancellationToken>()).Returns(new List<CardResponse>());
+        _rag.StreamAnswerAsync("q", Arg.Any<IReadOnlyList<CardResponse>>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 aborted.Cancel();

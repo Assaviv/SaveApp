@@ -29,20 +29,21 @@ flowchart LR
     PGA --- PG
     INIT["Postgres/init<br/>roles, schemas, grants"] -.->|fresh volume| PG
     CS -->|"CollectionsDB__ConnectionString<br/>(role collections_service)"| PG
-    CS -->|"Embedding__* / Answer__Ollama__* / Suggest__Ollama__*"| OL
+    CS -->|"Suggest__Ollama__*"| OL
     CS -->|"ConnectionStrings__kafka<br/>(CAP event outbox)"| KF
     AS -->|"AnalyticsDB__ConnectionString<br/>(role analytics_service, read views only)"| PG
     KF -->|"ConnectionStrings__kafka<br/>(CAP consumer)"| SS
     SS -->|"SearchDB__ConnectionString<br/>(role search_service, own schema)"| PG
-    SS -->|"Embedding__*"| OL
+    SS -->|"Embedding__* / Answer__Ollama__*"| OL
     GW -->|"COLLECTIONS_DB_URL"| CS
     GW -->|"ANALYTICS_SERVICE_URL"| AS
+    GW -->|"SEARCH_SERVICE_URL"| SS
     GW -->|"KEYCLOAK_ISSUER_URI / JWK_SET_URI"| KC
     UI -->|"/api proxy"| GW
     UI -.->|login| KC
 ```
 
-Startup order: `collections-service` waits for the database and Kafka, `analytics-service` waits for `collections-service` (it creates the read views), `search-service` waits for the database, Kafka, the embedding model and `collections-service` (it creates the events topic), and `gateway` waits for Keycloak.
+Startup order: `collections-service` waits for the database, Kafka and the answer model, `analytics-service` waits for `collections-service` (it creates the read views), `search-service` waits for the database, Kafka, both models and `collections-service` (it creates the events topic), and `gateway` waits for Keycloak.
 
 ### Postgres (shared by all services)
 
@@ -50,7 +51,7 @@ One Postgres instance for every backend service. Each service logs in as its own
 
 | Object | What |
 |---|---|
-| database `collections` | The one `AddDatabase("collections")` names (Aspire skips its own `CREATE` when it exists). `vector` extension in `public`. |
+| database `collections` | The one `AddDatabase("collections")` names (Aspire skips its own `CREATE` when it exists). `vector` extension in `public`, for SearchService (only a superuser can create it). |
 | role `collections_service` (LOGIN) | Owns the schema `collections` (tables, EF history, triggers). Password: the `collections-service-password` parameter (generated, saved in user secrets). The service gets a connection string with this role, not the superuser. |
 | schema `collections_read`, role `shared_reader` (NOLOGIN) | CollectionsService's read views (owned by `collections_service`). Default privileges give `shared_reader` `SELECT` on every view created there; it has no access to `collections`. |
 | role `analytics_service` (LOGIN, in `shared_reader`), schema `analytics` | `20-analytics.sh`. AnalyticsService reads through the views only; `analytics` is its own (empty) schema. Password: the `analytics-service-password` parameter. |
@@ -60,7 +61,7 @@ A new service adds its own init file with its schema and role. With `IsPersisten
 
 ### Ollama
 
-The server is a CPU-only laptop, so `ollama` runs with `OLLAMA_KEEP_ALIVE=-1` (never unload a model; a reload took ~30 s and thrashed the disk), `OLLAMA_MAX_LOADED_MODELS=2` (embedding and answer model stay loaded together) and `OLLAMA_NUM_PARALLEL=1` (one KV cache). The answer model is `qwen3:4b-instruct-2507-q4_K_M` (~2.5 GB), picked to keep RAM free. `collections-service` waits for both models to be pulled before it starts. The container is persistent: if it keeps old env values after a change, `docker rm` it once (the model volume stays).
+The server is a CPU-only laptop, so `ollama` runs with `OLLAMA_KEEP_ALIVE=-1` (never unload a model; a reload took ~30 s and thrashed the disk), `OLLAMA_MAX_LOADED_MODELS=2` (embedding and answer model stay loaded together) and `OLLAMA_NUM_PARALLEL=1` (one KV cache). The answer model is `qwen3:4b-instruct-2507-q4_K_M` (~2.5 GB), picked to keep RAM free. `search-service` uses both models (answers) and `collections-service` only the answer model (suggestions); each waits for its models to be pulled. The container is persistent: if it keeps old env values after a change, `docker rm` it once (the model volume stays).
 
 ### Kafka
 
@@ -68,7 +69,7 @@ The server is a CPU-only laptop, so `ollama` runs with `OLLAMA_KEEP_ALIVE=-1` (n
 
 ### Telemetry
 
-The Aspire dashboard receives traces, metrics and logs from the backend services. A request shows as one trace: gateway → collections-service → Postgres/Ollama.
+The Aspire dashboard receives traces, metrics and logs from the backend services. A request shows as one trace: gateway → service → Postgres/Ollama.
 
 | Resource | How |
 |---|---|

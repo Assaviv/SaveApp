@@ -4,7 +4,7 @@ using SaveApp.Contracts;
 namespace SaveApp.Search.Cards;
 
 /// <summary>
-/// The text a card is found by (what gets embedded). An IMAGE is only its key and an AUDIO card is its key plus its
+/// The card's text, used for its embedding and the answer prompt. An IMAGE is only its key and an AUDIO card is its key plus its
 /// artist and album ("Song · Artist · Album"), never src or cover.
 /// </summary>
 public static class CardText

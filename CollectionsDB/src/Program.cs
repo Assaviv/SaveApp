@@ -1,11 +1,9 @@
 using System.Text.Json.Serialization;
 using CollectionsDB.Application.Collections;
-using CollectionsDB.Application.Rag;
 using CollectionsDB.Application.Sync;
 using CollectionsDB.Configuration;
 using CollectionsDB.Persistence;
 using CollectionsDB.Persistence.Repositories;
-using CollectionsDB.Services.Embeddings;
 using CollectionsDB.Services.Events;
 using DotNetCore.CAP;
 using DotNetCore.CAP.Persistence;
@@ -32,12 +30,11 @@ builder.Services.Configure<CollectionsDBSettings>(builder.Configuration.GetSecti
 // The request's user from X-Profile (SaveApp.Users); the query filters scope every EF query to it.
 builder.Services.AddCurrentUser();
 
-// Database: EF Core + Npgsql + pgvector
+// Database: EF Core + Npgsql
 builder.Services.AddDbContext<CollectionsDBContext>((sp, options) =>
 {
     var settings = sp.GetRequiredService<IOptions<CollectionsDBSettings>>().Value;
     options.UseNpgsql(settings.ConnectionString, o => o
-        .UseVector()
         .MigrationsHistoryTable("__EFMigrationsHistory", CollectionsDBContext.Schema));
 });
 
@@ -74,20 +71,13 @@ builder.Services.ConfigureOpenTelemetryTracerProvider(t => t.AddCapInstrumentati
 
 builder.Services.AddScoped<ICollectionsRepository, EfCollectionsRepository>();
 builder.Services.AddScoped<ICollectionsService, CollectionsService>();
-builder.Services.AddScoped<IRagService, RagService>();
 builder.Services.AddScoped<ISyncRepository, EfSyncRepository>();
 builder.Services.AddScoped<ISyncService, SyncService>();
 
-builder.Services.AddHttpClient<EmbeddingService>();
-// Each LLM service has its own config section (Answer, Suggest), so either can move to another Ollama server.
-// Validators are source-generated ([OptionsValidator]) and also check the nested Ollama options.
-builder.Services.AddOptions<AnswerOptions>().BindConfiguration(AnswerOptions.Section).ValidateOnStart();
-builder.Services.AddSingleton<IValidateOptions<AnswerOptions>, AnswerOptionsValidator>();
+// The validator is source-generated ([OptionsValidator]) and also checks the nested Ollama options.
 builder.Services.AddOptions<SuggestOptions>().BindConfiguration(SuggestOptions.Section).ValidateOnStart();
 builder.Services.AddSingleton<IValidateOptions<SuggestOptions>, SuggestOptionsValidator>();
-builder.Services.AddHttpClient<OllamaCardAnswerService>();
 builder.Services.AddHttpClient<OllamaCardSuggestService>();
-builder.Services.AddHostedService<LlmWarmupService>();
 builder.Services.AddHostedService<TombstonePurgeService>();
 
 var app = builder.Build();

@@ -2,14 +2,12 @@ using SaveApp.Users;
 using CollectionsDB.Domain.Cards;
 using CollectionsDB.Domain.Collections;
 using CollectionsDB.Persistence.Repositories;
-using CollectionsDB.Services.Embeddings;
 using SaveApp.Contracts;
 
 namespace CollectionsDB.Application.Collections;
 
 public sealed class CollectionsService(
     ICollectionsRepository repository,
-    EmbeddingService embeddingService,
     ICurrentUser currentUser,
     ILogger<CollectionsService> logger) : ICollectionsService
 {
@@ -64,31 +62,9 @@ public sealed class CollectionsService(
     private void ApplyKind(Collection collection) =>
         collection.Kind = collection.Id == InboxIdOfCurrentUser ? CollectionKind.INBOX : CollectionKind.NORMAL;
 
-    public async Task CreateCardAsync(string collectionId, Card card)
-    {
-        card.Embedding = await TryGetEmbeddingAsync(card);
-        await repository.CreateCardAsync(collectionId, card);
-    }
+    public Task CreateCardAsync(string collectionId, Card card) => repository.CreateCardAsync(collectionId, card);
 
     public Task DeleteCardAsync(string collectionId, string cardId) => repository.DeleteCardAsync(collectionId, cardId);
 
-    public async Task<bool> UpdateCardAsync(string collectionId, Card card)
-    {
-        card.Embedding = await TryGetEmbeddingAsync(card);
-        return await repository.UpdateCardAsync(collectionId, card);
-    }
-
-    private async Task<List<float>?> TryGetEmbeddingAsync(Card card)
-    {
-        try
-        {
-            return await embeddingService.GetDocumentEmbeddingAsync(card.ToText());
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Error generating embedding for card {CardId}", card.Id);
-            return null;
-        }
-    }
-
+    public Task<bool> UpdateCardAsync(string collectionId, Card card) => repository.UpdateCardAsync(collectionId, card);
 }

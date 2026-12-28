@@ -3,13 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using CollectionsService.IntegrationTests.Support;
 using Confluent.Kafka;
-using DotNetCore.CAP;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
 using SaveApp.Contracts;
-using SaveApp.Search.Embeddings;
 using SaveApp.Search.Events;
 using SaveApp.Search.IntegrationTests.Support;
 using Testcontainers.Kafka;
@@ -27,30 +21,6 @@ public sealed class KafkaFixture : IAsyncLifetime
     public string Servers => _container.GetBootstrapAddress();
     public Task InitializeAsync() => _container.StartAsync();
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
-}
-
-/// <summary>SearchService's real Program.cs, consuming from the container.</summary>
-public sealed class SearchApi(string connectionString, string kafka, FakeEmbedder embedder) : WebApplicationFactory<CardEventsSubscriber>
-{
-    public const int MaxTries = 5;
-
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
-    {
-        builder.UseEnvironment("Testing");
-        builder.UseSetting("SearchDB:ConnectionString", connectionString);
-        builder.UseSetting("ConnectionStrings:kafka", kafka);
-        builder.ConfigureTestServices(services =>
-        {
-            services.AddHttpClient<EmbeddingService>().ConfigurePrimaryHttpMessageHandler(() => embedder);
-            // CAP tries 3 times in a row, then a retry pass every FailedRetryInterval takes over. Short, so a test sees both.
-            services.PostConfigure<CapOptions>(o =>
-            {
-                o.FailedRetryCount = MaxTries;
-                o.FailedRetryInterval = 1;
-                o.FallbackWindowLookbackSeconds = 1;
-            });
-        });
-    }
 }
 
 /// <summary>Real CAP on both sides of a real Kafka.</summary>
@@ -87,7 +57,7 @@ public class KafkaTests(PostgresFixture postgres, KafkaFixture kafka) : IClassFi
         var embedder = new FakeEmbedder();
         var calls = 0;
         embedder.BeforeAnswer = () => Interlocked.Increment(ref calls) <= 4 ? throw new TaskCanceledException("timeout") : Task.CompletedTask;
-        await using var search = new SearchApi(postgres.SearchConnectionString, kafka.Servers, embedder);
+        await using var search = new SearchApi(postgres.SearchConnectionString, embedder, kafka.Servers);
         Assert.True((await search.CreateClient().GetAsync("health")).IsSuccessStatusCode);
 
         await EventuallyAsync(1L, () => postgres.ScalarAsync<long>(

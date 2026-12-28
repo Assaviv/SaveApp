@@ -10,7 +10,7 @@ The source of truth for every wire shape, as OpenAPI 3.1. Each stack uses a libr
 | `schemas/analytics.yaml` | `AnalyticsOverviewResponse` and its parts (`DetectedField`, `FieldKind`, `NumericSummary`, …). Served by AnalyticsService; the path stays in `collections-api.yaml`, the one public API behind the gateway. |
 | `schemas/user-profile.yaml` | `UserProfile`, the `X-Profile` header JSON (gateway → services) |
 | `schemas/events.yaml` | `CollectionsEvent`, `CollectionsEventType`: the Kafka event CollectionsService publishes through its outbox (CAP) (see [Events](#events)). No path uses them; `collections-api.yaml` lists them so every generator names them. |
-| `collections-api.yaml` | CollectionsService paths. It `$ref`s `schemas/*` and lists them under `components.schemas`, so every generator names them. |
+| `collections-api.yaml` | The one public API behind the gateway: CollectionsService's paths, `/api/Analytics` (AnalyticsService) and `/api/RAG` (SearchService). It `$ref`s `schemas/*` and lists them under `components.schemas`, so every generator names them. |
 
 Each `schemas/*.yaml` is a complete OpenAPI document (empty `paths`), so a stack can generate from one file alone. A new service gets its own `<name>-api.yaml` that `$ref`s the same schemas. Enums travel as their **names** (strings).
 

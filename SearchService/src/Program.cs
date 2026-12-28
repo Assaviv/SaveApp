@@ -12,6 +12,7 @@ using SaveApp.Search.Cards;
 using SaveApp.Search.Embeddings;
 using SaveApp.Search.Events;
 using SaveApp.Search.Persistence;
+using SaveApp.Search.Rag;
 using SaveApp.Users;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,7 +21,9 @@ builder.AddServiceDefaults(); // OpenTelemetry (ASP.NET Core, HttpClient, Npgsql
 builder.Services.AddOptions<SearchOptions>().BindConfiguration(SearchOptions.Section).ValidateOnStart();
 builder.Services.AddSingleton<IValidateOptions<SearchOptions>, SearchOptionsValidator>();
 
-// The consumer sets each event's user; the query filter scopes every EF query to it.
+builder.Services.AddControllers();
+
+// The request's user (X-Profile), or the event's user, set by the consumer; the query filter scopes every EF query to it.
 builder.Services.AddCurrentUser();
 
 builder.Services.AddDbContext<SearchDbContext>((sp, options) => options.UseNpgsql(
@@ -60,6 +63,12 @@ builder.Services.AddScoped<ICardIndex, CardIndex>();
 builder.Services.AddHttpClient<EmbeddingService>(c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddHostedService<TombstonePurgeService>();
 
+builder.Services.AddOptions<AnswerOptions>().BindConfiguration(AnswerOptions.Section).ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<AnswerOptions>, AnswerOptionsValidator>();
+builder.Services.AddHttpClient<OllamaCardAnswerService>();
+builder.Services.AddScoped<IRagService, RagService>();
+builder.Services.AddHostedService<LlmWarmupService>();
+
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
@@ -67,6 +76,8 @@ using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<SearchDbContext>().Database.Migrate();
 }
 
+app.UseUnauthorizedAs401(); // no X-Profile: 401, not a 500
+app.MapControllers();
 app.MapHealthChecks("/health");
 
 app.Run();

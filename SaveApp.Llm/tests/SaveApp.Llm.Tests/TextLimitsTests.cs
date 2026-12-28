@@ -1,6 +1,6 @@
-using CollectionsDB.Services.Llm;
+using SaveApp.Llm;
 
-namespace CollectionsService.Tests.Services;
+namespace SaveApp.Llm.Tests;
 
 public class TextLimitsTests
 {

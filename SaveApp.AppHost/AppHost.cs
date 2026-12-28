@@ -67,24 +67,13 @@ var server = builder.AddDotnetProject("collections-service", "../CollectionsDB/s
     // Unproxied: Aspire's proxy doesn't pass a client abort on, so a dropped suggestion kept Ollama busy.
     .WithEndpoint("http", e => e.IsProxied = false)
     .WithEnvironment("CollectionsDB__ConnectionString", collectionsServiceConnection)
-    .WithEnvironment("Embedding__Endpoint",
-        ReferenceExpression.Create($"{ollama.GetEndpoint("http")}/v1/embeddings"))
-    .WithEnvironment("Embedding__Model", "nomic-embed-text")
-    // Answer (RAG) and Suggest are configured separately so either could move to its own Ollama.
-    // Here they share one, so they also keep the default (equal) num_ctx and keep-alive: Ollama reloads the model when those differ.
-    .WithEnvironment(env =>
-    {
-        foreach (var section in new[] { "Answer", "Suggest" })
-        {
-            env.EnvironmentVariables[$"{section}__Ollama__Endpoint"] = ollama.GetEndpoint("http");
-            env.EnvironmentVariables[$"{section}__Ollama__Model"] = answerModelName;
-        }
-    })
+    // Suggest here and Answer (search-service) are configured separately, so either could move to its own Ollama. They share
+    // one, so they also keep the default (equal) num_ctx and keep-alive: Ollama reloads the model when those differ.
+    .WithEnvironment("Suggest__Ollama__Endpoint", ollama.GetEndpoint("http"))
+    .WithEnvironment("Suggest__Ollama__Model", answerModelName)
     .WithReference(kafka)                    // ConnectionStrings__kafka
     .WaitFor(collectionsDb)
     .WaitFor(kafka)
-    // Start only once both models are pulled, so the warm-up and the first search find them.
-    .WaitFor(embeddingModel)
     .WaitFor(answerModel)
     .WithHttpHealthCheck("/health")
     .WithExternalHttpEndpoints(); 
@@ -98,16 +87,22 @@ var analytics = builder.AddDotnetProject("analytics-service", "../AnalyticsServi
     .WithHttpHealthCheck("/health");
 
 
-// BACKEND: search-service (search index fed from Kafka), on its launchSettings port 5058
-builder.AddDotnetProject("search-service", "../SearchService/src/SearchService.csproj")
+// BACKEND: search-service (search index fed from Kafka, api/RAG), on its launchSettings port 5058
+var search = builder.AddDotnetProject("search-service", "../SearchService/src/SearchService.csproj")
+    // Unproxied, like collections-service: a closed chat must stop Ollama.
+    .WithEndpoint("http", e => e.IsProxied = false)
     .WithEnvironment("SearchDB__ConnectionString", searchServiceConnection)
     .WithEnvironment("Embedding__Endpoint",
         ReferenceExpression.Create($"{ollama.GetEndpoint("http")}/v1/embeddings"))
     .WithEnvironment("Embedding__Model", "nomic-embed-text")
+    .WithEnvironment("Answer__Ollama__Endpoint", ollama.GetEndpoint("http"))
+    .WithEnvironment("Answer__Ollama__Model", answerModelName)
     .WithReference(kafka)                    // ConnectionStrings__kafka
     .WaitFor(collectionsDb)
     .WaitFor(kafka)
+    // Start only once both models are pulled, so the warm-up and the first search find them.
     .WaitFor(embeddingModel)
+    .WaitFor(answerModel)
     // CollectionsService creates the events topic.
     .WaitFor(server)
     .WithHttpHealthCheck("/health");
@@ -132,6 +127,7 @@ var gateway = builder.AddExecutable("gateway", "./gradlew", "../SaveAppGateway",
     .WithHttpEndpoint(port: 8000, env: "SERVER_PORT", name: "http")
     .WithEnvironment("COLLECTIONS_DB_URL", server.GetEndpoint("http"))
     .WithEnvironment("ANALYTICS_SERVICE_URL", analytics.GetEndpoint("http"))
+    .WithEnvironment("SEARCH_SERVICE_URL", search.GetEndpoint("http"))
     .WithEnvironment("APP_SECURITY_ENABLED", isSecure)
     .WithEnvironment("KEYCLOAK_ISSUER_URI", $"{keycloakLocal}/realms/{realm}")
     .WithEnvironment("KEYCLOAK_JWK_SET_URI", $"https://localhost:8443/realms/{realm}/protocol/openid-connect/certs")

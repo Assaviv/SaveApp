@@ -1,11 +1,8 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
-using SaveApp.Contracts;
-using CollectionsDB.Api.Mapping;
-using CollectionsDB.Application.Rag;
 using Microsoft.AspNetCore.Mvc;
+using SaveApp.Contracts;
 
-namespace CollectionsDB.Controllers;
+namespace SaveApp.Search.Rag;
 
 [ApiController]
 [Route("api/RAG")]
@@ -28,9 +25,8 @@ public sealed class RAGController(IRagService ragService) : ControllerBase
             return;
         }
 
-        var results = await ragService.SearchCardsAsync(query);
-        // The real collectionId and cardType: the chat opens a source in its collection and previews it by type.
-        var cards = results.Select(card => WithoutAudioSrc(card.ToResponse())).ToList();
+        // Reads the user, so a request without one is a 401 before the stream starts.
+        var cards = await ragService.SearchCardsAsync(query, HttpContext.RequestAborted);
 
         Response.StatusCode = StatusCodes.Status200OK;
         Response.ContentType = "text/event-stream";
@@ -42,7 +38,7 @@ public sealed class RAGController(IRagService ragService) : ControllerBase
 
         try
         {
-            await GenerateTokens(query, results);
+            await GenerateTokens(query, cards);
         }
         catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
         {
@@ -55,26 +51,10 @@ public sealed class RAGController(IRagService ragService) : ControllerBase
         }
     }
 
-    /// <summary>
-    /// Drops an AUDIO card's <c>src</c> (the whole file as base64, often megabytes): the chat previews it from its
-    /// tags and cover only, and the cards event goes out before the first token, so a big one stalls the stream.
-    /// </summary>
-    private static CardResponse WithoutAudioSrc(CardResponse card)
-    {
-        if (card.CardType == CardType.AUDIO &&
-            card.Value is JsonElement { ValueKind: JsonValueKind.Object } value &&
-            JsonNode.Parse(value.GetRawText()) is JsonObject audio)
-        {
-            audio.Remove("src");
-            card.Value = audio;
-        }
-        return card;
-    }
-
-    private async Task GenerateTokens(string query, List<Domain.Cards.Card> results)
+    private async Task GenerateTokens(string query, List<CardResponse> cards)
     {
         await foreach (var token in ragService.StreamAnswerAsync(
-                           query, results, HttpContext.RequestAborted))
+                           query, cards, HttpContext.RequestAborted))
         {
             await WriteSseEventAsync("token", JsonSerializer.Serialize(token), HttpContext.RequestAborted);
         }

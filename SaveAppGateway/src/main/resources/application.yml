@@ -7,12 +7,17 @@ spring:
       server:
         webflux:
           routes:
-            # Before the catch-all below (lower order wins): analytics has its own service.
+            # Before the catch-all below (lower order wins): analytics and search have their own services.
             - id: analytics
               uri: ${ANALYTICS_SERVICE_URL:}
               order: -1
               predicates:
                 - Path=/api/Analytics/**
+            - id: search
+              uri: ${SEARCH_SERVICE_URL:}
+              order: -1
+              predicates:
+                - Path=/api/RAG/**
             - id: collections
               uri: ${COLLECTIONS_DB_URL:}
               predicates:

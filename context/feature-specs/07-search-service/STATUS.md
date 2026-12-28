@@ -8,6 +8,8 @@
 
 Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred
 
+Read before merging: [NOTES.md](NOTES.md).
+
 ## Context
 CollectionsService embeds each card inside the write request, stores the vector in `card_embeddings`, and answers `POST api/RAG/search`. A slow embedder slows every card write, and a card whose embedding failed is never embedded again. Feature 06 publishes every change to Kafka. This feature uses that stream to move embeddings, vector search and the RAG answer into a new **SearchService**.
 

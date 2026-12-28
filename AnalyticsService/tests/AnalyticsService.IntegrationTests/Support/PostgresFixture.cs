@@ -83,7 +83,6 @@ public sealed class PostgresFixture : IAsyncLifetime
         user.Set(userId);
         var options = new DbContextOptionsBuilder<CollectionsDBContext>()
             .UseNpgsql(CollectionsConnectionString, o => o
-                .UseVector()
                 .MigrationsHistoryTable("__EFMigrationsHistory", CollectionsDBContext.Schema))
             .Options;
         return new CollectionsDBContext(options, user);

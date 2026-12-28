@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using OllamaSharp.Models.Chat;
 
-namespace CollectionsDB.Services.Llm;
+namespace SaveApp.Llm;
 
 /// <summary>Ollama's reported durations (nanoseconds) as milliseconds and span tags.</summary>
 public static class OllamaTimings

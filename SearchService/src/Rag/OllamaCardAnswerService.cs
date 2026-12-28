@@ -1,12 +1,14 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
-using CollectionsDB.Domain.Cards;
 using Microsoft.Extensions.Options;
 using OllamaSharp;
 using OllamaSharp.Models.Chat;
+using SaveApp.Contracts;
+using SaveApp.Llm;
+using SaveApp.Search.Cards;
 
-namespace CollectionsDB.Services.Llm;
+namespace SaveApp.Search.Rag;
 
 /// <summary>
 /// Generates answers from retrieved cards using the OllamaSharp client.
@@ -48,7 +50,7 @@ public sealed class OllamaCardAnswerService
 
     public async IAsyncEnumerable<string> StreamAnswerAsync(
         string question,
-        IReadOnlyList<Card> results,
+        IReadOnlyList<CardResponse> results,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(question);
@@ -115,13 +117,13 @@ public sealed class OllamaCardAnswerService
 
     // Everything constant lives in the system prompt, so Ollama reuses its cached evaluation and
     // only has to read the memories and the question on each search.
-    private string BuildUserPrompt(string question, IReadOnlyList<Card> results)
+    private string BuildUserPrompt(string question, IReadOnlyList<CardResponse> results)
     {
         var sb = new StringBuilder();
         sb.AppendLine("<memories>");
 
         for (var i = 0; i < results.Count; i++)
-            sb.AppendLine($"[{i + 1}] {TextLimits.Truncate(results[i].ToText(), _options.MaxCardChars)}");
+            sb.AppendLine($"[{i + 1}] {TextLimits.Truncate(CardText.For(results[i]), _options.MaxCardChars)}");
 
         sb.AppendLine("</memories>");
         sb.AppendLine();

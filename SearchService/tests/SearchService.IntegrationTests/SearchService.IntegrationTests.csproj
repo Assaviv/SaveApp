@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Integration tests for SearchService/src against a real Postgres and Kafka in Docker (Testcontainers). Needs Docker
-       and the postgres-vector image. Events come from CollectionsService's own code; embeddings are a fake. -->
+       and the postgres-vector image. Events come from CollectionsService's own code; embeddings and Ollama are fakes. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -23,9 +23,8 @@
   <ItemGroup>
     <!-- The AppHost's real init scripts: the container gets the same roles, schemas and grants as under Aspire. -->
     <None Include="..\..\..\SaveApp.AppHost\Postgres\init\*.sh" LinkBase="init" CopyToOutputDirectory="PreserveNewest" />
-    <!-- CollectionsService's test host (its real Program.cs) and the fakes it needs. -->
+    <!-- CollectionsService's test host (its real Program.cs), and the fake HTTP handler and Ollama stream. -->
     <Compile Include="..\..\..\CollectionsDB\tests\CollectionsService.IntegrationTests\Support\ApiFactory.cs" LinkBase="CollectionsService" />
-    <Compile Include="..\..\..\CollectionsDB\tests\CollectionsService.IntegrationTests\Support\FakeEmbeddingHandler.cs" LinkBase="CollectionsService" />
     <Compile Include="..\..\..\CollectionsDB\tests\CollectionsService.Tests\Support\*.cs" LinkBase="CollectionsService" />
   </ItemGroup>
 

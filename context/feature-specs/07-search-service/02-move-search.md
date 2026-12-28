@@ -33,15 +33,15 @@ SearchService answers `POST /api/RAG/search` from its own index, and Collections
 - Dev databases must be reset for the new `InitialCreate`. With `IsPersistent` on, reset the Kafka volume too.
 
 ## Check When Done
-- [ ] The moved unit tests pass in `SearchService/tests`.
-- [ ] Integration tests through the real `Program.cs`, with a fake embedder and Ollama:
-  - [ ] Nearest first, distance ≤ 0.5, at most 3, no deleted cards.
-  - [ ] Another user's cards are never returned.
-  - [ ] No `X-Profile` → 401, and an empty question → 400.
-  - [ ] The SSE order is `cards`, `token`…, `done`, or `error` when Ollama fails.
-- [ ] CollectionsService saves a card with Ollama stopped, with no delay and no error in the log.
-- [ ] No reference to `Embedding`, `card_embeddings` or `Pgvector` is left in `CollectionsDB/`.
-- [ ] `scripts/check-breaking.sh feat/search-service` passes.
+- [x] The moved unit tests pass in `SearchService/tests`.
+- [x] Integration tests through the real `Program.cs`, with a fake embedder and Ollama:
+  - [x] Nearest first, distance ≤ 0.5, at most 3, no deleted cards.
+  - [x] Another user's cards are never returned.
+  - [x] No `X-Profile` → 401, and an empty question → 400.
+  - [x] The SSE order is `cards`, `token`…, `done`, or `error` when Ollama fails.
+- [x] CollectionsService saves a card with Ollama stopped, with no delay and no error in the log.
+- [x] No reference to `Embedding`, `card_embeddings` or `Pgvector` is left in `CollectionsDB/`.
+- [x] `scripts/check-breaking.sh feat/search-service` passes.
 - [ ] `aspire run`, on web and mobile:
   - [ ] A new card can be found from the chat shortly after it is saved.
   - [ ] Its edited text is found, and after a delete the card is not.

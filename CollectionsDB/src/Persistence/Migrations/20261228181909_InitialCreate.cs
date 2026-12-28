@@ -2,7 +2,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using Pgvector;
 
 #nullable disable
 
@@ -16,9 +15,6 @@ namespace CollectionsDB.Persistence.Migrations
         {
             migrationBuilder.EnsureSchema(
                 name: "collections");
-
-            migrationBuilder.AlterDatabase()
-                .Annotation("Npgsql:PostgresExtension:vector", ",,");
 
             migrationBuilder.CreateTable(
                 name: "collections",
@@ -92,33 +88,6 @@ namespace CollectionsDB.Persistence.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
-            migrationBuilder.CreateTable(
-                name: "card_embeddings",
-                schema: "collections",
-                columns: table => new
-                {
-                    CardId = table.Column<string>(type: "text", nullable: false),
-                    Embedding = table.Column<Vector>(type: "vector(768)", nullable: false),
-                    UserId = table.Column<string>(type: "text", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_card_embeddings", x => x.CardId);
-                    table.ForeignKey(
-                        name: "FK_card_embeddings_cards_CardId",
-                        column: x => x.CardId,
-                        principalSchema: "collections",
-                        principalTable: "cards",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_card_embeddings_UserId",
-                schema: "collections",
-                table: "card_embeddings",
-                column: "UserId");
-
             migrationBuilder.CreateIndex(
                 name: "IX_cards_CollectionId_Rank",
                 schema: "collections",
@@ -162,15 +131,11 @@ namespace CollectionsDB.Persistence.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "card_embeddings",
+                name: "cards",
                 schema: "collections");
 
             migrationBuilder.DropTable(
                 name: "tombstones",
-                schema: "collections");
-
-            migrationBuilder.DropTable(
-                name: "cards",
                 schema: "collections");
 
             migrationBuilder.DropTable(

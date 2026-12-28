@@ -3,11 +3,11 @@ using OllamaSharp;
 using OllamaSharp.Models;
 using OllamaSharp.Models.Chat;
 
-namespace CollectionsDB.Services.Llm;
+namespace SaveApp.Llm;
 
 /// <summary>
 /// The Ollama server and model one LLM service talks to. Each service binds its own copy
-/// (<c>Answer:Ollama</c>, <c>Suggest:Ollama</c>), so each can run against a different server.
+/// (<c>Answer:Ollama</c> in SearchService, <c>Suggest:Ollama</c> in CollectionsService), so each can run against a different server.
 /// Services that share one Ollama server must use the same <see cref="Model"/>, <see cref="ContextTokens"/>
 /// and <see cref="KeepAlive"/>: Ollama reloads the model (~30 s on a CPU-only host) whenever they differ.
 /// </summary>

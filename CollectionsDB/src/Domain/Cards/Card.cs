@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using SaveApp.Contracts;
 
 namespace CollectionsDB.Domain.Cards;
@@ -45,35 +44,6 @@ public class Card
 
     // Last write, set by the same Postgres trigger as Version (so moves and ExecuteUpdate count). Read-only for the app.
     public DateTimeOffset UpdatedAt { get; set; }
-
-    // Input only: the controller sets it, the service saves it into
-    // card_embeddings. Not a column on cards and never sent to the client.
-    [JsonIgnore]
-    public List<float>? Embedding { get; set; }
-
-    // The card's text, used for its embedding and the RAG answer prompt. Excludes Id so the random
-    // Guid doesn't pollute the vector. A media value holds base64 data URLs, so an IMAGE is only its key
-    // and an AUDIO card is its key plus its artist and album ("Song · Artist · Album"), never src or cover.
-    public string ToText() => CardType switch
-    {
-        CardType.IMAGE => Key,
-        CardType.AUDIO => AudioText(),
-        _ => $"{Key}: {Value}",
-    };
-
-    private string AudioText()
-    {
-        var audio = ReadAudio();
-        return string.Join(" · ", new[] { Key, audio?.Artist, audio?.Album }.Where(s => !string.IsNullOrWhiteSpace(s)));
-    }
-
-    // A malformed or non-object value counts as no tags.
-    private AudioCardValue? ReadAudio()
-    {
-        if (Value is not { ValueKind: JsonValueKind.Object } value) return null;
-        try { return value.Deserialize<AudioCardValue>(); }
-        catch (JsonException) { return null; }
-    }
 
     public override string ToString() => $"Card(Id={Id}, Key={Key}, Value={Value})";
 }

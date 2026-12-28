@@ -22,11 +22,10 @@ public class ApiTests(PostgresFixture fixture)
     [Theory]
     [InlineData("GET", "api/Sync/changes?since=0")]
     [InlineData("GET", "api/Collections/00000000-0000-0000-0000-000000000000")]
-    [InlineData("POST", "api/RAG/search")]
+    [InlineData("DELETE", "api/Collections/00000000-0000-0000-0000-000000000000")]
     public async Task ARequestWithoutAUser_Is401(string method, string url)
     {
         var request = new HttpRequestMessage(new HttpMethod(method), url);
-        if (method == "POST") request.Content = JsonContent.Create("my dog");
 
         var response = await fixture.Api.CreateClient().SendAsync(request);
 
@@ -186,32 +185,5 @@ public class ApiTests(PostgresFixture fixture)
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"api/Collections/{InboxId.For(user)}")).StatusCode);
-    }
-
-    [Fact]
-    public async Task RagSearch_StreamsTheMatchingCardsThenTheAnswer()
-    {
-        var client = Client(Data.NewUser());
-        var collectionId = await CreateCollectionAsync(client);
-        var dog = Card("Dog", "Rex");
-        await CreateCardAsync(client, collectionId, dog);                 // embedded by the fake embedder on create
-        await CreateCardAsync(client, collectionId, Card("Car", "Blue"));
-
-        var response = await client.PostAsJsonAsync("api/RAG/search", "my dog Rex"); // close to "Dog: Rex", far from "Car: Blue"
-
-        Assert.Equal("text/event-stream", response.Content.Headers.ContentType?.MediaType);
-        var events = (await response.Content.ReadAsStringAsync())
-            .Split("\n\n", StringSplitOptions.RemoveEmptyEntries)
-            .Select(block => block.Split('\n'))
-            .Select(lines => (Event: lines[0]["event: ".Length..], Data: lines[1]["data: ".Length..]))
-            .ToList();
-
-        Assert.Equal("cards", events[0].Event);
-        var cards = JsonSerializer.Deserialize<List<CardResponse>>(events[0].Data, Json)!;
-        Assert.Equal([dog.Id], cards.Select(c => c.Id));
-        Assert.Equal(collectionId, cards[0].CollectionId);
-        Assert.Equal(string.Concat(ApiFactory.AnswerTokens),
-            string.Concat(events.Where(e => e.Event == "token").Select(e => JsonSerializer.Deserialize<string>(e.Data))));
-        Assert.Equal("done", events[^1].Event);
     }
 }

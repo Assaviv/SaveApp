@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
-  <!-- SearchService: keeps a search index (card + vector) in its own schema, fed only by CollectionsService's Kafka events. -->
+  <!-- SearchService: keeps a search index (card + vector) in its own schema, fed only by CollectionsService's Kafka events,
+       and answers api/RAG from it. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -24,8 +25,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\SaveApp.ServiceDefaults\SaveApp.ServiceDefaults.csproj" />
-    <!-- IUserContext: the consumer sets the event's user, and the query filter scopes every read to it. -->
+    <!-- The user of a request (X-Profile) or an event (set by the consumer); the query filter scopes every read to it. -->
     <ProjectReference Include="..\..\SaveApp.Users\src\SaveApp.Users.csproj" />
+    <!-- Ollama options and helpers, shared with CollectionsService's suggestions. -->
+    <ProjectReference Include="..\..\SaveApp.Llm\src\SaveApp.Llm.csproj" />
     <!-- Wire models, generated from contracts/. -->
     <ProjectReference Include="..\..\contracts\dotnet\SaveApp.Contracts.csproj" />
   </ItemGroup>
