@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -10,6 +11,9 @@ public static class EventJson
 {
     public static void Configure(JsonSerializerOptions options)
     {
+        // The default encoder writes ' < and every non-ASCII letter as 6 bytes, tripling Hebrew text. Its escaping is
+        // for JSON inside HTML; this JSON only goes to Postgres and Kafka.
+        options.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
         options.Converters.Add(new JsonStringEnumConverter()); // enums travel by name, like the API
         options.TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { OmitUnsetFields } };
     }

@@ -15,7 +15,7 @@ The Kafka event shape is defined once, in `contracts/`, like every other wire sh
      - `collection`: `$ref: './collection.yaml#/components/schemas/CollectionMetadataResponse'`, set for `COLLECTION_CREATED` / `COLLECTION_UPDATED`.
      - `card`: `$ref: './card.yaml#/components/schemas/CardResponse'`, set for `CARD_CREATED` / `CARD_UPDATED` / `CARD_MOVED`. It carries the **full** card after the change, with its current `collectionId`.
      - `deleted`: `$ref: './sync.yaml#/components/schemas/DeletedResponse'`, set for the two `*_DELETED` types.
-     - `valueOmitted`: boolean, optional. True when the entity is incomplete: base64 `data:` URLs were removed (IMAGE value, AUDIO `src` / `cover`), a card value over 512 KB of JSON is `null`, or a text field over 16K characters was cut (01's size guard). Fetch the entity from the API.
+     - `valueOmitted`: boolean, optional. True when base64 `data:` URLs were removed (IMAGE value, AUDIO `src` / `cover`). Text is never shortened or dropped (a search service will be fed from these events). Fetch the media from the API.
    - Optional fields are left out when unset, never sent as `null`.
    - The `CollectionsEvent` description documents the guarantees and the **consumer rules**:
      - Topic `collections.events.v1`, key = `userId`.

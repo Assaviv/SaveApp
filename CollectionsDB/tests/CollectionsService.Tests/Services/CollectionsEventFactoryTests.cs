@@ -7,7 +7,7 @@ using SaveApp.Contracts;
 
 namespace CollectionsService.Tests.Services;
 
-/// <summary>The size guard: Kafka must never be handed an event it would refuse (CAP would retry it for nothing).</summary>
+/// <summary>Media is stripped, text never is, and Kafka is never handed an event it would refuse.</summary>
 public class CollectionsEventFactoryTests
 {
     private static Card Card(CardType type, object value, string key = "Key") => new()
@@ -76,46 +76,49 @@ public class CollectionsEventFactoryTests
     }
 
     [Fact]
-    public void AValueOverTheLimit_IsDropped()
+    public void LongText_IsKeptWhole()
     {
-        var e = CollectionsEventFactory.ForCard(CollectionsEventType.CARD_UPDATED,
-            Card(CardType.STORY, new string('x', CollectionsEventFactory.MaxValueBytes + 1)), "u1");
+        var text = new string('ש', 2_000_000);
+        var collection = new Collection { Id = "col-1", Title = text, Description = text, Emoji = "🐶" };
 
-        Assert.Null(e.Card!.Value);
-        Assert.True(e.ValueOmitted);
+        var story = CollectionsEventFactory.ForCard(CollectionsEventType.CARD_UPDATED, Card(CardType.STORY, text, text), "u1");
+        var audio = CollectionsEventFactory.ForCard(CollectionsEventType.CARD_UPDATED,
+            Card(CardType.AUDIO, new { src = "data:audio/mpeg;base64,AAAA", artist = text }), "u1");
+        var metadata = CollectionsEventFactory.ForCollection(CollectionsEventType.COLLECTION_UPDATED, collection, "u1");
+
+        Assert.Equal(text, story.Card!.Key);
+        Assert.Equal(text, story.Card.Value!.ToString());
+        Assert.Null(story.ValueOmitted);
+        Assert.Equal(text, ((JsonElement)audio.Card!.Value!).GetProperty("artist").GetString());
+        Assert.Equal(text, metadata.Collection!.Title);
+        Assert.Equal(text, metadata.Collection.Description);
+        Assert.Null(metadata.ValueOmitted);
     }
 
     [Theory]
-    [InlineData("'")]   // 1 byte, but \u0027 (6 bytes) in the event
+    [InlineData("ש")]    // as is, not \u05E9
+    [InlineData("'")]
     [InlineData("<")]
-    [InlineData("ש")]
-    public void AValueIsMeasuredAsEscapedJson(string character)
+    [InlineData("\"")]
+    [InlineData("\n")]
+    [InlineData("\u2028")]
+    [InlineData("😀")]   // the worst: 4 bytes become 12
+    public void TheLargestTextTheApiAccepts_FitsInAnEvent(string character)
     {
-        var fits = (CollectionsEventFactory.MaxValueBytes - 2) / 6;      // 2 = the quotes
+        const int apiBodyLimit = 30_000_000;                             // Kestrel's MaxRequestBodySize default
+        const int repeat = 1000;
+        var text = string.Concat(Enumerable.Repeat(character, repeat));
+        var card = Card(CardType.STORY, "");
+        var empty = Bytes(card);
+        card.Value = JsonSerializer.SerializeToElement(text);
 
-        var kept = CollectionsEventFactory.ForCard(CollectionsEventType.CARD_UPDATED, Card(CardType.STORY, string.Concat(Enumerable.Repeat(character, fits))), "u1");
-        var dropped = CollectionsEventFactory.ForCard(CollectionsEventType.CARD_UPDATED, Card(CardType.STORY, string.Concat(Enumerable.Repeat(character, fits + 1))), "u1");
+        var perCharacter = (Bytes(card) - empty) / repeat;
+        var inRequest = character is "\"" or "\n" ? 2 : System.Text.Encoding.UTF8.GetByteCount(character);
 
-        Assert.NotNull(kept.Card!.Value);
-        Assert.Null(dropped.Card!.Value);
-        Assert.True(dropped.ValueOmitted);
-    }
+        Assert.InRange((long)apiBodyLimit / inRequest * perCharacter, 0, new EventsOptions().MaxMessageBytes - 1_000_000);
 
-    [Fact]
-    public void TheLargestEvents_StayUnderKafkasLimit()
-    {
-        const int producerLimit = 1_000_000;                             // librdkafka's message.max.bytes
-        var text = new string('<', 200_000);
-        var card = Card(CardType.STORY, new string('<', (CollectionsEventFactory.MaxValueBytes - 2) / 6), text);
-        card.Rank = text;
-        var collection = new Collection { Id = "col-1", Title = text, Description = text, Emoji = text };
-
-        var cardEvent = CollectionsEventFactory.ForCard(CollectionsEventType.CARD_CREATED, card, "u1");
-        var collectionEvent = CollectionsEventFactory.ForCollection(CollectionsEventType.COLLECTION_CREATED, collection, "u1");
-
-        Assert.NotNull(cardEvent.Card!.Value);
-        Assert.InRange(Json(cardEvent).Length, 0, producerLimit - 10_000);   // room for CAP's headers
-        Assert.InRange(Json(collectionEvent).Length, 0, producerLimit - 10_000);
+        static int Bytes(Card c) => System.Text.Encoding.UTF8.GetByteCount(
+            Json(CollectionsEventFactory.ForCard(CollectionsEventType.CARD_CREATED, c, "u1")));
     }
 
     [Fact]
@@ -131,17 +134,6 @@ public class CollectionsEventFactoryTests
         Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("card").GetProperty("value").ValueKind);
         Assert.False(plain.RootElement.TryGetProperty("valueOmitted", out _));
         Assert.Equal("CARD_CREATED", json.RootElement.GetProperty("type").GetString());
-    }
-
-    [Fact]
-    public void ALongKey_IsCut_WithoutSplittingASurrogatePair()
-    {
-        var key = new string('a', CollectionsEventFactory.MaxTextChars - 1) + "😀" + "tail";
-
-        var e = CollectionsEventFactory.ForCard(CollectionsEventType.CARD_CREATED, Card(CardType.KEY_VALUE, "v", key), "u1");
-
-        Assert.Equal(CollectionsEventFactory.MaxTextChars - 1, e.Card!.Key.Length);
-        Assert.True(e.ValueOmitted);
     }
 
     [Fact]

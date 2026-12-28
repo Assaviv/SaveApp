@@ -24,7 +24,7 @@ public sealed class KafkaFixture : IAsyncLifetime
 public class KafkaTests(PostgresFixture postgres, KafkaFixture kafka) : IClassFixture<KafkaFixture>
 {
     [Fact]
-    public async Task TheLargestCard_ReachesKafka_KeyedByTheUser_WithoutNullEventFields()
+    public async Task LongText_ReachesKafkaWhole_KeyedByTheUser_WithoutNullEventFields()
     {
         var topic = $"events-{Guid.NewGuid()}";
         await using var api = new ApiFactory(postgres.ServiceConnectionString, kafka.Servers, topic);
@@ -34,24 +34,30 @@ public class KafkaTests(PostgresFixture postgres, KafkaFixture kafka) : IClassFi
         (await client.PostAsJsonAsync("api/Collections",
             new CreateCollectionRequest { Id = collectionId, Title = "Pets", Description = "", Emoji = "🐶" }, ApiFactory.Json)).EnsureSuccessStatusCode();
 
-        // Every character takes 6 bytes in the event. The first value just fits, the second one is dropped.
-        foreach (var length in new[] { 87_000, 262_000 })
+        // Random letters, so lz4 can't squeeze the events under a smaller limit. The last one is close to the API's 30 MB body limit.
+        var random = new Random(1);
+        string Hebrew(int length) => string.Create(length, random, (span, r) => { foreach (ref var c in span) c = (char)r.Next('א', 'ת' + 1); });
+        var texts = new[] { Hebrew(300_000), Hebrew(14_000_000) };
+        var key = Hebrew(100_000);
+        foreach (var text in texts)
         {
             (await client.PostAsJsonAsync($"api/Collections/{collectionId}/Cards", new CardRequest
             {
-                Id = Data.NewId(), CardType = CardType.STORY, Key = new string('<', 100_000), Value = new string('\'', length), Rank = new string('<', 100_000)
+                Id = Data.NewId(), CardType = CardType.STORY, Key = key, Value = text, Rank = "a0"
             }, ApiFactory.Json)).EnsureSuccessStatusCode();
         }
 
         var events = Consume(topic, 3);
         Assert.All(events, e => Assert.Equal(user, e.Key));
         Assert.All(events, e => Assert.DoesNotContain(e.Event.EnumerateObject(), p => p.Value.ValueKind == JsonValueKind.Null));
-        var values = events.Where(e => e.Event.TryGetProperty("card", out _)).Select(e => e.Event.GetProperty("card").GetProperty("value"));
-        Assert.Equal([87_000, 0], values.Select(v => v.ValueKind == JsonValueKind.Null ? 0 : v.GetString()!.Length).OrderDescending());
+        var cards = events.Where(e => e.Event.TryGetProperty("card", out _)).Select(e => e.Event.GetProperty("card")).ToList();
+        Assert.All(cards, c => Assert.True(key == c.GetProperty("key").GetString()));
+        Assert.True(texts.ToHashSet().SetEquals(cards.Select(c => c.GetProperty("value").GetString()!)));   // not Equal: it would print 14 MB
+        Assert.All(events, e => Assert.False(e.Event.TryGetProperty("valueOmitted", out _)));
     }
 
     [Fact]
-    public async Task ATopicTheBrokerMadeWithOnePartition_GrowsToThree()
+    public async Task ATopicTheBrokerMade_GetsThreePartitions_AndTheSizeLimit()
     {
         var topic = $"events-{Guid.NewGuid()}";
         using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = kafka.Servers }).Build();
@@ -63,6 +69,11 @@ public class KafkaTests(PostgresFixture postgres, KafkaFixture kafka) : IClassFi
         int Partitions() => admin.GetMetadata(topic, TimeSpan.FromSeconds(5)).Topics.Single().Partitions.Count;
         for (var i = 0; i < 60 && Partitions() < 3; i++) await Task.Delay(500);
         Assert.Equal(3, Partitions());
+
+        async Task<string> SizeLimit() => (await admin.DescribeConfigsAsync([new ConfigResource { Type = ResourceType.Topic, Name = topic }]))
+            .Single().Entries["max.message.bytes"].Value;
+        for (var i = 0; i < 60 && await SizeLimit() != "100000000"; i++) await Task.Delay(500);
+        Assert.Equal("100000000", await SizeLimit());
     }
 
     [Fact]
