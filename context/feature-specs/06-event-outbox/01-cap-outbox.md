@@ -59,7 +59,7 @@ The decision and its trade-offs are in [PROBLEMS.md](PROBLEMS.md). The CAP behav
      - IMAGE: a `data:` value becomes `null`. AUDIO: `src` / `cover` are removed when they are `data:` URLs. Then `valueOmitted = true`.
      - Every text field is sent whole. The API limits text to 150,000 characters per card (key + value, media not counted) or collection (400), at worst 900 KB of JSON, so an event fits Kafka's default 1 MB (unit-tested per character). The composer, card editing and the Android share check the limit first, since a refused change blocks the outbox.
      - `EventJson` uses the relaxed JSON encoder: Hebrew stays 2 bytes a letter instead of 6.
-     - `rank` (an order key, not text) is cut to 1,000 chars, and the API refuses a new id over 100 characters (400).
+     - `rank` (an order key, not text) is cut to 1,000 chars, and the API refuses an id over 36 characters (400).
 6. **`Services/Events/EventPublisher.cs`.** A small class injected into the repository, so the repository doesn't grow helpers.
    - `PublishAsync(CollectionsEvent e)` calls `ICapPublisher.PublishAsync(topic, e, headers)`, with `KafkaHeaders.KafkaKey` (`cap-kafka-key`) = `e.UserId`.
    - `BeginAsync()` returns `db.Database.BeginTransactionAsync(capPublisher, autoCommit: false)`. It must not be `async`: CAP keeps the transaction in an `AsyncLocal`, which an async wrapper loses, and events would then be stored outside the transaction.

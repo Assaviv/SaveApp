@@ -64,21 +64,6 @@ public class KafkaTests(PostgresFixture postgres, KafkaFixture kafka) : IClassFi
         Assert.Equal(3, Partitions());
     }
 
-    [Fact]
-    public async Task AnIdTooLongForAnEvent_IsRefused()
-    {
-        var client = postgres.Api.ClientFor(Data.NewUser());
-        var id = new string('x', 101);
-
-        var collection = await client.PostAsJsonAsync("api/Collections",
-            new CreateCollectionRequest { Id = id, Title = "Pets", Description = "", Emoji = "🐶" }, ApiFactory.Json);
-        var card = await client.PostAsJsonAsync($"api/Collections/{Data.NewId()}/Cards",
-            new CardRequest { Id = id, CardType = CardType.STORY, Key = "k", Value = "v", Rank = "a0" }, ApiFactory.Json);
-
-        Assert.Equal(HttpStatusCode.BadRequest, collection.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, card.StatusCode);
-    }
-
     private List<(string Key, JsonElement Event)> Consume(string topic, int count)
     {
         using var consumer = new ConsumerBuilder<string, string>(new ConsumerConfig

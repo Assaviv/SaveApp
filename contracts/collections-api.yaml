@@ -42,7 +42,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CollectionResponse'
         '400':
-          description: The id is longer than 100 characters, or the text is longer than 150,000.
+          description: The id is not 36 characters, or the text is longer than 150,000.
 
   /api/Collections/{id}:
     parameters:
@@ -108,7 +108,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CardResponse'
         '400':
-          description: The id is longer than 100 characters, or the text is longer than 150,000.
+          description: The id is longer than 36 characters, or the text is longer than 150,000.
     put:
       tags: [Collections]
       operationId: updateCard

@@ -1,7 +1,6 @@
 using SaveApp.Contracts;
 using CollectionsDB.Api.Mapping;
 using CollectionsDB.Application.Collections;
-using CollectionsDB.Domain.Cards;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CollectionsDB.Controllers;
@@ -10,11 +9,6 @@ namespace CollectionsDB.Controllers;
 [Route("api/[controller]")]
 public class CollectionsController : ControllerBase
 {
-    // Clients send GUIDs (36). An event carries the id whole, so a huge one would make an event Kafka refuses.
-    private const int MaxIdLength = 100;
-
-    private static readonly string TextTooLong = $"The text is too long: at most {CardText.MaxLength} characters";
-
     private readonly ICollectionsService _collectionsService;
 
     public CollectionsController(ICollectionsService collectionsService)
@@ -39,15 +33,7 @@ public class CollectionsController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Post(CreateCollectionRequest request)
     {
-        if (request.Id.Length > MaxIdLength)
-        {
-            return BadRequest("The collection id is too long");
-        }
-
-        if (IsTooLong(request.Title, request.Description, request.Emoji))
-        {
-            return BadRequest(TextTooLong);
-        }
+        if (RequestLimits.Error(request) is { } error) return BadRequest(error);
 
         var newCollection = request.ToDomain();
 
@@ -59,10 +45,7 @@ public class CollectionsController : ControllerBase
     [HttpPut("{id:length(36)}")]
     public async Task<IActionResult> Update(string id, UpdateCollectionRequest request)
     {
-        if (IsTooLong(request.Title, request.Description, request.Emoji))
-        {
-            return BadRequest(TextTooLong);
-        }
+        if (RequestLimits.Error(request) is { } error) return BadRequest(error);
 
         return await _collectionsService.UpdateCollectionAsync(id, request.Title, request.Description, request.Emoji)
             ? NoContent()
@@ -94,16 +77,8 @@ public class CollectionsController : ControllerBase
             return BadRequest("The card was not inserted, card is null");
         }
 
-        if (request.Id?.Length > MaxIdLength)
-        {
-            return BadRequest("The card id is too long");
-        }
-
         var newCard = request.ToDomain();
-        if (CardText.Length(newCard) > CardText.MaxLength)
-        {
-            return BadRequest(TextTooLong);
-        }
+        if (RequestLimits.Error(newCard) is { } error) return BadRequest(error);
 
         await _collectionsService.CreateCardAsync(id, newCard);
 
@@ -129,14 +104,8 @@ public class CollectionsController : ControllerBase
     public async Task<IActionResult> UpdateCardInCollection([FromRoute] string id, [FromBody] CardRequest request)
     {
         var card = request.ToDomain();
-        if (CardText.Length(card) > CardText.MaxLength)
-        {
-            return BadRequest(TextTooLong);
-        }
+        if (RequestLimits.Error(card) is { } error) return BadRequest(error);
 
         return await _collectionsService.UpdateCardAsync(id, card) ? Ok() : NotFound();
     }
-
-    // Collections share the cards' limit: the clients cap titles and descriptions far below it.
-    private static bool IsTooLong(params string?[] texts) => texts.Sum(t => (long)(t?.Length ?? 0)) > CardText.MaxLength;
 }
