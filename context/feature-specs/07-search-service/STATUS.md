@@ -3,7 +3,7 @@
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
 | 01 | [Search index fed from Kafka](01-search-index.md) | SearchService (new) + AppHost + CI | – | 🟨 In review | [#94](https://github.com/Assaviv/SaveApp/pull/94) |
-| 02 | [Move search and answers](02-move-search.md) | SearchService + CollectionsService + Gateway + Contract + `SaveApp.Llm` (new) | 01, 03 | ⬜ Not started | |
+| 02 | [Move search and answers](02-move-search.md) | SearchService + CollectionsService + Gateway + Contract + `SaveApp.Llm` (new) | 01, 03 | 🟨 In review | [#96](https://github.com/Assaviv/SaveApp/pull/96) |
 | 03 | [Source thumbnails from the local store](03-local-thumbnails.md) | Client (`libs/data-access`, `libs/feature-chat`) | – | 🟨 In review | [#95](https://github.com/Assaviv/SaveApp/pull/95) |
 
 Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred

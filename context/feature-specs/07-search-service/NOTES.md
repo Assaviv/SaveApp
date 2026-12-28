@@ -4,7 +4,7 @@ Collected while building 01, 02 and 03 (2026-12-28).
 
 ## Before you run it
 - **With `IsPersistent` on, reset the Postgres and Kafka volumes together.** The `search_service` role and the new `InitialCreate` need a fresh database, and old events replayed into a new database would make deleted cards searchable.
-- Merge order: #94 (01) and #95 (03) in any order, then 02. The 02 branch contains both.
+- Merge order: #94 (01) and #95 (03) in any order, then #96 (02). The 02 branch contains both.
 
 ## Behavior worth knowing
 - **Search is eventually consistent.** With real Ollama models on the dev laptop, three new cards were searchable about 1.3 seconds after saving.
