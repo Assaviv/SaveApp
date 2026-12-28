@@ -50,15 +50,19 @@ flowchart LR
     GW -->|"X-Profile (/api/Analytics)"| AS["AnalyticsService<br/>automatic insights"]
     CS --> PG[("PostgreSQL + pgvector")]
     AS -->|"read views only"| PG
+    CS -->|change events| KF[(Kafka)] --> SS["SearchService<br/>search index"]
+    SS --> PG
+    SS --> OL
     CS --> OL["Ollama<br/>embeddings + LLM"]
-    AH["SaveApp.AppHost<br/>.NET Aspire"] -. orchestrates .-> UI & GW & CS & AS & KC & PG & OL
+    AH["SaveApp.AppHost<br/>.NET Aspire"] -. orchestrates .-> UI & GW & CS & AS & SS & KC & PG & OL & KF
 ```
 
 1. The **Angular app** (web or Android) signs in with **Keycloak** and calls the API with a bearer token.
 2. The **gateway** validates the JWT, replaces any client-sent identity with a trusted `X-Profile` header, and proxies `/api/**`.
 3. **CollectionsService** stores collections and cards in Postgres, embeds each card with `nomic-embed-text`, and answers chat questions with a local Qwen model.
 4. **AnalyticsService** computes the Analytics panel's insights from CollectionsService's user-scoped read views (it can't read its tables).
-5. **.NET Aspire** starts the whole stack locally with one command and collects its telemetry.
+5. **SearchService** builds its own search index from CollectionsService's Kafka events. The chat will move to it next.
+6. **.NET Aspire** starts the whole stack locally with one command and collects its telemetry.
 
 <details>
 <summary>Generated service graph (Aspire)</summary>
@@ -74,8 +78,9 @@ flowchart LR
 | [SaveAppGateway](SaveAppGateway/README.md) | Spring Boot 4, Spring Cloud Gateway, Java 25 | JWT validation, identity forwarding, routing |
 | [CollectionsDB](CollectionsDB/README.md) | ASP.NET Core 10, EF Core, pgvector, OllamaSharp | REST API, sync endpoint, embeddings and RAG chat stream |
 | [AnalyticsService](AnalyticsService/README.md) | ASP.NET Core 10, Npgsql | Automatic insights (`GET api/Analytics/overview`) over CollectionsService's read views |
+| [SearchService](SearchService/README.md) | ASP.NET Core 10, EF Core, pgvector, CAP | Search index (card + vector) fed from Kafka; no API yet |
 | [contracts](contracts/README.md) | OpenAPI 3.1 | Source of truth for every wire shape; each stack generates its models from it |
-| [SaveApp.AppHost](SaveApp.AppHost/README.md) | .NET Aspire | Local orchestration: Postgres, Ollama, Keycloak, every service |
+| [SaveApp.AppHost](SaveApp.AppHost/README.md) | .NET Aspire | Local orchestration: Postgres, Kafka, Ollama, Keycloak, every service |
 | [SaveApp.Users](SaveApp.Users/README.md) | ASP.NET Core 10 | The request's user (`X-Profile`) for every .NET service; a missing user is a 401 |
 | [SaveApp.ServiceDefaults](SaveApp.ServiceDefaults/README.md) | OpenTelemetry .NET | Shared telemetry and health-check defaults |
 

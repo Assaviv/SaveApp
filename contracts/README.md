@@ -16,13 +16,15 @@ Each `schemas/*.yaml` is a complete OpenAPI document (empty `paths`), so a stack
 
 | Consumer | Tool | Output |
 |---|---|---|
-| CollectionsDB (C#) | Project `dotnet/SaveApp.Contracts.csproj` (namespace `SaveApp.Contracts`): `NSwag.MSBuild`, DTOs only, on `dotnet build`. Referenced by `CollectionsService.csproj`. | its `obj/` |
+| CollectionsDB, AnalyticsService, SearchService (C#) | Project `dotnet/SaveApp.Contracts.csproj` (namespace `SaveApp.Contracts`): `NSwag.MSBuild`, DTOs only, on `dotnet build`. Referenced by every .NET service. | its `obj/` |
 | SaveAppGateway (Java) | Gradle project `java/` (`com.aviv.saveapp:contracts`): `org.openapi.generator` (`spring`, models only) before `compileJava`. The gateway pulls it in with `includeBuild('../contracts/java')`. | its `build/` |
 | SaveApp-UI (TS) | Nx lib `libs/shared/contracts` (`@save-app/contracts`): `openapi-typescript --enum --root-types` (`npm run gen:api`), run by `postinstall` and before every Nx build, test, lint and serve | `libs/shared/contracts/src/api.generated.ts` (git-ignored) |
 
 ## Events
 
 `CollectionsEvent` (`schemas/events.yaml`) is one change to a user's cards or collections, published on Kafka topic `collections.events.v1` with key = `userId`. It carries the full `CardResponse` / `CollectionMetadataResponse` after the change, or a `DeletedResponse`. `valueOmitted` says the entity is incomplete: base64 media was removed (fetch it from the API). **Text is never shortened**: the API accepts at most 150,000 characters per card or collection, which always fits Kafka's default 1 MB.
+
+The first consumer is [SearchService](../SearchService/README.md). Messages carry CAP's headers (`cap-msg-id`, `cap-msg-name`, …): a consumer built with CAP needs them, any other can ignore them.
 
 - Delivery is **at-least-once**: an event can arrive twice.
 - Events are **not ordered**, not even per user: they are sent in parallel, and a failed send is retried later, after newer events.

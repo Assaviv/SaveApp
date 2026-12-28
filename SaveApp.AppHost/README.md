@@ -21,6 +21,7 @@ flowchart LR
     subgraph Processes
         CS["collections-service<br/>(CollectionsDB project)"]
         AS["analytics-service :5057<br/>(AnalyticsService project)"]
+        SS["search-service :5058<br/>(SearchService project)"]
         GW["gateway :8000<br/>./gradlew bootRun"]
         UI["SaveAppUI / save-app-web :4200<br/>nx serve -c aspire"]
     end
@@ -31,6 +32,9 @@ flowchart LR
     CS -->|"Embedding__* / Answer__Ollama__* / Suggest__Ollama__*"| OL
     CS -->|"ConnectionStrings__kafka<br/>(CAP event outbox)"| KF
     AS -->|"AnalyticsDB__ConnectionString<br/>(role analytics_service, read views only)"| PG
+    KF -->|"ConnectionStrings__kafka<br/>(CAP consumer)"| SS
+    SS -->|"SearchDB__ConnectionString<br/>(role search_service, own schema)"| PG
+    SS -->|"Embedding__*"| OL
     GW -->|"COLLECTIONS_DB_URL"| CS
     GW -->|"ANALYTICS_SERVICE_URL"| AS
     GW -->|"KEYCLOAK_ISSUER_URI / JWK_SET_URI"| KC
@@ -38,7 +42,7 @@ flowchart LR
     UI -.->|login| KC
 ```
 
-Startup order: `collections-service` waits for the database and Kafka, `analytics-service` waits for `collections-service` (it creates the read views), and `gateway` waits for Keycloak.
+Startup order: `collections-service` waits for the database and Kafka, `analytics-service` waits for `collections-service` (it creates the read views), `search-service` waits for the database, Kafka, the embedding model and `collections-service` (it creates the events topic), and `gateway` waits for Keycloak.
 
 ### Postgres (shared by all services)
 
@@ -50,6 +54,7 @@ One Postgres instance for every backend service. Each service logs in as its own
 | role `collections_service` (LOGIN) | Owns the schema `collections` (tables, EF history, triggers). Password: the `collections-service-password` parameter (generated, saved in user secrets). The service gets a connection string with this role, not the superuser. |
 | schema `collections_read`, role `shared_reader` (NOLOGIN) | CollectionsService's read views (owned by `collections_service`). Default privileges give `shared_reader` `SELECT` on every view created there; it has no access to `collections`. |
 | role `analytics_service` (LOGIN, in `shared_reader`), schema `analytics` | `20-analytics.sh`. AnalyticsService reads through the views only; `analytics` is its own (empty) schema. Password: the `analytics-service-password` parameter. |
+| role `search_service` (LOGIN, not in `shared_reader`), schema `search` | `30-search.sh`. SearchService's index and CAP tables. It reads no other schema: its data comes from Kafka. Password: the `search-service-password` parameter. |
 
 A new service adds its own init file with its schema and role. With `IsPersistent: true` the volume keeps the old state, so after changing the script (or on a volume from before it) run `docker volume rm collections-pgdata` once.
 
@@ -59,7 +64,7 @@ The server is a CPU-only laptop, so `ollama` runs with `OLLAMA_KEEP_ALIVE=-1` (n
 
 ### Kafka
 
-`kafka` (with `kafka-ui`) carries CollectionsService's change events (topic `collections.events.v1`, see [CollectionsDB → Events](../CollectionsDB/README.md#events)). `KAFKA_HEAP_OPTS=-Xmx512m -Xms256m` caps its heap, since the laptop also keeps two Ollama models loaded. With `IsPersistent` it gets a data volume, so unsent and sent events survive a restart. `collections-service` gets `ConnectionStrings__kafka` from `WithReference(kafka)`.
+`kafka` (with `kafka-ui`) carries CollectionsService's change events (topic `collections.events.v1`, see [CollectionsDB → Events](../CollectionsDB/README.md#events)). `KAFKA_HEAP_OPTS=-Xmx512m -Xms256m` caps its heap, since the laptop also keeps two Ollama models loaded. With `IsPersistent` it gets a data volume, so unsent and sent events survive a restart. `collections-service` (producer) and `search-service` (consumer) get `ConnectionStrings__kafka` from `WithReference(kafka)`. Reset the Postgres and Kafka volumes together: SearchService would replay old events into a new database.
 
 ### Telemetry
 
@@ -67,7 +72,7 @@ The Aspire dashboard receives traces, metrics and logs from the backend services
 
 | Resource | How |
 |---|---|
-| `collections-service`, `analytics-service` | [SaveApp.ServiceDefaults](../SaveApp.ServiceDefaults/README.md). collections-service adds the `CollectionsService.Events` meter (outbox metrics) and CAP's publish spans. |
+| `collections-service`, `analytics-service`, `search-service` | [SaveApp.ServiceDefaults](../SaveApp.ServiceDefaults/README.md). collections-service adds the `CollectionsService.Events` meter (outbox metrics) and CAP's publish spans; search-service adds the `SearchService.Events` meter and CAP's consume spans. |
 | `gateway` | OpenTelemetry Java agent, from `WithOtlpExporter()`. Java doesn't trust the dashboard's ASP.NET dev certificate, so `WithCertificateTrustConfiguration` passes Aspire's CA bundle as `OTEL_EXPORTER_OTLP_CERTIFICATE`. |
 | `keycloak` | Keycloak's built-in OpenTelemetry. `WithKeycloakTelemetry()` (`KeycloakTelemetryExtensions.cs`) maps the `OTEL_*` values onto `KC_TRACING_*` / `KC_TELEMETRY_*` (including the API-key header), enables the `opentelemetry-logs` and `opentelemetry-metrics` features, and sets `KC_TRUSTSTORE_PATHS` to Aspire's CA bundle. |
 

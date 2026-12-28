@@ -47,15 +47,15 @@ A new SearchService consumes `collections.events.v1` and keeps one row per card 
 - None. Feature 06 is on `main`.
 
 ## Check When Done
-- [ ] Unit tests: card text per type, and which event types are handled or skipped.
-- [ ] Integration tests on a real Postgres with the real init scripts, logged in as `search_service`:
-  - [ ] Create, update, move and delete give the expected row.
-  - [ ] The same event twice changes nothing.
-  - [ ] An older event after a newer one is ignored, and a late update after a delete does not bring the card back.
-  - [ ] A move does not call the embedder.
-  - [ ] With the embedder failing, the stored row is unchanged and a retry succeeds.
-  - [ ] Two users with the same card id don't affect each other.
-  - [ ] The purge removes only tombstones older than the limit.
-  - [ ] `search_service` can't read `collections.*` or `collections_read.*`.
-- [ ] One test with a real Kafka container and a message published by CollectionsService's CAP setup, so the two services agree on headers and JSON.
+- [x] Unit tests: card text per type, and which event types are handled or skipped.
+- [x] Integration tests on a real Postgres with the real init scripts, logged in as `search_service`:
+  - [x] Create, update, move and delete give the expected row.
+  - [x] The same event twice changes nothing.
+  - [x] An older event after a newer one is ignored, and a late update after a delete does not bring the card back.
+  - [x] A move does not call the embedder.
+  - [x] With the embedder failing, the stored row is unchanged and a retry succeeds.
+  - [x] Two users with the same card id don't affect each other.
+  - [x] The purge removes only tombstones older than the limit.
+  - [x] `search_service` can't read `collections.*` or `collections_read.*`.
+- [x] One test with a real Kafka container and a message published by CollectionsService's CAP setup, so the two services agree on headers and JSON.
 - [ ] `aspire run`: a card created in the app appears in `search.cards`, and the trace covers request → Kafka → embedding.
