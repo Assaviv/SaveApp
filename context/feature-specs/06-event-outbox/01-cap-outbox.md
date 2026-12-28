@@ -21,7 +21,7 @@ The decision and its trade-offs are in [PROBLEMS.md](PROBLEMS.md). The CAP behav
    | Option | Default | Why |
    |---|---|---|
    | `Topic` | `collections.events.v1` | |
-   | `Partitions` | 3 | |
+   | `Partitions` | 1 | Enough at this scale; can be raised later, never lowered |
    | `SendTimeoutSeconds` | 30 | librdkafka's `message.timeout.ms` (its default is 300 s). Tests use 1 |
    | `RetryIntervalSeconds` | 60 | CAP's `FailedRetryInterval` |
    | `RetryCount` | 1440 | About 1 day of retries at 60 s: the longest Kafka outage that heals itself (see "Retry policy") |
@@ -50,16 +50,16 @@ The decision and its trade-offs are in [PROBLEMS.md](PROBLEMS.md). The CAP behav
    - **CAP's table script starts with `CREATE SCHEMA IF NOT EXISTS`, which `collections_service` may not run** (Postgres checks the database's CREATE privilege before `IF NOT EXISTS`; found in the integration tests, the spike ran as superuser). `OwnedSchemaStorageInitializer` subclasses CAP's `PostgreSqlStorageInitializer`, drops that statement and replaces CAP's `IStorageInitializer`; the init script already made the schema.
    - Leave `UseStorageLock` off: there is one instance, and the duplicates it prevents are harmless to consumers (02).
    - Register CAP's tracing with `.AddCapInstrumentation()` on the OpenTelemetry tracer provider.
-   - **Topic:** a small hosted service creates `Events:Topic` with `Events:Partitions` partitions and replication factor 1, using the Confluent `AdminClient` (which comes with `DotNetCore.CAP.Kafka`), and ignores `TopicAlreadyExists`. It retries in the background while Kafka is down and never blocks startup. Don't rely on broker auto-create, which makes 1 partition.
+   - **Topic:** a small hosted service creates `Events:Topic` with `Events:Partitions` partitions and replication factor 1, using the Confluent `AdminClient` (which comes with `DotNetCore.CAP.Kafka`), and grows an existing topic to that count (so raising the setting later needs only a restart). It retries in the background while Kafka is down and never blocks startup. Don't rely on broker auto-create, which makes 1 partition.
 5. **`Services/Events/CollectionsEventFactory.cs`.** A pure static class, unit-tested. It builds the `CollectionsEvent` (generated type from 02):
    - For created, updated and moved events, from the saved domain `Card` / `Collection`. It reuses `CollectionMapper.ToResponse` / `ToMetadataResponse` (`Api/Mapping/CollectionMapper.cs`), so the event has exactly the API's shape.
    - For deletes, from the `Tombstone` row: a `DeletedResponse` with `kind` `CARD` / `COLLECTION` and the tombstone's version.
    - `eventId` = `Guid.NewGuid()`. `occurredAt` = the row's `UpdatedAt`, or the tombstone's `deleted_at`.
-   - **Size guard**, so no event is ever refused by Kafka (a refused message is retried for nothing, see "Retry policy"):
-     - IMAGE: a `data:` value becomes `null`. AUDIO: `src` / `cover` are removed when they are `data:` URLs.
-     - Any card value still over 256 KB becomes `null`.
-     - Any other string field is cut to 16K chars (at most 48 KB in UTF-8, within the contract's 64 KB), never splitting a surrogate pair.
-     - `valueOmitted = true` whenever the guard changed something.
+   - **Media is stripped, text never is** (a search service will be fed from these events):
+     - IMAGE: a `data:` value becomes `null`. AUDIO: `src` / `cover` are removed when they are `data:` URLs. Then `valueOmitted = true`.
+     - Every text field is sent whole. The API limits text to 150,000 characters per card (key + value, media not counted) or collection (400), at worst 900 KB of JSON, so an event fits Kafka's default 1 MB (unit-tested per character). The composer, card editing and the Android share check the limit first, since a refused change blocks the outbox.
+     - `EventJson` uses the relaxed JSON encoder: Hebrew stays 2 bytes a letter instead of 6.
+     - `rank` (an order key, not text) is cut to 1,000 chars, and the API refuses an id over 36 characters (400).
 6. **`Services/Events/EventPublisher.cs`.** A small class injected into the repository, so the repository doesn't grow helpers.
    - `PublishAsync(CollectionsEvent e)` calls `ICapPublisher.PublishAsync(topic, e, headers)`, with `KafkaHeaders.KafkaKey` (`cap-kafka-key`) = `e.UserId`.
    - `BeginAsync()` returns `db.Database.BeginTransactionAsync(capPublisher, autoCommit: false)`. It must not be `async`: CAP keeps the transaction in an `AsyncLocal`, which an async wrapper loses, and events would then be stored outside the transaction.
@@ -78,12 +78,12 @@ The decision and its trade-offs are in [PROBLEMS.md](PROBLEMS.md). The CAP behav
    Embeddings emit nothing. `TombstonePurgeService` emits nothing.
 8. **Observability** (`Services/Events/EventMetrics.cs`, meter `CollectionsService.Events`, registered with `AddMeter`; shown in the Aspire dashboard's Metrics tab). CAP has no failure metrics of its own (its EventCounter source only counts throughput), so:
    - **Counters from CAP's `DiagnosticListener`** (`CapDiagnosticListener`, one event per send attempt): `collections.events.sent`, `collections.events.send_errors` (tag `error` = the Kafka error code such as `Local_MsgTimedOut` / `MsgSizeTooLarge`, else the exception type), `collections.events.send_duration` (ms histogram).
-   - `collections.events.gave_up`: counter from `FailedThresholdCallback`, which also logs an error with the requeue SQL.
+   - `collections.events.gave_up`: counter from `FailedThresholdCallback`, which also logs an error with the requeue SQL. Each event counts once: CAP's overlapping retry passes can call it several times.
    - **Gauges read from `collections.published` every 10 s:** `collections.events.pending` (`Scheduled`, or `Failed` with `Retries < RetryCount`), `collections.events.failed` (`Failed` with `Retries >= RetryCount`: gave up, needs a requeue) and `collections.events.oldest_pending_age` (s, how far consumers lag). CAP marks a row `Failed` after **every** failed attempt (measured), so `StatusName = 'Failed'` alone would count events that are still retrying.
 
 ### Retry policy (why 1 day, and what is never retried)
 CAP retries **every** failed send the same way. Its source has no "don't retry" path: `KafkaOptions.RetriableErrorCodes` only applies to consuming. So:
-- **Failures that retrying can't fix are prevented before publishing.** The size guard (step 5) makes "message too large" impossible, and the event is our generated contract type, so it always serializes. If a bug still lets one through, it blocks no one. It retries quietly for a day, then turns `Failed`, logs an error and shows on the gauge.
+- **Failures that retrying can't fix are prevented before publishing.** Media is stripped and the text limit keeps every event under 1 MB (step 5), and the event is our generated contract type, so it always serializes. If a bug still lets one through, it blocks no one. It retries quietly for a day, then turns `Failed`, logs an error and shows on the gauge.
 - **Failures that retrying does fix** are Kafka down, timeouts and leader changes. They are the only ones left, and the retry window is sized for them: `RetryCount` 1440 × 60 s ≈ 1 day of outage heals itself.
 - **After the window**, messages stay `Failed` (kept 90 days) and are sent again by a requeue: `UPDATE collections.published SET "Retries" = 0 WHERE "StatusName" = 'Failed';`. CAP's retry processor picks up `Failed` and `Scheduled` rows with `Retries < FailedRetryCount` that are older than `FallbackWindowLookbackSeconds`.
 
@@ -107,7 +107,7 @@ CAP retries **every** failed send the same way. Its source has no "don't retry" 
 
 ## Check When Done
 - [ ] `dotnet build Collections.slnx` passes (✅ build and all tests; `aspire run` not checked yet), and `aspire run` shows `kafka` and `kafka-ui` healthy, with collections-service waiting for Kafka.
-- [x] **Unit tests** (`CollectionsService.Tests`) for `CollectionsEventFactory`: every type, `data:` stripping, the 256 KB and 64 KB caps, `valueOmitted`, and delete events from tombstones.
+- [x] **Unit tests** (`CollectionsService.Tests`) for `CollectionsEventFactory`: every type, `data:` stripping, long text kept whole, `valueOmitted`, and delete events from tombstones.
 - [x] **Integration tests** (`CollectionsService.IntegrationTests`). Point CAP at an unreachable broker with a short timeout: the messages stay in `collections.published`, which is exactly what the tests check (`"Name"` = the topic, `"Content"` holds the event).
   - Each of the 8 write methods stores the right event(s), with versions equal to the row's or tombstone's.
   - An idempotent replay (create twice, a move to the same rank, an update with no change) stores nothing new.

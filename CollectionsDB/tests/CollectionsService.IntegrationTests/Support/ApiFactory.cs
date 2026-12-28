@@ -18,8 +18,9 @@ namespace CollectionsService.IntegrationTests.Support;
 /// The real Program.cs (startup migrations included) against the test container, as <c>collections_service</c>.
 /// Embeddings and Ollama are fakes; the LLM warm-up, tombstone purge and Kafka topic background jobs are removed.
 /// Kafka is unreachable on purpose: CAP keeps every event in collections.published, which is what the tests check.
+/// Pass <paramref name="kafka"/> and <paramref name="topic"/> to run against a real one (KafkaTests).
 /// </summary>
-public sealed class ApiFactory(string connectionString) : WebApplicationFactory<CollectionsController>
+public sealed class ApiFactory(string connectionString, string? kafka = null, string? topic = null) : WebApplicationFactory<CollectionsController>
 {
     /// <summary>What the fake Ollama answers every RAG question with.</summary>
     public static readonly string[] AnswerTokens = ["Your dog is ", "Rex [1]."];
@@ -36,8 +37,9 @@ public sealed class ApiFactory(string connectionString) : WebApplicationFactory<
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("CollectionsDB:ConnectionString", connectionString);
-        builder.UseSetting("ConnectionStrings:kafka", UnreachableKafka);
-        builder.UseSetting("Events:SendTimeoutSeconds", "1");    // a failed send is noticed after 1 s, not 30
+        builder.UseSetting("ConnectionStrings:kafka", kafka ?? UnreachableKafka);
+        if (topic is not null) builder.UseSetting("Events:Topic", topic);
+        builder.UseSetting("Events:SendTimeoutSeconds", kafka is null ? "1" : "10"); // unreachable: noticed after 1 s, not 30
         builder.UseSetting("Events:RetryCount", "2");            // so a test can see an event give up
         builder.ConfigureTestServices(services =>
         {
@@ -45,7 +47,7 @@ public sealed class ApiFactory(string connectionString) : WebApplicationFactory<
                          .Where(d => d.ServiceType == typeof(IHostedService) &&
                                      (d.ImplementationType == typeof(LlmWarmupService) ||
                                       d.ImplementationType == typeof(TombstonePurgeService) ||
-                                      d.ImplementationType == typeof(KafkaTopicInitializer)))
+                                      (kafka is null && d.ImplementationType == typeof(KafkaTopicInitializer))))
                          .ToList())
             {
                 services.Remove(hosted);

@@ -48,6 +48,9 @@ components:
         window can then bring an entity back, so keep them at least 90 days (how long the producer keeps a
         failed event for a retry).
 
+        Every event fits Kafka's default 1 MB limit, with its text complete: the API accepts at most 150,000
+        characters of text per card or collection.
+
         Fields are additive and optional only, like the API: an old consumer keeps reading new events.
         A breaking change is a new topic (`collections.events.v2`).
       type: object
@@ -83,6 +86,6 @@ components:
         valueOmitted:
           type: boolean
           description: >-
-            True when the entity in the event is incomplete: base64 data: URLs were removed (an IMAGE value,
-            an AUDIO src or cover), a card value over 256 KB is null, or a text field over 64 KB was cut.
-            Fetch the entity from the API for the full content.
+            True when base64 media was removed from the entity: an IMAGE value that is a data: URL is null, an AUDIO
+            value has no data: src or cover. Text (key, value, title, description, artist, album) is never shortened
+            or dropped. Fetch the entity from the API for the media.

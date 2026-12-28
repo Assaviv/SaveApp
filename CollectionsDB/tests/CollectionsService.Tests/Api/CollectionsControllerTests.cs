@@ -139,4 +139,41 @@ public class CollectionsControllerTests
 
         Assert.IsType(expected, result);
     }
+
+    // key length + value; the media itself doesn't count
+    public static TheoryData<CardType, int, object, bool> CardTexts => new()
+    {
+        { CardType.STORY, 50_000, new string('ש', 100_000), true },
+        { CardType.STORY, 50_000, new string('ש', 100_001), false },
+        { CardType.IMAGE, 5, "data:image/png;base64," + new string('A', 200_000), true },
+        { CardType.AUDIO, 5, new { src = "data:audio/mpeg;base64," + new string('A', 200_000), artist = new string('ש', 149_000) }, true },
+        { CardType.AUDIO, 5, new { src = "data:audio/mpeg;base64,AA", artist = new string('ש', 150_000) }, false },
+    };
+
+    [Theory]
+    [MemberData(nameof(CardTexts), DisableDiscoveryEnumeration = true)]
+    public async Task ACardWithTooMuchText_Is400_AndNotSaved(CardType type, int keyLength, object value, bool accepted)
+    {
+        var request = new CardRequest { Id = "k1", CardType = type, Key = new string('k', keyLength), Value = System.Text.Json.JsonSerializer.SerializeToElement(value), Rank = "a0" };
+        _service.UpdateCardAsync(Id, Arg.Any<Card>()).Returns(true);
+
+        var post = await Controller.InsertCardIntoCollection(Id, request);
+        var put = await Controller.UpdateCardInCollection(Id, request);
+
+        Assert.Equal(accepted, post is CreatedAtActionResult);
+        Assert.Equal(!accepted, post is BadRequestObjectResult);
+        Assert.Equal(accepted, put is OkResult);
+        Assert.Equal(!accepted, put is BadRequestObjectResult);
+        await _service.Received(accepted ? 1 : 0).CreateCardAsync(Id, Arg.Any<Card>());
+        await _service.Received(accepted ? 1 : 0).UpdateCardAsync(Id, Arg.Any<Card>());
+    }
+
+    [Fact]
+    public async Task ACollectionWithTooMuchText_Is400()
+    {
+        var half = new string('x', 75_001);
+
+        Assert.IsType<BadRequestObjectResult>(await Controller.Post(new CreateCollectionRequest { Id = Id, Title = half, Description = half, Emoji = "" }));
+        Assert.IsType<BadRequestObjectResult>(await Controller.Update(Id, new UpdateCollectionRequest { Title = half, Description = half, Emoji = "" }));
+    }
 }

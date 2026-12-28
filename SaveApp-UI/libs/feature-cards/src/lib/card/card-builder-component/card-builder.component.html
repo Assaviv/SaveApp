@@ -22,6 +22,7 @@
     <ng-template #editMode>
       <ng-content select="[edit-mode]"></ng-content>
     </ng-template>
+    <small *ngIf="error" class="error" role="alert">{{ error }}</small>
   </div>
 
   <!-- Pop up for yellow button -->

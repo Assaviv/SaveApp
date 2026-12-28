@@ -33,6 +33,36 @@ public class ApiTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    /// <summary>The routes match only 36 characters: another id would be saved and then unreachable.</summary>
+    [Theory]
+    [InlineData(35, HttpStatusCode.BadRequest)]
+    [InlineData(36, HttpStatusCode.Created)]
+    [InlineData(37, HttpStatusCode.BadRequest)]
+    public async Task ACollectionId_IsExactly36Characters(int length, HttpStatusCode expected)
+    {
+        var id = (Data.NewId() + "x")[^length..];
+
+        var response = await Client(Data.NewUser()).PostAsJsonAsync("api/Collections",
+            new CreateCollectionRequest { Id = id, Title = "Pets", Description = "", Emoji = "🐶" }, Json);
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(36, HttpStatusCode.Created)]
+    [InlineData(37, HttpStatusCode.BadRequest)]
+    public async Task ACardId_IsAtMost36Characters(int length, HttpStatusCode expected)
+    {
+        var client = Client(Data.NewUser());
+        var collectionId = await CreateCollectionAsync(client);
+        var id = (Data.NewId() + "x")[^length..];
+
+        var response = await client.PostAsJsonAsync($"api/Collections/{collectionId}/Cards",
+            new CardRequest { Id = id, CardType = CardType.STORY, Key = "k", Value = "v", Rank = "a0" }, Json);
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+
     private static async Task<ChangesResponse> ChangesAsync(HttpClient client, long since) =>
         (await client.GetFromJsonAsync<ChangesResponse>($"api/Sync/changes?since={since}", Json))!;
 

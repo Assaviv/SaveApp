@@ -5,7 +5,8 @@ using Microsoft.Extensions.Options;
 namespace CollectionsDB.Services.Events;
 
 /// <summary>
-/// Creates the events topic with its partition count (broker auto-create would make one partition).
+/// Creates the events topic with its partition count. If a send got there first, the broker already made the topic with
+/// one partition, so an existing topic is grown to the count (safe: consumers don't rely on order).
 /// Runs in the background and retries while Kafka is down, so it never blocks startup.
 /// </summary>
 public sealed class KafkaTopicInitializer(
@@ -30,15 +31,36 @@ public sealed class KafkaTopicInitializer(
                 logger.LogInformation("Created Kafka topic {Topic} with {Partitions} partitions", topic.Name, topic.NumPartitions);
                 return;
             }
-            catch (CreateTopicsException e) when (e.Results.All(r => r.Error.Code is ErrorCode.NoError or ErrorCode.TopicAlreadyExists))
+            catch (CreateTopicsException e) when (e.Results.All(r => r.Error.Code is ErrorCode.TopicAlreadyExists))
             {
-                return;
+                if (await TryGrowAsync(servers, topic)) return;
             }
             catch (Exception e)
             {
                 logger.LogWarning("Could not create Kafka topic {Topic} yet ({Error}); retrying in {Delay}", topic.Name, e.Message, RetryDelay);
             }
             await Task.Delay(RetryDelay, stoppingToken).ContinueWith(_ => { }, CancellationToken.None);
+        }
+    }
+
+    private async Task<bool> TryGrowAsync(string servers, TopicSpecification topic)
+    {
+        try
+        {
+            using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = servers }).Build();
+            var partitions = admin.GetMetadata(topic.Name, RetryDelay).Topics.Single().Partitions.Count;
+            if (partitions == 0) return false;                 // not known to the broker yet: try again
+            if (partitions < topic.NumPartitions)
+            {
+                await admin.CreatePartitionsAsync([new PartitionsSpecification { Topic = topic.Name, IncreaseTo = topic.NumPartitions }]);
+                logger.LogInformation("Grew Kafka topic {Topic} from {Old} to {Partitions} partitions", topic.Name, partitions, topic.NumPartitions);
+            }
+            return true;
+        }
+        catch (KafkaException e)
+        {
+            logger.LogWarning("Could not check the partitions of Kafka topic {Topic} yet ({Error}); retrying in {Delay}", topic.Name, e.Message, RetryDelay);
+            return false;
         }
     }
 }

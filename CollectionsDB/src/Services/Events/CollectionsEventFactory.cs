@@ -1,6 +1,3 @@
-using System.Text;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using CollectionsDB.Api.Mapping;
 using CollectionsDB.Domain.Cards;
 using CollectionsDB.Domain.Collections;
@@ -11,33 +8,24 @@ namespace CollectionsDB.Services.Events;
 
 /// <summary>
 /// Builds the <see cref="CollectionsEvent"/> for a saved card or collection, or a tombstone. The entity has the
-/// API's shape (the same mappers), minus base64 media and oversized text, so Kafka never refuses an event:
-/// CAP would retry a refused event for nothing.
+/// API's shape (the same mappers), minus base64 media. Text is never shortened: consumers such as search need all
+/// of it. The API's limit (<see cref="CardText.MaxLength"/>) keeps the event under Kafka's 1 MB.
 /// </summary>
 public static class CollectionsEventFactory
 {
-    /// <summary>A card value over this many UTF-8 bytes is sent as null (Kafka's default limit is ~1 MB).</summary>
-    public const int MaxValueBytes = 256 * 1024;
-
-    /// <summary>Any other text field is cut to this many chars (at most 48 KB in UTF-8).</summary>
-    public const int MaxTextChars = 16 * 1024;
+    /// <summary>A rank is an order key, not text (normally a few chars), so an absurd one is cut.</summary>
+    public const int MaxRankChars = 1000;
 
     public static CollectionsEvent ForCollection(CollectionsEventType type, Collection collection, string userId)
     {
-        var omitted = false;
-        var response = collection.ToMetadataResponse();
-        response.Title = Cut(response.Title, ref omitted);
-        response.Description = Cut(response.Description, ref omitted);
-        response.Emoji = Cut(response.Emoji, ref omitted);
-        return New(type, userId, collection.Version, collection.UpdatedAt, omitted, collection: response);
+        return New(type, userId, collection.Version, collection.UpdatedAt, omitted: false, collection: collection.ToMetadataResponse());
     }
 
     public static CollectionsEvent ForCard(CollectionsEventType type, Card card, string userId)
     {
-        var omitted = false;
         var response = card.ToResponse();
-        response.Key = Cut(response.Key, ref omitted);
-        response.Value = EventValue(card.CardType, card.Value, ref omitted)!;
+        response.Value = CardText.WithoutMedia(card.CardType, card.Value, out var omitted)!;
+        response.Rank = CutRank(response.Rank, ref omitted);
         return New(type, userId, card.Version, card.UpdatedAt, omitted, card: response);
     }
 
@@ -60,46 +48,10 @@ public static class CollectionsEventFactory
         ValueOmitted = omitted ? true : null
     };
 
-    // IMAGE: a data: URL goes. AUDIO: data: src / cover go. Then anything still over MaxValueBytes goes.
-    private static object? EventValue(CardType type, JsonElement? value, ref bool omitted)
+    private static string CutRank(string rank, ref bool omitted)
     {
-        if (value is not { } element) return null;
-
-        if (type == CardType.IMAGE && element.ValueKind == JsonValueKind.String && IsDataUrl(element.GetString()))
-        {
-            omitted = true;
-            return null;
-        }
-
-        if (type == CardType.AUDIO && element.ValueKind == JsonValueKind.Object)
-        {
-            var audio = JsonNode.Parse(element.GetRawText())!.AsObject();
-            foreach (var field in new[] { "src", "cover" })
-            {
-                if (audio[field] is JsonValue v && v.TryGetValue<string>(out var s) && IsDataUrl(s))
-                {
-                    audio.Remove(field);
-                    omitted = true;
-                }
-            }
-            element = JsonSerializer.SerializeToElement(audio);
-        }
-
-        if (Encoding.UTF8.GetByteCount(element.GetRawText()) > MaxValueBytes)
-        {
-            omitted = true;
-            return null;
-        }
-        return element;
-    }
-
-    private static bool IsDataUrl(string? s) => s?.StartsWith("data:", StringComparison.Ordinal) == true;
-
-    private static string Cut(string text, ref bool omitted)
-    {
-        if (text is null || text.Length <= MaxTextChars) return text!;
+        if (rank is null || rank.Length <= MaxRankChars) return rank!;
         omitted = true;
-        var length = char.IsHighSurrogate(text[MaxTextChars - 1]) ? MaxTextChars - 1 : MaxTextChars; // don't split a pair
-        return text[..length];
+        return rank[..MaxRankChars];
     }
 }

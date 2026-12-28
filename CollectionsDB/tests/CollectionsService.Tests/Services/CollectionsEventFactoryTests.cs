@@ -7,7 +7,7 @@ using SaveApp.Contracts;
 
 namespace CollectionsService.Tests.Services;
 
-/// <summary>The size guard: Kafka must never be handed an event it would refuse (CAP would retry it for nothing).</summary>
+/// <summary>Media is stripped, text never is, and Kafka is never handed an event it would refuse.</summary>
 public class CollectionsEventFactoryTests
 {
     private static Card Card(CardType type, object value, string key = "Key") => new()
@@ -17,7 +17,16 @@ public class CollectionsEventFactoryTests
         UpdatedAt = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero),
     };
 
-    private static string Json(CollectionsEvent e) => JsonSerializer.Serialize(e);
+    // As CAP writes it (Program.cs).
+    private static readonly JsonSerializerOptions Options = CapOptions();
+    private static JsonSerializerOptions CapOptions()
+    {
+        var options = new JsonSerializerOptions();
+        EventJson.Configure(options);
+        return options;
+    }
+
+    private static string Json(CollectionsEvent e) => JsonSerializer.Serialize(e, Options);
 
     [Fact]
     public void AnOrdinaryCard_IsCopiedWhole_WithItsVersionAndTime()
@@ -67,24 +76,61 @@ public class CollectionsEventFactoryTests
     }
 
     [Fact]
-    public void AValueOverTheLimit_IsDropped()
+    public void LongText_IsKeptWhole()
     {
-        var e = CollectionsEventFactory.ForCard(CollectionsEventType.CARD_UPDATED,
-            Card(CardType.STORY, new string('x', CollectionsEventFactory.MaxValueBytes + 1)), "u1");
+        var text = new string('ש', CardText.MaxLength);
+        var collection = new Collection { Id = "col-1", Title = text, Description = text, Emoji = "🐶" };
 
-        Assert.Null(e.Card!.Value);
-        Assert.True(e.ValueOmitted);
+        var story = CollectionsEventFactory.ForCard(CollectionsEventType.CARD_UPDATED, Card(CardType.STORY, text, text), "u1");
+        var audio = CollectionsEventFactory.ForCard(CollectionsEventType.CARD_UPDATED,
+            Card(CardType.AUDIO, new { src = "data:audio/mpeg;base64,AAAA", artist = text }), "u1");
+        var metadata = CollectionsEventFactory.ForCollection(CollectionsEventType.COLLECTION_UPDATED, collection, "u1");
+
+        Assert.Equal(text, story.Card!.Key);
+        Assert.Equal(text, story.Card.Value!.ToString());
+        Assert.Null(story.ValueOmitted);
+        Assert.Equal(text, ((JsonElement)audio.Card!.Value!).GetProperty("artist").GetString());
+        Assert.Equal(text, metadata.Collection!.Title);
+        Assert.Equal(text, metadata.Collection.Description);
+        Assert.Null(metadata.ValueOmitted);
+    }
+
+    [Theory]
+    [InlineData("ש")]    // as is, not \\u05E9
+    [InlineData("'")]
+    [InlineData("\"")]
+    [InlineData("\u0001")]
+    [InlineData("\u2028")]
+    [InlineData("😀")]   // 2 chars, 12 bytes
+    public void TheMostTextTheApiAccepts_FitsInKafkasDefaultLimit(string character)
+    {
+        const int producerLimit = 1_000_000;                             // librdkafka's message.max.bytes
+        var text = string.Concat(Enumerable.Repeat(character, CardText.MaxLength / character.Length));
+        var card = Card(CardType.STORY, text, "");
+        card.Rank = text;
+        var collection = new Collection { Id = "col-1", Title = text, Description = "", Emoji = "" };
+
+        var cardJson = Json(CollectionsEventFactory.ForCard(CollectionsEventType.CARD_CREATED, card, "u1"));
+        var collectionJson = Json(CollectionsEventFactory.ForCollection(CollectionsEventType.COLLECTION_CREATED, collection, "u1"));
+
+        Assert.Equal(CardText.MaxLength, CardText.Length(card));
+        Assert.InRange(System.Text.Encoding.UTF8.GetByteCount(cardJson), 0, producerLimit - 10_000);   // room for CAP's headers
+        Assert.InRange(System.Text.Encoding.UTF8.GetByteCount(collectionJson), 0, producerLimit - 10_000);
     }
 
     [Fact]
-    public void ALongKey_IsCut_WithoutSplittingASurrogatePair()
+    public void UnsetEventFields_AreLeftOut_ButANullCardValueStays()
     {
-        var key = new string('a', CollectionsEventFactory.MaxTextChars - 1) + "😀" + "tail";
+        using var json = JsonDocument.Parse(Json(CollectionsEventFactory.ForCard(
+            CollectionsEventType.CARD_CREATED, Card(CardType.IMAGE, "data:image/png;base64,AAAA"), "u1")));
+        using var plain = JsonDocument.Parse(Json(CollectionsEventFactory.ForCard(
+            CollectionsEventType.CARD_CREATED, Card(CardType.KEY_VALUE, "Rex"), "u1")));
 
-        var e = CollectionsEventFactory.ForCard(CollectionsEventType.CARD_CREATED, Card(CardType.KEY_VALUE, "v", key), "u1");
-
-        Assert.Equal(CollectionsEventFactory.MaxTextChars - 1, e.Card!.Key.Length);
-        Assert.True(e.ValueOmitted);
+        Assert.Equal(["eventId", "type", "userId", "version", "occurredAt", "card", "valueOmitted"],
+            json.RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("card").GetProperty("value").ValueKind);
+        Assert.False(plain.RootElement.TryGetProperty("valueOmitted", out _));
+        Assert.Equal("CARD_CREATED", json.RootElement.GetProperty("type").GetString());
     }
 
     [Fact]

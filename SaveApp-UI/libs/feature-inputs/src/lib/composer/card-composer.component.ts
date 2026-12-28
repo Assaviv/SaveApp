@@ -32,7 +32,8 @@ import {
   switchMap,
   tap,
 } from 'rxjs';
-import { AudioCardValue, CardType } from '@save-app/contracts';
+import { AudioCardValue, CardRequest, CardType } from '@save-app/contracts';
+import { CARD_TEXT_TOO_LONG, isCardTextTooLong } from '@save-app/data-access';
 import { SettingsPreferences } from '@save-app/feature-settings';
 import { readAudioFile } from '@save-app/ui';
 import { CardCreator } from '../input/card-creator';
@@ -171,10 +172,17 @@ export class CardComposerComponent implements OnInit {
   /** Bumped by every reset, so a slow tag read can tell it was overtaken. */
   private mediaPick = 0;
 
-  readonly inputForm = inject(FormBuilder).group({
-    keyInput: ['', Validators.required],
-    valueInput: ['' as unknown],
-  });
+  readonly textTooLong = CARD_TEXT_TOO_LONG;
+  readonly inputForm = inject(FormBuilder).group(
+    {
+      keyInput: ['', Validators.required],
+      valueInput: ['' as unknown],
+    },
+    {
+      validators: ({ value }) =>
+        isCardTextTooLong(this.toCard(value)) ? { textTooLong: true } : null,
+    },
+  );
 
   @ViewChild('keyInput') private keyInputRef?: ElementRef<HTMLTextAreaElement>;
   @ViewChild('fields') private fieldsRef?: ElementRef<HTMLElement>;
@@ -267,18 +275,24 @@ export class CardComposerComponent implements OnInit {
 
   submit(): void {
     if (this.inputForm.invalid) return;
-    const { keyInput, valueInput } = this.inputForm.getRawValue();
-    this.cardCreator.create({
-      cardType: this.type(),
-      key: keyInput ?? '',
-      value: normalizeValue(this.type(), valueInput),
-    });
+    this.cardCreator.create(this.toCard(this.inputForm.getRawValue()));
     this.inputForm.reset({
       keyInput: '',
       valueInput: this.type() === CardType.CHECKBOX ? false : '',
     });
     this.resetMedia();
     this.ghost.set(null);
+  }
+
+  private toCard(form: {
+    keyInput: string | null;
+    valueInput: unknown;
+  }): CardRequest {
+    return {
+      cardType: this.type(),
+      key: form.keyInput ?? '',
+      value: normalizeValue(this.type(), form.valueInput),
+    };
   }
 
   // --- AI suggestions (the value of KEY_VALUE and STORY cards only) ---
