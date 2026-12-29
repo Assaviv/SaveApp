@@ -1,6 +1,6 @@
 # SearchService
 
-Keeps a search index of every user's cards: one row per card with its vector. Its only input is CollectionsService's Kafka events, so it never calls CollectionsService or reads its data.
+Keeps one vector per card, for search. CollectionsService's Kafka events tell it what to embed. It stores **no copy of the card**, and never calls CollectionsService.
 
 It has no API yet, only `/health`. The chat still searches in CollectionsService until sub-feature 02 of [07-search-service](../context/feature-specs/07-search-service/STATUS.md) moves search and answers here. Until then, both services embed every new or changed card.
 
@@ -12,41 +12,41 @@ flowchart LR
     K -->|"group search.v1"| CAP["CAP consumer"]
     CAP -->|"1. store message"| R[("search.received")]
     CAP -->|"2. handle"| H["CardEventsSubscriber<br/>sets the event's user"]
-    H --> I["CardIndex"]
+    H --> I["CardEmbedder"]
     I -->|"only if the text changed"| E["EmbeddingService"] --> OL["Ollama<br/>nomic-embed-text"]
-    I -->|"one guarded upsert"| C[("search.cards")]
+    I -->|"one guarded upsert"| C[("search.card_embeddings")]
+    CS -->|"card deleted: foreign key cascade"| C
     R -.->|"failed: retry every 60 s, ~1 day"| H
 ```
 
 | Event | What happens |
 |---|---|
-| `CARD_CREATED`, `CARD_UPDATED`, `CARD_MOVED` | Skipped if the stored version is the same or newer. If the card's text (`CardText`) is unchanged, the stored vector is reused; otherwise the text is embedded. Card, vector and version are written in one upsert. |
-| `CARD_DELETED` | The row becomes a tombstone. Never calls the embedder. |
-| Anything else, unknown types included | Acknowledged and skipped. A deleted collection's cards each have their own `CARD_DELETED`. |
+| `CARD_CREATED`, `CARD_UPDATED`, `CARD_MOVED` | Skipped if the stored version is the same or newer. If the hash of the card's text (`CardText`) is unchanged, the stored vector is reused; otherwise the text is embedded. Vector, hash and version are written in one upsert. |
+| `CARD_DELETED` | Skipped: the foreign key already deleted the vector, in the same transaction as the card. |
+| Anything else, unknown types included | Acknowledged and skipped. |
 
-Events can arrive twice and in any order ([consumer rules](../contracts/README.md#events)). Every upsert therefore ends with `WHERE cards.version < excluded.version`. That guard decides, not the earlier read, which another event can overtake.
+Events can arrive twice and in any order ([consumer rules](../contracts/README.md#events)). Every upsert therefore ends with `WHERE card_embeddings.version < excluded.version`. That guard decides, not the earlier read, which another event can overtake. An event for a card that was deleted meanwhile fails the foreign key and is ignored, so a late event can't bring a card back.
 
 ## Data model
 
-Schema `search`, owned by the role `search_service`, which can read no other schema.
+Schema `search`, owned by the role `search_service`, which can read no other schema. It may only reference `collections.cards`.
 
 ```mermaid
 erDiagram
-    cards {
-        text user_id PK
-        text card_id PK
+    collections_cards ||--o| card_embeddings : "ON DELETE CASCADE"
+    card_embeddings {
+        text card_id PK, FK "collections.cards"
+        text user_id "indexed"
         bigint version "last applied event version"
-        jsonb card "CardResponse from the event, null for a tombstone"
-        vector embedding "vector(768), null for a tombstone"
-        timestamptz deleted_at "set for a tombstone only, partial index"
+        vector embedding "vector(768)"
+        bytea text_hash "SHA-256 of the embedded text"
     }
 ```
 
-- A check constraint allows a card with its vector, or a tombstone, and nothing in between.
 - A query filter on `ICurrentUser.UserId` scopes every EF query. The consumer calls `IUserContext.Set(userId)` first, in the message's own DI scope.
 - There is no vector index: a search scans one user's rows.
 - `received`, `published` (unused) and `lock` in the same schema are CAP's.
-- `TombstonePurgeService` deletes tombstones older than `Search:TombstoneRetentionDays` once a day. The minimum is 90, set by the event contract.
+- The foreign key needs `collections.cards`, so CollectionsService must have started once before this service's first start.
 
 ## Failures
 
@@ -68,7 +68,7 @@ Things about CAP that are easy to break:
 ## Limits
 
 - Kafka keeps events for 7 days. A card last changed before that is missing if the service starts next to existing data. It returns at its next change.
-- Reset the Postgres and Kafka volumes together. Old events replayed into a new database can bring deleted cards back.
+- Reset the Postgres and Kafka volumes together. A new Kafka next to an old database has no events for the existing cards.
 - nomic-embed-text reads at most 2,048 tokens, so only the start of a long card can be found.
 
 ## Run
@@ -80,7 +80,6 @@ Under Aspire it starts as `search-service` on port 5058, after `collections-serv
 | `SearchDB:ConnectionString` | Postgres, as `search_service` |
 | `ConnectionStrings:kafka` | Kafka bootstrap servers |
 | `Embedding:Endpoint`, `Embedding:Model` | OpenAI-compatible embeddings endpoint |
-| `Search:TombstoneRetentionDays` | Default and minimum 90 |
 
 There is one squashed `InitialCreate`. On a schema change, regenerate it from `CollectionsDB/` (where the `dotnet-ef` manifest is):
 
@@ -97,4 +96,4 @@ dotnet test SearchService/tests/SearchService.IntegrationTests   # Docker + post
 ```
 
 - **Unit:** card text per type, which event types are handled or skipped, the embedding request.
-- **Integration:** Postgres with the AppHost's real init scripts, as `search_service`. `CardIndexTests` applies events built by CollectionsService's own `CollectionsEventFactory` and `EventJson`. `KafkaTests` runs both services' real `Program.cs` around a real Kafka: events published before the first start, embedder timeouts, retries, an unknown type and broken messages.
+- **Integration:** Postgres with the AppHost's real init scripts, as `search_service`. `CardEmbedderTests` applies events built by CollectionsService's own `CollectionsEventFactory` and `EventJson`, and deletes cards and collections as CollectionsService does. `KafkaTests` runs both services' real `Program.cs` around a real Kafka: events published before the first start, embedder timeouts, retries, an unknown type and broken messages.

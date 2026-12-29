@@ -10,7 +10,7 @@ namespace SaveApp.Search.Events;
 /// Consumes <c>collections.events.v1</c>. An exception makes CAP retry the message. CAP creates one DI scope per
 /// message, so the user set here is the user of this message's <see cref="Persistence.SearchDbContext"/>.
 /// </summary>
-public sealed class CardEventsSubscriber(IUserContext user, ICardIndex index) : ICapSubscribe
+public sealed class CardEventsSubscriber(IUserContext user, ICardEmbedder embedder) : ICapSubscribe
 {
     public const string Topic = "collections.events.v1";
 
@@ -41,20 +41,12 @@ public sealed class CardEventsSubscriber(IUserContext user, ICardIndex index) : 
             case nameof(CollectionsEventType.CARD_CREATED):
             case nameof(CollectionsEventType.CARD_UPDATED):
             case nameof(CollectionsEventType.CARD_MOVED):
-                SetUser(message);
-                return index.UpsertAsync(message.GetProperty("card"), Version(message), cancellationToken);
+                user.Set(message.GetProperty("userId").GetString()!);
+                return embedder.EmbedAsync(message.GetProperty("card"), message.GetProperty("version").GetInt64(), cancellationToken);
 
-            case nameof(CollectionsEventType.CARD_DELETED):
-                SetUser(message);
-                return index.DeleteAsync(message.GetProperty("deleted").GetProperty("id").GetString()!, Version(message), cancellationToken);
-
-            // Collection events (a deleted collection's cards each have their own CARD_DELETED) and types added later.
+            // CARD_DELETED (the foreign key already deleted the vector), collection events and types added later.
             default:
                 return Task.CompletedTask;
         }
     }
-
-    private void SetUser(JsonElement message) => user.Set(message.GetProperty("userId").GetString()!);
-
-    private static long Version(JsonElement message) => message.GetProperty("version").GetInt64();
 }

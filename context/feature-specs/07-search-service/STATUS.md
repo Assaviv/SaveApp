@@ -18,9 +18,10 @@ chat  → gateway /api/RAG/** → SearchService → pgvector search → Ollama a
 
 ## Key decisions
 - **.NET 10,** in `SearchService/` (`src/`, `tests/`, namespace `SaveApp.Search`), port 5058. The RAG code moves with its tests.
-- **Kafka is the only input.** SearchService never calls CollectionsService or reads its views. It keeps its own copy of each card (without uploaded media), so search works while CollectionsService is down.
-- **Shared Postgres, own schema:** schema `search`, role `search_service`. The role is not in `shared_reader`.
-- **One vector per card, as today.** nomic-embed-text reads at most 2,048 tokens. Checked on 2026-12-28: for a 150,000-character text, Ollama cut the input at 2,048 tokens and returned a vector without an error (about 5 s on the dev laptop). The full text is stored, but only its start can be found.
+- **Vectors from Kafka, cards from the read view.** Events tell SearchService what to embed. It stores the vector and a hash of the text, no copy of the card. Search (02) reads the found cards from CollectionsService's read view. It never calls CollectionsService, so search works while that service is down.
+- **Deletes cascade in the database.** `search.card_embeddings` has a foreign key to `collections.cards` with `ON DELETE CASCADE`, so there are no tombstones to keep or purge.
+- **Shared Postgres, own schema:** schema `search`, role `search_service`. The role may reference `collections` tables (for the foreign key). 02 adds it to `shared_reader`.
+- **One vector per card, as today.** nomic-embed-text reads at most 2,048 tokens. Checked on 2026-12-28: for a 150,000-character text, Ollama cut the input at 2,048 tokens and returned a vector without an error (about 5 s on the dev laptop). Only the start of a longer card can be found.
 - **Search is eventually consistent.** A new card becomes searchable shortly after it is saved, once its event is consumed and embedded.
 - **Card writes no longer wait for the embedder.**
 - **The endpoint keeps its path and SSE events.** One visible difference: uploaded media is missing from the `cards` event, so the UI takes thumbnails from its local store (03).
@@ -30,7 +31,7 @@ chat  → gateway /api/RAG/** → SearchService → pgvector search → Ollama a
 
 ## Known limits
 - **Kafka keeps events for 7 days (its default).** A card whose last change is older than that is missing from search if the service first starts next to existing data, is down for over 7 days, or loses its schema. The card comes back at its next change. The fix, if it is ever needed, is an operation in CollectionsService that republishes every card to the same topic; SearchService would not change.
-- **Reset the Postgres and Kafka volumes together** when `IsPersistent` is on. Old events replayed into a new database would make deleted cards searchable, and a new Kafka next to an old database has no events for existing cards.
+- **Reset the Postgres and Kafka volumes together** when `IsPersistent` is on. A new Kafka next to an old database has no events for existing cards.
 
 ## Out of scope, planned for
 - Splitting long cards into chunks, so all of their text can be found. Every card must then be embedded again.

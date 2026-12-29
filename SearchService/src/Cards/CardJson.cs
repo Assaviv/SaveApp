@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace SaveApp.Search.Cards;
 
-/// <summary>How cards are read from events and from the <c>card</c> column.</summary>
+/// <summary>How cards are read from events, and how JSON values are written into a card's text.</summary>
 public static class CardJson
 {
     public static readonly JsonSerializerOptions Options = new()

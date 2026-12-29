@@ -4,7 +4,7 @@
 SearchService answers `POST /api/RAG/search` from its own index, and CollectionsService no longer knows about embeddings or RAG. The path, request body and SSE event names stay the same.
 
 ## Implementation
-1. **Search in SearchService.** Keep today's rules: the user's rows only (query filter), tombstones left out, cosine distance ≤ 0.5, the nearest 3. The result comes straight from `search.cards`, with no call to another service. Keep `UseUnauthorizedAs401()`, and read the user before the stream starts.
+1. **Search in SearchService.** Keep today's rules: the user's rows only (query filter), cosine distance ≤ 0.5, the nearest 3. The nearest ids come from `search.card_embeddings`, and the cards from `collections_read.cards_v1`, with no call to another service. Keep `UseUnauthorizedAs401()`, and read the user before the stream starts.
 2. **Move the RAG code** with its tests: `RAGController`, `RagService`, `OllamaCardAnswerService`, `AnswerOptions` and `LlmWarmupService`. The answer prompt uses `CardText` (01).
    - `WithoutAudioSrc` is dropped. Events already leave out base64 media, so a remaining `src` is a short link.
 3. **Shared project `SaveApp.Llm/`** for what Answer and Suggest both use: `OllamaChatOptions`, `OllamaTimings` and `TextLimits`, with `TextLimitsTests`. The services still never reference each other. While both use one Ollama server, their `Model`, `ContextTokens` and `KeepAlive` must stay equal, or Ollama reloads the model between them.

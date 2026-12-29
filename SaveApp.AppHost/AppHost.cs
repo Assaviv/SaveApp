@@ -22,7 +22,7 @@ var collectionsDb = postgres.AddDatabase("collections");
 var collectionsServiceConnection = collectionsDb.AddServiceLogin(postgres, "collections-service");
 // Can read CollectionsService's collections_read views only (Postgres/init/20-analytics.sh).
 var analyticsServiceConnection = collectionsDb.AddServiceLogin(postgres, "analytics-service");
-// Its own schema only (Postgres/init/30-search.sh). Its data comes from Kafka.
+// Its own schema, plus a foreign key to collections.cards (Postgres/init/30-search.sh).
 var searchServiceConnection = collectionsDb.AddServiceLogin(postgres, "search-service");
 
 
@@ -94,7 +94,7 @@ builder.AddDotnetProject("search-service", "../SearchService/src/SearchService.c
     .WaitFor(collectionsDb)
     .WaitFor(kafka)
     .WaitFor(embeddingModel)
-    // CollectionsService creates the events topic.
+    // CollectionsService creates the events topic, and collections.cards for the foreign key.
     .WaitFor(server)
     .WithHttpHealthCheck("/health");
 

@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using SaveApp.Contracts;
 
@@ -16,8 +18,11 @@ public static class CardText
         _ => $"{card.Key}: {ValueText(card.Value)}",
     };
 
-    // Objects and arrays are rewritten compactly: jsonb adds spaces, so a stored card's raw JSON would never equal the
-    // event's, and every move would embed the card again.
+    /// <summary>Tells whether a card's text changed without storing the text.</summary>
+    public static byte[] Hash(string text) => SHA256.HashData(Encoding.UTF8.GetBytes(text));
+
+    // Objects and arrays are rewritten compactly: jsonb adds spaces, so the JSON of a card read back from the database
+    // would hash differently from the JSON the client sent, and its next move would embed it again.
     private static string ValueText(object? value) => value switch
     {
         JsonElement { ValueKind: JsonValueKind.Object or JsonValueKind.Array } json => JsonSerializer.Serialize(json, CardJson.Options),

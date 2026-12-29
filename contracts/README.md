@@ -31,7 +31,7 @@ The first consumer is [SearchService](../SearchService/README.md). Messages carr
 
 **How a consumer must apply events.** Keep the last applied `version` **per entity** (card id, collection id), deletes included:
 1. `version` ≤ the entity's last version → ignore it (a duplicate, or older than what you have).
-2. A `*_DELETED` event → delete the entity and keep a tombstone `(id, version)`, so a late older event can't bring it back.
+2. A `*_DELETED` event → delete the entity and keep a tombstone `(id, version)`, so a late older event can't bring it back. If the consumer's table can reference the entity's in the shared Postgres, a foreign key with `ON DELETE CASCADE` replaces the tombstone (SearchService does this).
 3. Otherwise apply the event's full state (upsert) and store its `version`.
 4. A card may name a `collectionId` you have not seen yet: store it anyway, with no foreign key to the collection.
 

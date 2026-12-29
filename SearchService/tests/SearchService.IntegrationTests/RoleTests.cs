@@ -4,13 +4,13 @@ using SaveApp.Search.IntegrationTests.Support;
 
 namespace SaveApp.Search.IntegrationTests;
 
-/// <summary>What <c>search_service</c> may do in the shared database: only its own schema.</summary>
+/// <summary>What <c>search_service</c> may do in the shared database: only its own schema, plus a foreign key to <c>collections.cards</c>.</summary>
 [Collection(PostgresCollection.Name)]
 public class RoleTests(PostgresFixture postgres)
 {
-    // The privilege error comes before Postgres looks the table up, so CollectionsService's tables needn't exist here.
     [Theory]
     [InlineData("SELECT count(*) FROM collections.cards")]
+    [InlineData("DELETE FROM collections.cards")]
     [InlineData("SELECT count(*) FROM collections_read.cards_v1")]
     [InlineData("SELECT count(*) FROM collections_read.collections_v1")]
     [InlineData("CREATE SCHEMA intruder")]

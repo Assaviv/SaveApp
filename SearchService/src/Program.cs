@@ -4,7 +4,6 @@ using DotNetCore.CAP;
 using DotNetCore.CAP.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using SaveApp.Search;
@@ -16,9 +15,6 @@ using SaveApp.Users;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults(); // OpenTelemetry (ASP.NET Core, HttpClient, Npgsql, runtime) + health checks
-
-builder.Services.AddOptions<SearchOptions>().BindConfiguration(SearchOptions.Section).ValidateOnStart();
-builder.Services.AddSingleton<IValidateOptions<SearchOptions>, SearchOptionsValidator>();
 
 // The consumer sets each event's user; the query filter scopes every EF query to it.
 builder.Services.AddCurrentUser();
@@ -55,10 +51,9 @@ builder.Services.AddSingleton<EventMetrics>();
 builder.Services.ConfigureOpenTelemetryMeterProvider(m => m.AddMeter(EventMetrics.MeterName));
 builder.Services.ConfigureOpenTelemetryTracerProvider(t => t.AddCapInstrumentation()); // request → Kafka → embedding in one trace
 
-builder.Services.AddScoped<ICardIndex, CardIndex>();
+builder.Services.AddScoped<ICardEmbedder, CardEmbedder>();
 // CAP tries a message 3 times in a row on the consumer thread, and Kafka drops a consumer that is busy for 5 minutes.
 builder.Services.AddHttpClient<EmbeddingService>(c => c.Timeout = TimeSpan.FromSeconds(60));
-builder.Services.AddHostedService<TombstonePurgeService>();
 
 var app = builder.Build();
 

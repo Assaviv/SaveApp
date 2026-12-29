@@ -91,14 +91,14 @@ public class KafkaTests(PostgresFixture postgres, KafkaFixture kafka) : IClassFi
         Assert.True((await search.CreateClient().GetAsync("health")).IsSuccessStatusCode);
 
         await EventuallyAsync(1L, () => postgres.ScalarAsync<long>(
-            "SELECT count(*) FROM search.cards WHERE user_id = $1 AND card_id = $2 AND card ->> 'value' = 'Rex הכלב' AND embedding IS NOT NULL", user, kept));
-        await EventuallyAsync(1L, () => postgres.ScalarAsync<long>(
-            "SELECT count(*) FROM search.cards WHERE user_id = $1 AND card_id = $2 AND deleted_at IS NOT NULL", user, deleted));
+            "SELECT count(*) FROM search.card_embeddings WHERE user_id = $1 AND card_id = $2", user, kept));
         await EventuallyAsync(1L, () => ReceivedAsync("Succeeded", "%CARD_PINNED%"));
         await EventuallyAsync(2L, () => postgres.ScalarAsync<long>("SELECT count(*) FROM search.received WHERE \"StatusName\" = 'Failed' AND \"Retries\" >= $1", SearchApi.MaxTries));
         await EventuallyAsync(2L, () => Task.FromResult(Interlocked.Read(ref gaveUp)));
         // Every other message was handled: the collection, both creates, the delete and the unknown type.
         Assert.Equal(5L, await ReceivedAsync("Succeeded", "%"));
+        // The deleted card's create event came after its delete, and stored nothing.
+        Assert.Equal(0L, await postgres.ScalarAsync<long>("SELECT count(*) FROM search.card_embeddings WHERE card_id = $1", deleted));
 
         async Task<string> CreateCardAsync(string value)
         {

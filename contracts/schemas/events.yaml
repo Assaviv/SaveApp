@@ -38,7 +38,7 @@ components:
         deletes included:
         1. `version` <= the entity's last version: ignore the event (a duplicate, or older than what you have).
         2. A `*_DELETED` event: delete the entity and keep a tombstone `(id, version)`, so a late older event
-           can't bring it back.
+           can't bring it back. A cascading foreign key to the entity, in the shared Postgres, replaces the tombstone.
         3. Otherwise apply the event's full state (upsert) and store its `version`.
         4. A card may name a `collectionId` you have not seen yet: store it anyway, with no foreign key to the
            collection.
