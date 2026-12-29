@@ -27,7 +27,7 @@
     <ProjectReference Include="..\..\SaveApp.ServiceDefaults\SaveApp.ServiceDefaults.csproj" />
     <!-- The user of a request (X-Profile) or an event (set by the consumer); the query filter scopes every read to it. -->
     <ProjectReference Include="..\..\SaveApp.Users\src\SaveApp.Users.csproj" />
-    <!-- Ollama options and helpers, shared with CollectionsService's suggestions. -->
+    <!-- Ollama options and helpers, shared with SuggestService's suggestions. -->
     <ProjectReference Include="..\..\SaveApp.Llm\src\SaveApp.Llm.csproj" />
     <!-- Wire models, generated from contracts/. -->
     <ProjectReference Include="..\..\contracts\dotnet\SaveApp.Contracts.csproj" />

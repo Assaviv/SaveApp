@@ -11,7 +11,7 @@ public class AnswerOptionsTests
     [Fact]
     public void Defaults_KeepTheSharedModelSettings()
     {
-        // Answers (SearchService) and suggestions (CollectionsService) use one Ollama server by default: a difference
+        // Answers (SearchService) and suggestions (SuggestService) use one Ollama server by default: a difference
         // here would make it reload the model between them.
         var shared = new OllamaChatOptions();
         var ollama = new AnswerOptions().Ollama;

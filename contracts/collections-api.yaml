@@ -18,7 +18,7 @@ tags:
   - name: RAG
     description: Search the user's cards and stream an LLM answer.
   - name: Suggest
-    description: LLM completion of a card value being typed.
+    description: LLM completion of a card value being typed. Served by SuggestService (the gateway routes /api/Suggest/** there).
   - name: Analytics
     description: Automatic insights computed from the user's synced cards. Served by AnalyticsService (the gateway routes /api/Analytics/** there).
 

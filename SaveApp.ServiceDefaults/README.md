@@ -1,6 +1,6 @@
 # SaveApp.ServiceDefaults
 
-Shared Aspire defaults for the .NET services. `CollectionsService` calls `builder.AddServiceDefaults()` in `Program.cs`.
+Shared Aspire defaults for the .NET services. Every .NET service calls `builder.AddServiceDefaults()` in `Program.cs`.
 
 | Concern | What it wires |
 |---|---|

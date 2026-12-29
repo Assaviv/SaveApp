@@ -5,7 +5,7 @@ What the two services that talk to a chat model in Ollama share. Each service ke
 | Service | Uses it for | Config section |
 |---|---|---|
 | [SearchService](../SearchService/README.md) | Chat answers (`OllamaCardAnswerService`) | `Answer:Ollama` |
-| [CollectionsService](../CollectionsDB/README.md) | Card value suggestions (`OllamaCardSuggestService`) | `Suggest:Ollama` |
+| [SuggestService](../SuggestService/README.md) | Card value suggestions (`OllamaCardSuggestService`) | `Suggest:Ollama` |
 
 | Type | What |
 |---|---|

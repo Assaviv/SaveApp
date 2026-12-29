@@ -1,13 +1,13 @@
-using CollectionsDB.Controllers;
-using CollectionsDB.Services.Llm;
-using CollectionsService.Tests.Support;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using NSubstitute;
 using SaveApp.Contracts;
+using SaveApp.Suggest.Tests.Support;
+using SaveApp.Users;
 
-namespace CollectionsService.Tests.Api;
+namespace SaveApp.Suggest.Tests;
 
 public class SuggestControllerTests
 {
@@ -17,7 +17,7 @@ public class SuggestControllerTests
     {
         var options = Options.Create(_options);
         var service = new OllamaCardSuggestService(new HttpClient(handler), options, NullLogger<OllamaCardSuggestService>.Instance);
-        return new SuggestController(service, options, NullLogger<SuggestController>.Instance)
+        return new SuggestController(service, options, Substitute.For<ICurrentUser>(), NullLogger<SuggestController>.Instance)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { RequestAborted = aborted } }
         };

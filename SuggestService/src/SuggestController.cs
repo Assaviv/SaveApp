@@ -1,10 +1,10 @@
 using SaveApp.Contracts;
-using CollectionsDB.Services.Llm;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using SaveApp.Llm;
+using SaveApp.Users;
 
-namespace CollectionsDB.Controllers;
+namespace SaveApp.Suggest;
 
 /// <summary>AI completion of a card's value while it is typed. Reads no stored data.</summary>
 [ApiController]
@@ -12,11 +12,14 @@ namespace CollectionsDB.Controllers;
 public sealed class SuggestController(
     OllamaCardSuggestService suggestService,
     IOptions<SuggestOptions> options,
+    ICurrentUser user,
     ILogger<SuggestController> logger) : ControllerBase
 {
     [HttpPost]
     public async Task<ActionResult<SuggestResponse>> Suggest([FromBody] SuggestRequest request)
     {
+        _ = user.UserId; // throws without a user, which answers 401
+
         var limits = options.Value;
         if (request.CardType is not (CardType.KEY_VALUE or CardType.STORY))
             return BadRequest("Suggestions support KEY_VALUE and STORY cards only.");

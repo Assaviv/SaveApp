@@ -1,6 +1,6 @@
 using System.Text.Json;
 using SaveApp.Search.Rag;
-using CollectionsService.Tests.Support;
+using SaveApp.Suggest.Tests.Support;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SaveApp.Contracts;

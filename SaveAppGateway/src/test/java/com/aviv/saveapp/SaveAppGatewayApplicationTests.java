@@ -10,6 +10,7 @@ import org.springframework.boot.test.context.SpringBootTest;
         "COLLECTIONS_DB_URL=http://localhost:5056",
         "ANALYTICS_SERVICE_URL=http://localhost:5057",
         "SEARCH_SERVICE_URL=http://localhost:5058",
+        "SUGGEST_SERVICE_URL=http://localhost:5059",
 })
 class SaveAppGatewayApplicationTests {
 

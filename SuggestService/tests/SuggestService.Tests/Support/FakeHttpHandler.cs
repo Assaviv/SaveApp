@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text;
 
-namespace CollectionsService.Tests.Support;
+namespace SaveApp.Suggest.Tests.Support;
 
 /// <summary>Answers every request with <paramref name="respond"/> and records the requests (with their bodies read).</summary>
 public sealed class FakeHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler

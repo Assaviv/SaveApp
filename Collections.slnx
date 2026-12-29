@@ -14,6 +14,10 @@
     <Project Path="SearchService/tests/SearchService.Tests/SearchService.Tests.csproj" />
     <Project Path="SearchService/tests/SearchService.IntegrationTests/SearchService.IntegrationTests.csproj" />
   </Folder>
+  <Folder Name="/SuggestService/">
+    <Project Path="SuggestService/src/SuggestService.csproj" />
+    <Project Path="SuggestService/tests/SuggestService.Tests/SuggestService.Tests.csproj" />
+  </Folder>
   <Project Path="SaveApp.AppHost/SaveApp.AppHost.csproj" />
   <Project Path="contracts/dotnet/SaveApp.Contracts.csproj" />
   <Project Path="SaveApp.ServiceDefaults/SaveApp.ServiceDefaults.csproj" />

@@ -14,7 +14,6 @@ using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
-using CollectionsDB.Services.Llm;
 using CollectionsDB.Services.Sync;
 using SaveApp.Users;
 
@@ -74,10 +73,6 @@ builder.Services.AddScoped<ICollectionsService, CollectionsService>();
 builder.Services.AddScoped<ISyncRepository, EfSyncRepository>();
 builder.Services.AddScoped<ISyncService, SyncService>();
 
-// The validator is source-generated ([OptionsValidator]) and also checks the nested Ollama options.
-builder.Services.AddOptions<SuggestOptions>().BindConfiguration(SuggestOptions.Section).ValidateOnStart();
-builder.Services.AddSingleton<IValidateOptions<SuggestOptions>, SuggestOptionsValidator>();
-builder.Services.AddHttpClient<OllamaCardSuggestService>();
 builder.Services.AddHostedService<TombstonePurgeService>();
 
 var app = builder.Build();

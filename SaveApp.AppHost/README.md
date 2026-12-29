@@ -22,6 +22,7 @@ flowchart LR
         CS["collections-service<br/>(CollectionsDB project)"]
         AS["analytics-service :5057<br/>(AnalyticsService project)"]
         SS["search-service :5058<br/>(SearchService project)"]
+        SG["suggest-service :5059<br/>(SuggestService project)"]
         GW["gateway :8000<br/>./gradlew bootRun"]
         UI["SaveAppUI / save-app-web :4200<br/>nx serve -c aspire"]
     end
@@ -29,21 +30,22 @@ flowchart LR
     PGA --- PG
     INIT["Postgres/init<br/>roles, schemas, grants"] -.->|fresh volume| PG
     CS -->|"CollectionsDB__ConnectionString<br/>(role collections_service)"| PG
-    CS -->|"Suggest__Ollama__*"| OL
     CS -->|"ConnectionStrings__kafka<br/>(CAP event outbox)"| KF
     AS -->|"AnalyticsDB__ConnectionString<br/>(role analytics_service, read views only)"| PG
     KF -->|"ConnectionStrings__kafka<br/>(event consumer)"| SS
     SS -->|"SearchDB__ConnectionString<br/>(role search_service, own schema + read views)"| PG
     SS -->|"Embedding__* / Answer__Ollama__*"| OL
+    SG -->|"Suggest__Ollama__*"| OL
     GW -->|"COLLECTIONS_DB_URL"| CS
     GW -->|"ANALYTICS_SERVICE_URL"| AS
     GW -->|"SEARCH_SERVICE_URL"| SS
+    GW -->|"SUGGEST_SERVICE_URL"| SG
     GW -->|"KEYCLOAK_ISSUER_URI / JWK_SET_URI"| KC
     UI -->|"/api proxy"| GW
     UI -.->|login| KC
 ```
 
-Startup order: `collections-service` waits for the database, Kafka and the answer model, `analytics-service` waits for `collections-service` (it creates the read views), `search-service` waits for the database, Kafka, both models and `collections-service` (it creates the events topic and the read views), and `gateway` waits for Keycloak.
+Startup order: `collections-service` waits for the database and Kafka, `analytics-service` waits for `collections-service` (it creates the read views), `search-service` waits for the database, Kafka, both models and `collections-service` (it creates the events topic and the read views), `suggest-service` waits only for the answer model, and `gateway` waits for Keycloak.
 
 ### Postgres (shared by all services)
 
@@ -57,11 +59,11 @@ One Postgres instance for every backend service. Each service logs in as its own
 | role `analytics_service` (LOGIN, in `shared_reader`), schema `analytics` | `20-analytics.sh`. AnalyticsService reads through the views only; `analytics` is its own (empty) schema. Password: the `analytics-service-password` parameter. |
 | role `search_service` (LOGIN, in `shared_reader`), schema `search` | `30-search.sh`. SearchService's card vectors. It reads the found cards through the views only. Password: the `search-service-password` parameter. |
 
-A new service adds its own init file with its schema and role, and gets its login in `AppHost.cs` from `AddServiceLogin` (`PostgresServiceLoginExtensions.cs`): the password parameter, Postgres's env var and the connection string all follow from the service's name. With `IsPersistent: true` the volume keeps the old state, so after changing the script (or on a volume from before it) run `docker volume rm collections-pgdata` once.
+A new service with data adds its own init file with its schema and role, and gets its login in `AppHost.cs` from `AddServiceLogin` (`PostgresServiceLoginExtensions.cs`): the password parameter, Postgres's env var and the connection string all follow from the service's name. With `IsPersistent: true` the volume keeps the old state, so after changing the script (or on a volume from before it) run `docker volume rm collections-pgdata` once.
 
 ### Ollama
 
-The server is a CPU-only laptop, so `ollama` runs with `OLLAMA_KEEP_ALIVE=-1` (never unload a model; a reload took ~30 s and thrashed the disk), `OLLAMA_MAX_LOADED_MODELS=2` (embedding and answer model stay loaded together) and `OLLAMA_NUM_PARALLEL=1` (one KV cache). The answer model is `qwen3:4b-instruct-2507-q4_K_M` (~2.5 GB), picked to keep RAM free. `search-service` uses both models (answers) and `collections-service` only the answer model (suggestions); each waits for its models to be pulled. The container is persistent: if it keeps old env values after a change, `docker rm` it once (the model volume stays).
+The server is a CPU-only laptop, so `ollama` runs with `OLLAMA_KEEP_ALIVE=-1` (never unload a model; a reload took ~30 s and thrashed the disk), `OLLAMA_MAX_LOADED_MODELS=2` (embedding and answer model stay loaded together) and `OLLAMA_NUM_PARALLEL=1` (one KV cache). The answer model is `qwen3:4b-instruct-2507-q4_K_M` (~2.5 GB), picked to keep RAM free. `search-service` uses both models (answers) and `suggest-service` only the answer model (suggestions); each waits for its models to be pulled. The container is persistent: if it keeps old env values after a change, `docker rm` it once (the model volume stays).
 
 ### Kafka
 
@@ -73,7 +75,7 @@ The Aspire dashboard receives traces, metrics and logs from the backend services
 
 | Resource | How |
 |---|---|
-| `collections-service`, `analytics-service`, `search-service` | [SaveApp.ServiceDefaults](../SaveApp.ServiceDefaults/README.md). collections-service adds the `CollectionsService.Events` meter (outbox metrics) and CAP's publish spans; search-service adds the `SearchService.Events` meter. |
+| `collections-service`, `analytics-service`, `search-service`, `suggest-service` | [SaveApp.ServiceDefaults](../SaveApp.ServiceDefaults/README.md). collections-service adds the `CollectionsService.Events` meter (outbox metrics) and CAP's publish spans; search-service adds the `SearchService.Events` meter. |
 | `gateway` | OpenTelemetry Java agent, from `WithOtlpExporter()`. Java doesn't trust the dashboard's ASP.NET dev certificate, so `WithCertificateTrustConfiguration` passes Aspire's CA bundle as `OTEL_EXPORTER_OTLP_CERTIFICATE`. |
 | `keycloak` | Keycloak's built-in OpenTelemetry. `WithKeycloakTelemetry()` (`KeycloakTelemetryExtensions.cs`) maps the `OTEL_*` values onto `KC_TRACING_*` / `KC_TELEMETRY_*` (including the API-key header), enables the `opentelemetry-logs` and `opentelemetry-metrics` features, and sets `KC_TRUSTSTORE_PATHS` to Aspire's CA bundle. |
 
