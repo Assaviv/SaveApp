@@ -1,11 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CollectionsDB.Controllers;
-using CollectionsDB.Services.Embeddings;
 using CollectionsDB.Services.Events;
-using CollectionsDB.Services.Llm;
 using CollectionsDB.Services.Sync;
-using CollectionsService.Tests.Support;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -16,15 +13,12 @@ namespace CollectionsService.IntegrationTests.Support;
 
 /// <summary>
 /// The real Program.cs (startup migrations included) against the test container, as <c>collections_service</c>.
-/// Embeddings and Ollama are fakes; the LLM warm-up, tombstone purge and Kafka topic background jobs are removed.
+/// The tombstone purge and Kafka topic background jobs are removed.
 /// Kafka is unreachable on purpose: CAP keeps every event in collections.published, which is what the tests check.
 /// Pass <paramref name="kafka"/> and <paramref name="topic"/> to run against a real one (KafkaTests).
 /// </summary>
 public sealed class ApiFactory(string connectionString, string? kafka = null, string? topic = null) : WebApplicationFactory<CollectionsController>
 {
-    /// <summary>What the fake Ollama answers every RAG question with.</summary>
-    public static readonly string[] AnswerTokens = ["Your dog is ", "Rex [1]."];
-
     /// <summary>Nothing listens there, so CAP's sends fail fast and the events stay stored.</summary>
     public const string UnreachableKafka = "127.0.0.1:1";
 
@@ -45,16 +39,12 @@ public sealed class ApiFactory(string connectionString, string? kafka = null, st
         {
             foreach (var hosted in services
                          .Where(d => d.ServiceType == typeof(IHostedService) &&
-                                     (d.ImplementationType == typeof(LlmWarmupService) ||
-                                      d.ImplementationType == typeof(TombstonePurgeService) ||
+                                     (d.ImplementationType == typeof(TombstonePurgeService) ||
                                       (kafka is null && d.ImplementationType == typeof(KafkaTopicInitializer))))
                          .ToList())
             {
                 services.Remove(hosted);
             }
-
-            services.AddHttpClient<EmbeddingService>().ConfigurePrimaryHttpMessageHandler(() => new FakeEmbeddingHandler());
-            services.AddHttpClient<OllamaCardAnswerService>().ConfigurePrimaryHttpMessageHandler(() => Ollama.ChatHandler(AnswerTokens));
         });
     }
 

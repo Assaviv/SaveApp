@@ -211,6 +211,8 @@ paths:
           description: >-
             Server-sent events: one `cards` event (JSON array of CardResponse), then `token`
             events (each a JSON string), then `done` (`{}`), or `error` (a JSON string) on failure.
+            Uploaded media is left out of `cards`: an uploaded IMAGE has a null `value`, and an AUDIO value has
+            no uploaded `src` or `cover`. A new or changed card is found shortly after it is saved.
           content:
             text/event-stream:
               schema:

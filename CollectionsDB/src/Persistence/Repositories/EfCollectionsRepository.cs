@@ -1,31 +1,25 @@
 using CollectionsDB.Domain.Cards;
 using CollectionsDB.Domain.Collections;
 using CollectionsDB.Persistence;
-using CollectionsDB.Services.Embeddings;
 using CollectionsDB.Services.Events;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Npgsql;
-using Pgvector;
-using Pgvector.EntityFrameworkCore;
 using SaveApp.Contracts;
 
 namespace CollectionsDB.Persistence.Repositories;
 
 /// <summary>
 /// EF Core implementation of the collections API.
-/// collections (1) -> (n) cards (1) -> (0..1) card_embeddings
+/// collections (1) -> (n) cards
 /// Every write publishes its event(s) in the same transaction (<see cref="IEventPublisher"/>); a write that
 /// changes nothing (an idempotent replay, a missing row) publishes nothing.
 /// </summary>
 public sealed class EfCollectionsRepository(
     CollectionsDBContext db,
-    EmbeddingService embeddingService,
     IEventPublisher events) : ICollectionsRepository
 {
-    private const int EmbeddingDimensions = 768;
-
-    // Cards come back ordered by (Rank, Id), embeddings are never loaded. Rank already has collation "C";
+    // Cards come back ordered by (Rank, Id). Rank already has collation "C";
     // Id gets it here so ties break the same way as on the client (IndexedDB compares by code unit).
     private IQueryable<Collection> CollectionsWithCards => db.Collections
         .AsNoTracking()
@@ -93,7 +87,7 @@ public sealed class EfCollectionsRepository(
         return true;
     }
 
-    // The FK cascade deletes the cards (and embeddings) inside Postgres, so the events come from the tombstones it
+    // The FK cascade deletes the cards inside Postgres, so the events come from the tombstones it
     // wrote: a CARD_DELETED per card and a COLLECTION_DELETED. Cards are matched by the tombstone's collection, not by
     // ids read before the delete, which would miss a card another request adds in between.
     public async Task RemoveCollectionAsync(string id)
@@ -132,7 +126,6 @@ public sealed class EfCollectionsRepository(
 
         newCard.CollectionId = id;
         db.Cards.Add(newCard);
-        UpsertEmbedding(newCard);
         await db.SaveChangesAsync();
         await events.PublishAsync(CollectionsEventType.CARD_CREATED, newCard);
         await tx.CommitAsync();
@@ -183,57 +176,6 @@ public sealed class EfCollectionsRepository(
     private async Task<long> LastTombstoneVersionAsync() =>
         await db.Tombstones.MaxAsync(t => (long?)t.Version) ?? 0;
 
-    public async Task<List<Card>> SearchCardsAsync(string query, double maxDistance, int take)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(query);
-
-        var embedding = await embeddingService.GetQueryEmbeddingAsync(query);
-        if (embedding.Count != EmbeddingDimensions)
-            throw new InvalidOperationException(
-                $"Expected a {EmbeddingDimensions}-dimensional embedding, but received {embedding.Count} values.");
-
-        var queryVector = new Vector(embedding.ToArray());
-
-        // Exact nearest matches over this user's embeddings only (UserId index, no join), then load
-        // just those cards by primary key.
-        return await db.CardEmbeddings
-            .AsNoTracking()
-            .Select(e => new { e.CardId, Distance = e.Embedding.CosineDistance(queryVector) })
-            .Where(x => x.Distance <= maxDistance)
-            .OrderBy(x => x.Distance)
-            .Take(take)
-            .Join(db.Cards.AsNoTracking(), x => x.CardId, c => c.Id, (x, c) => new { Card = c, x.Distance })
-            .OrderBy(x => x.Distance)
-            .Select(x => x.Card)
-            .ToListAsync();
-    }
-
-    private void UpsertEmbedding(Card card)
-    {
-        if (card.Embedding is null)
-        {
-            return;
-        }
-
-        if (card.Embedding.Count != EmbeddingDimensions)
-        {
-            throw new InvalidOperationException(
-                $"Expected a {EmbeddingDimensions}-dimensional embedding, but received {card.Embedding.Count} values.");
-        }
-
-        var vector = new Vector(card.Embedding.ToArray());
-        var existing = db.CardEmbeddings.Find(card.Id);
-
-        if (existing is null)
-        {
-            db.CardEmbeddings.Add(new CardEmbedding { CardId = card.Id ?? throw new Exception("Null ID"), Embedding = vector });
-        }
-        else
-        {
-            existing.Embedding = vector;
-        }
-    }
-
     public async Task<bool> UpdateCardAsync(string collectionId, Card updatedCard)
     {
         await using var tx = await events.BeginAsync();
@@ -256,7 +198,6 @@ public sealed class EfCollectionsRepository(
             property.IsModified = false;
         }
         var changed = entry.State == EntityState.Modified; // EF sends no UPDATE (and no new version) otherwise
-        UpsertEmbedding(updatedCard);                          // no-op if no new embedding was supplied
         await db.SaveChangesAsync();
         if (changed)
         {

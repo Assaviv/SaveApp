@@ -1,10 +1,8 @@
 using SaveApp.Users;
 using CollectionsDB.Persistence;
 using CollectionsDB.Persistence.Repositories;
-using CollectionsDB.Services.Embeddings;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using DotNet.Testcontainers.Builders;
 using Npgsql;
@@ -65,7 +63,6 @@ public sealed class PostgresFixture : IAsyncLifetime
     public static DbContextOptions<CollectionsDBContext> Options(string connectionString) =>
         new DbContextOptionsBuilder<CollectionsDBContext>()
             .UseNpgsql(connectionString, o => o
-                .UseVector()
                 .MigrationsHistoryTable("__EFMigrationsHistory", CollectionsDBContext.Schema))
             .Options;
 
@@ -92,9 +89,6 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public Task<int> ExecuteAsync(string sql, params object[] parameters) =>
         ScalarAsync<int>($"WITH changed AS ({sql} RETURNING 1) SELECT count(*)::int FROM changed", parameters);
-
-    public static EmbeddingService FakeEmbeddings() =>
-        new(new HttpClient(new FakeEmbeddingHandler()), new ConfigurationBuilder().Build());
 }
 
 /// <summary>One user's repositories over one context (one "request").</summary>
@@ -107,13 +101,13 @@ public sealed class UserScope(PostgresFixture fixture, string userId) : IAsyncDi
     public RecordingEventPublisher Events => _events ??= new RecordingEventPublisher(Db, UserId);
     private RecordingEventPublisher? _events;
 
-    public ICollectionsRepository Collections => new EfCollectionsRepository(Db, PostgresFixture.FakeEmbeddings(), Events);
+    public ICollectionsRepository Collections => new EfCollectionsRepository(Db, Events);
 
     public EfSyncRepository Sync => new(Db, User());
 
     /// <summary>The application services over the real repositories, as the DI container wires them.</summary>
     public CollectionsDB.Application.Collections.CollectionsService Service =>
-        new(Collections, PostgresFixture.FakeEmbeddings(), User(),
+        new(Collections, User(),
             NullLogger<CollectionsDB.Application.Collections.CollectionsService>.Instance);
 
     public CollectionsDB.Application.Sync.SyncService SyncService => new(Sync, Service);

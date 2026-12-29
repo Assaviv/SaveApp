@@ -6,7 +6,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using Pgvector;
 
 #nullable disable
 
@@ -23,7 +22,6 @@ namespace CollectionsDB.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "vector");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("CollectionsDB.Domain.Cards.Card", b =>
@@ -86,26 +84,6 @@ namespace CollectionsDB.Persistence.Migrations
                     b.HasIndex("UserId", "Version");
 
                     b.ToTable("cards", "collections");
-                });
-
-            modelBuilder.Entity("CollectionsDB.Domain.Cards.CardEmbedding", b =>
-                {
-                    b.Property<string>("CardId")
-                        .HasColumnType("text");
-
-                    b.Property<Vector>("Embedding")
-                        .IsRequired()
-                        .HasColumnType("vector(768)");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("CardId");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("card_embeddings", "collections");
                 });
 
             modelBuilder.Entity("CollectionsDB.Domain.Collections.Collection", b =>
@@ -226,17 +204,6 @@ namespace CollectionsDB.Persistence.Migrations
                         .HasForeignKey("CollectionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("CollectionsDB.Domain.Cards.CardEmbedding", b =>
-                {
-                    b.HasOne("CollectionsDB.Domain.Cards.Card", "Card")
-                        .WithOne()
-                        .HasForeignKey("CollectionsDB.Domain.Cards.CardEmbedding", "CardId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Card");
                 });
 
             modelBuilder.Entity("CollectionsDB.Domain.Collections.Collection", b =>

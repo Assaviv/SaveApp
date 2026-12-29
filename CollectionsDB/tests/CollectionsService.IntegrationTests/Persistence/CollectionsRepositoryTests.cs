@@ -90,14 +90,14 @@ public class CollectionsRepositoryTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task MoveCard_ToAnotherCollection_KeepsIdAndEmbedding()
+    public async Task MoveCard_ToAnotherCollection_KeepsItsId()
     {
         await using var scope = fixture.As(Data.NewUser());
         var source = Data.Collection();
         var target = Data.Collection(title: "Target");
         await scope.Collections.CreateCollectionAsync(source);
         await scope.Collections.CreateCollectionAsync(target);
-        var card = Data.Embedded(Data.Card("Dog", "Rex"));
+        var card = Data.Card("Dog", "Rex");
         await scope.Collections.CreateCardAsync(source.Id, card);
 
         Assert.True(await scope.Collections.MoveCardAsync(card.Id, target.Id, "m0"));
@@ -107,7 +107,6 @@ public class CollectionsRepositoryTests(PostgresFixture fixture)
         Assert.Empty((await fresh.Collections.GetCollectionAsync(source.Id))!.Cards);
         var moved = Assert.Single((await fresh.Collections.GetCollectionAsync(target.Id))!.Cards);
         Assert.Equal((card.Id, "m0"), (moved.Id, moved.Rank));
-        Assert.True(await fresh.Db.CardEmbeddings.AnyAsync(e => e.CardId == card.Id));
     }
 
     [Fact]
@@ -124,18 +123,17 @@ public class CollectionsRepositoryTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task RemoveCollection_CascadesToCardsAndEmbeddings()
+    public async Task RemoveCollection_CascadesToCards()
     {
         await using var scope = fixture.As(Data.NewUser());
         var collection = Data.Collection();
         await scope.Collections.CreateCollectionAsync(collection);
-        await scope.Collections.CreateCardAsync(collection.Id, Data.Embedded(Data.Card("Dog", "Rex")));
+        await scope.Collections.CreateCardAsync(collection.Id, Data.Card("Dog", "Rex"));
 
         await scope.Collections.RemoveCollectionAsync(collection.Id);
 
         Assert.False(await scope.Db.Collections.AnyAsync());
         Assert.False(await scope.Db.Cards.AnyAsync());
-        Assert.False(await scope.Db.CardEmbeddings.AnyAsync());
     }
 
     [Fact]
@@ -152,44 +150,5 @@ public class CollectionsRepositoryTests(PostgresFixture fixture)
 
         Assert.True(await scope.Collections.CollectionExistsAsync(first.Id));
         Assert.Equal(1, await scope.Db.Collections.CountAsync());
-    }
-
-    [Fact]
-    public async Task CreateCard_EmbeddingOfTheWrongSize_Throws()
-    {
-        await using var scope = fixture.As(Data.NewUser());
-        var collection = Data.Collection();
-        await scope.Collections.CreateCollectionAsync(collection);
-        var card = Data.Card("Dog", "Rex");
-        card.Embedding = [1f, 2f, 3f];
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Collections.CreateCardAsync(collection.Id, card));
-    }
-
-    [Fact]
-    public async Task Search_ReturnsTheNearestCardsFirst_WithinTheDistanceLimit()
-    {
-        await using var scope = fixture.As(Data.NewUser());
-        var collection = Data.Collection();
-        await scope.Collections.CreateCollectionAsync(collection);
-        foreach (var (key, value) in new[] { ("Dog", "Max"), ("Dog", "Rex"), ("Car", "Blue"), ("Dog", "Bo"), ("Dog", "Fido") })
-            await scope.Collections.CreateCardAsync(collection.Id, Data.Embedded(Data.Card(key, value)));
-
-        var results = await scope.Collections.SearchCardsAsync("dog rex");
-
-        Assert.Equal(3, results.Count); // take = 3
-        Assert.Equal("Rex", results[0].Value!.Value.GetString());
-        Assert.All(results, c => Assert.Equal("Dog", c.Key)); // "Car: Blue" shares no word: distance 1 > 0.5
-    }
-
-    [Fact]
-    public async Task Search_CardsWithoutAnEmbedding_AreNeverFound()
-    {
-        await using var scope = fixture.As(Data.NewUser());
-        var collection = Data.Collection();
-        await scope.Collections.CreateCollectionAsync(collection);
-        await scope.Collections.CreateCardAsync(collection.Id, Data.Card("Dog", "Rex")); // embedding failed: none saved
-
-        Assert.Empty(await scope.Collections.SearchCardsAsync("dog rex"));
     }
 }

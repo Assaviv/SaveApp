@@ -1,4 +1,4 @@
--- Read views: the only way another service (AnalyticsService) reads this service's data. Readers never touch collections.*.
+-- Read views: the only way another service (AnalyticsService, SearchService) reads this service's data. Readers never touch collections.*.
 -- Runs after Migrate() on every startup (SqlScripts), so it must stay idempotent.
 -- A view is a contract like the API: add columns only, at the end. A breaking change is a new *_v2 next to v1.
 -- Each view returns only the rows of the user in app.user_id. A reader runs set_config('app.user_id', <sub>, true) in its
@@ -21,12 +21,19 @@ SELECT "Id" AS id, "Title" AS title, "Description" AS description, "Emoji" AS em
 FROM collections.collections
 WHERE "UserId" = current_setting('app.user_id', true);
 
--- value is NULL for IMAGE and AUDIO: their base64 files never leave through a view (a reader that needs one calls the API).
+-- Base64 files never leave through a view (a reader that needs one calls the API): value is NULL for IMAGE and AUDIO, and
+-- value_without_media drops only the data: URLs, so links, artist and album stay. The same rule as CardText.WithoutMedia.
 CREATE OR REPLACE VIEW collections_read.cards_v1 WITH (security_barrier) AS
 SELECT "Id" AS id, "CollectionId" AS collection_id, "Key" AS key,
        CASE WHEN "CardType" IN ('IMAGE', 'AUDIO') THEN NULL ELSE "Value" END AS value,
        "CardType" AS card_type, "IsFavorite" AS is_favorite, "IsArchived" AS is_archived, "Rank" AS rank,
-       version, created_at, updated_at
+       version, created_at, updated_at,
+       CASE
+           WHEN "CardType" = 'IMAGE' AND jsonb_typeof("Value") = 'string' AND starts_with("Value" #>> '{}', 'data:') THEN NULL
+           WHEN "CardType" = 'AUDIO' AND jsonb_typeof("Value") = 'object' THEN "Value" - ARRAY(
+               SELECT f.key FROM jsonb_each_text("Value") f WHERE f.key IN ('src', 'cover') AND starts_with(f.value, 'data:'))
+           ELSE "Value"
+       END AS value_without_media
 FROM collections.cards
 WHERE "UserId" = current_setting('app.user_id', true);
 COMMIT;

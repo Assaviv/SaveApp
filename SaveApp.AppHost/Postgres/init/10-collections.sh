@@ -15,6 +15,7 @@ CREATE ROLE collections_service LOGIN PASSWORD :'svc_password';
 CREATE ROLE shared_reader NOLOGIN;
 
 \connect collections
+-- For SearchService's index. Here because only a superuser can create it.
 CREATE EXTENSION IF NOT EXISTS vector SCHEMA public;
 
 -- Tables, EF history, triggers: only CollectionsService touches these.
