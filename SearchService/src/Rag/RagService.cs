@@ -1,8 +1,6 @@
-using CollectionsDB.Domain.Cards;
-using CollectionsDB.Persistence.Repositories;
-using CollectionsDB.Services.Llm;
+using Card = SaveApp.Contracts.CardResponse;
 
-namespace CollectionsDB.Application.Rag;
+namespace SaveApp.Search.Rag;
 
 public sealed class RagService(
     ICollectionsRepository repository,

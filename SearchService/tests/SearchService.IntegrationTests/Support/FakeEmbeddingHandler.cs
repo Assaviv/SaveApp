@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace CollectionsService.IntegrationTests.Support;
+namespace SaveApp.Search.IntegrationTests.Support;
 
 /// <summary>
 /// Stands in for the embeddings endpoint with a deterministic bag-of-words vector (768 dims, like nomic-embed-text):

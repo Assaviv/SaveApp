@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace CollectionsDB.Services.Embeddings;
+namespace SaveApp.Search.Embeddings;
 
 public sealed class EmbeddingService
 {

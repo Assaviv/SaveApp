@@ -1,15 +1,13 @@
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
-using CollectionsDB.Application.Rag;
-using CollectionsDB.Controllers;
-using CollectionsDB.Domain.Cards;
+using SaveApp.Search.Rag;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 using SaveApp.Contracts;
 
-namespace CollectionsService.Tests.Api;
+namespace SaveApp.Search.Tests;
 
 public class RAGControllerTests
 {
@@ -40,7 +38,7 @@ public class RAGControllerTests
         if (fail is not null) throw fail;
     }
 
-    private static Card Card(string id, string key, string valueJson, CardType type) =>
+    private static CardResponse Card(string id, string key, string valueJson, CardType type) =>
         new() { Id = id, CollectionId = "col-1", Key = key, Value = JsonDocument.Parse(valueJson).RootElement, CardType = type };
 
     [Theory]
@@ -58,7 +56,7 @@ public class RAGControllerTests
     [Fact]
     public async Task StreamsCardsThenTokensThenDone()
     {
-        var cards = new List<Card> { Card("k1", "Dog", "\"Rex\"", CardType.KEY_VALUE) };
+        var cards = new List<CardResponse> { Card("k1", "Dog", "\"Rex\"", CardType.KEY_VALUE) };
         _rag.SearchCardsAsync("dog?").Returns(cards);
         _rag.StreamAnswerAsync("dog?", cards, Arg.Any<CancellationToken>()).Returns(Tokens(["Rex ", "[1]"]));
 
@@ -75,7 +73,7 @@ public class RAGControllerTests
     [Fact]
     public async Task CardsEvent_CarriesTheRealCollectionAndTypeByName()
     {
-        var cards = new List<Card> { Card("k1", "Dog", "\"Rex\"", CardType.KEY_VALUE) };
+        var cards = new List<CardResponse> { Card("k1", "Dog", "\"Rex\"", CardType.KEY_VALUE) };
         _rag.SearchCardsAsync("q").Returns(cards);
         _rag.StreamAnswerAsync("q", cards, Arg.Any<CancellationToken>()).Returns(Tokens([]));
 
@@ -92,7 +90,7 @@ public class RAGControllerTests
     [Fact]
     public async Task CardsEvent_DropsAudioSrc_KeepsTheTags()
     {
-        var cards = new List<Card>
+        var cards = new List<CardResponse>
         {
             Card("k1", "Song", """{"src":"data:audio/mp3;base64,AAAA","artist":"A","cover":"data:image/png;base64,C"}""", CardType.AUDIO)
         };
@@ -111,8 +109,8 @@ public class RAGControllerTests
     [Fact]
     public async Task GenerationFails_SendsAnErrorEvent()
     {
-        _rag.SearchCardsAsync("q").Returns(new List<Card>());
-        _rag.StreamAnswerAsync("q", Arg.Any<IReadOnlyList<Card>>(), Arg.Any<CancellationToken>())
+        _rag.SearchCardsAsync("q").Returns(new List<CardResponse>());
+        _rag.StreamAnswerAsync("q", Arg.Any<IReadOnlyList<CardResponse>>(), Arg.Any<CancellationToken>())
             .Returns(Tokens(["partial"], new HttpRequestException("ollama down")));
 
         await Controller.Search("q");
@@ -127,8 +125,8 @@ public class RAGControllerTests
     {
         using var aborted = new CancellationTokenSource();
         _http.RequestAborted = aborted.Token;
-        _rag.SearchCardsAsync("q").Returns(new List<Card>());
-        _rag.StreamAnswerAsync("q", Arg.Any<IReadOnlyList<Card>>(), Arg.Any<CancellationToken>())
+        _rag.SearchCardsAsync("q").Returns(new List<CardResponse>());
+        _rag.StreamAnswerAsync("q", Arg.Any<IReadOnlyList<CardResponse>>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 aborted.Cancel();

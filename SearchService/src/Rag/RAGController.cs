@@ -1,11 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using SaveApp.Contracts;
-using CollectionsDB.Api.Mapping;
-using CollectionsDB.Application.Rag;
 using Microsoft.AspNetCore.Mvc;
 
-namespace CollectionsDB.Controllers;
+namespace SaveApp.Search.Rag;
 
 [ApiController]
 [Route("api/RAG")]
@@ -71,7 +69,7 @@ public sealed class RAGController(IRagService ragService) : ControllerBase
         return card;
     }
 
-    private async Task GenerateTokens(string query, List<Domain.Cards.Card> results)
+    private async Task GenerateTokens(string query, List<CardResponse> results)
     {
         await foreach (var token in ragService.StreamAnswerAsync(
                            query, results, HttpContext.RequestAborted))

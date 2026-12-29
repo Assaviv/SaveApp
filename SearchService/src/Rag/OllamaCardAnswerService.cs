@@ -1,12 +1,14 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
-using CollectionsDB.Domain.Cards;
+using SaveApp.Search.Embeddings;
 using Microsoft.Extensions.Options;
 using OllamaSharp;
 using OllamaSharp.Models.Chat;
+using SaveApp.Llm;
+using Card = SaveApp.Contracts.CardResponse;
 
-namespace CollectionsDB.Services.Llm;
+namespace SaveApp.Search.Rag;
 
 /// <summary>
 /// Generates answers from retrieved cards using the OllamaSharp client.

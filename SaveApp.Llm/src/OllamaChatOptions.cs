@@ -3,7 +3,7 @@ using OllamaSharp;
 using OllamaSharp.Models;
 using OllamaSharp.Models.Chat;
 
-namespace CollectionsDB.Services.Llm;
+namespace SaveApp.Llm;
 
 /// <summary>
 /// The Ollama server and model one LLM service talks to. Each service binds its own copy

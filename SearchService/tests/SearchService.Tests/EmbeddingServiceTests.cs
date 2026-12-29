@@ -1,10 +1,10 @@
 using System.Net;
 using System.Text.Json;
-using CollectionsDB.Services.Embeddings;
+using SaveApp.Search.Embeddings;
 using CollectionsService.Tests.Support;
 using Microsoft.Extensions.Configuration;
 
-namespace CollectionsService.Tests.Services;
+namespace SaveApp.Search.Tests;
 
 public class EmbeddingServiceTests
 {

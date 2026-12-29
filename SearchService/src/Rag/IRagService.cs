@@ -1,6 +1,6 @@
-using CollectionsDB.Domain.Cards;
+using Card = SaveApp.Contracts.CardResponse;
 
-namespace CollectionsDB.Application.Rag;
+namespace SaveApp.Search.Rag;
 
 public interface IRagService
 {

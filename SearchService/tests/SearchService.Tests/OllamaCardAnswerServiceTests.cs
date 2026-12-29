@@ -1,19 +1,18 @@
 using System.Text.Json;
-using CollectionsDB.Domain.Cards;
-using CollectionsDB.Services.Llm;
+using SaveApp.Search.Rag;
 using CollectionsService.Tests.Support;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SaveApp.Contracts;
 
-namespace CollectionsService.Tests.Services;
+namespace SaveApp.Search.Tests;
 
 public class OllamaCardAnswerServiceTests
 {
     private static OllamaCardAnswerService Create(FakeHttpHandler handler, AnswerOptions? options = null) =>
         new(new HttpClient(handler), Options.Create(options ?? new AnswerOptions()), NullLogger<OllamaCardAnswerService>.Instance);
 
-    private static Card Card(string key, string value) =>
+    private static CardResponse Card(string key, string value) =>
         new() { Key = key, Value = JsonDocument.Parse(JsonSerializer.Serialize(value)).RootElement, CardType = CardType.KEY_VALUE };
 
     private static async Task<List<string>> Collect(IAsyncEnumerable<string> tokens)

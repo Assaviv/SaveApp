@@ -1,4 +1,4 @@
-namespace CollectionsDB.Services.Llm;
+namespace SaveApp.Llm;
 
 public static class TextLimits
 {

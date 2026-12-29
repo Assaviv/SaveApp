@@ -1,7 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.Options;
+using SaveApp.Llm;
 
-namespace CollectionsDB.Services.Llm;
+namespace SaveApp.Search.Rag;
 
 /// <summary>Settings of <see cref="OllamaCardAnswerService"/>, bound from the <c>Answer</c> config section.</summary>
 public sealed class AnswerOptions
