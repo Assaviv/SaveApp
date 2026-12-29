@@ -29,4 +29,9 @@
     <ProjectReference Include="..\..\src\SuggestService.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The fake HTTP handler and Ollama stream builder, from SaveApp.Llm's tests. -->
+    <Compile Include="..\..\..\SaveApp.Llm\tests\SaveApp.Llm.Tests\Support\*.cs" LinkBase="Support" />
+  </ItemGroup>
+
 </Project>

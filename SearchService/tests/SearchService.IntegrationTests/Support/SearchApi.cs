@@ -1,5 +1,5 @@
 using System.Text.Json;
-using SaveApp.Suggest.Tests.Support;
+using SaveApp.Llm.Tests.Support;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;

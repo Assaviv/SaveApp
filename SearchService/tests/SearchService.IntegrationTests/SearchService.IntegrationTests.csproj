@@ -23,9 +23,9 @@
   <ItemGroup>
     <!-- The AppHost's real init scripts: the container gets the same roles, schemas and grants as under Aspire. -->
     <None Include="..\..\..\SaveApp.AppHost\Postgres\init\*.sh" LinkBase="init" CopyToOutputDirectory="PreserveNewest" />
-    <!-- CollectionsService's test host (its real Program.cs), and SuggestService's fake HTTP handler and Ollama stream. -->
+    <!-- CollectionsService's test host (its real Program.cs), and the fake HTTP handler and Ollama stream from SaveApp.Llm's tests. -->
     <Compile Include="..\..\..\CollectionsDB\tests\CollectionsService.IntegrationTests\Support\ApiFactory.cs" LinkBase="CollectionsService" />
-    <Compile Include="..\..\..\SuggestService\tests\SuggestService.Tests\Support\*.cs" LinkBase="SuggestService" />
+    <Compile Include="..\..\..\SaveApp.Llm\tests\SaveApp.Llm.Tests\Support\*.cs" LinkBase="SaveApp.Llm" />
   </ItemGroup>
 
   <ItemGroup>

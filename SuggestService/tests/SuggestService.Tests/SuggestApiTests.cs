@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using SaveApp.Contracts;
-using SaveApp.Suggest.Tests.Support;
+using SaveApp.Llm.Tests.Support;
 
 namespace SaveApp.Suggest.Tests;
 
