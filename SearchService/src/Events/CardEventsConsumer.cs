@@ -161,7 +161,7 @@ public sealed class CardEventsConsumer(
         {
             using var _ = json;
             await using var scope = scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<CardIndex>().ApplyAsync(json.RootElement, ct);
+            await scope.ServiceProvider.GetRequiredService<CardEmbedder>().ApplyAsync(json.RootElement, ct);
             _downCount = 0;
             return true;
         }

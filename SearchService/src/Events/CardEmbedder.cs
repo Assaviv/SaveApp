@@ -11,7 +11,7 @@ namespace SaveApp.Search.Events;
 /// Applies one <see cref="CollectionsEvent"/> to <c>search.card_embeddings</c>, from the event alone. Events arrive in any
 /// order and more than once: the version check in the SQL ignores the old ones. The read before it only saves an embedding.
 /// </summary>
-public sealed class CardIndex(SearchDbContext db, IUserContext user, EmbeddingService embeddingService)
+public sealed class CardEmbedder(SearchDbContext db, IUserContext user, EmbeddingService embeddingService)
 {
     /// <summary>How long a deleted card's row blocks late events: 1 day of send retries + 7 days in Kafka, and some spare.</summary>
     private const int DeletedRowDays = 14;

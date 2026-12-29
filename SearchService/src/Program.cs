@@ -12,7 +12,7 @@ builder.AddServiceDefaults(); // OpenTelemetry (ASP.NET Core, HttpClient, Npgsql
 
 builder.Services.AddControllers();
 
-// The request's user (X-Profile), or the event's user, set by CardIndex; the query filter scopes every EF query to it.
+// The request's user (X-Profile), or the event's user, set by CardEmbedder; the query filter scopes every EF query to it.
 builder.Services.AddCurrentUser();
 
 builder.Services.AddDbContext<SearchDbContext>((sp, options) => options.UseNpgsql(
@@ -23,7 +23,7 @@ builder.Services.AddDbContext<SearchDbContext>((sp, options) => options.UseNpgsq
 // The consumer handles one card at a time, so a slow one holds up the next for at most this long.
 builder.Services.AddHttpClient<EmbeddingService>(c => c.Timeout = TimeSpan.FromSeconds(30));
 
-builder.Services.AddScoped<CardIndex>();
+builder.Services.AddScoped<CardEmbedder>();
 builder.Services.AddSingleton<EventMetrics>();
 builder.Services.ConfigureOpenTelemetryMeterProvider(m => m.AddMeter(EventMetrics.MeterName));
 builder.Services.AddHostedService<CardEventsConsumer>();

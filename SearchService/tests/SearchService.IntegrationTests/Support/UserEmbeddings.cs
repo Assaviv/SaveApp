@@ -11,7 +11,7 @@ using SaveApp.Search.Events;
 namespace SaveApp.Search.IntegrationTests.Support;
 
 /// <summary>One user's vectors. Each event is built and serialized by CollectionsService's code, then applied with its own context.</summary>
-public sealed class UserIndex(PostgresFixture postgres)
+public sealed class UserEmbeddings(PostgresFixture postgres)
 {
     private static readonly JsonSerializerOptions EventOptions = CreateEventOptions();
 
@@ -40,7 +40,7 @@ public sealed class UserIndex(PostgresFixture postgres)
         var user = PostgresFixture.CreateUser();
         await using var db = postgres.CreateContext(user);
         var embeddings = new EmbeddingService(new HttpClient(Embedder, disposeHandler: false), new ConfigurationBuilder().Build());
-        await new CardIndex(db, user, embeddings).ApplyAsync(JsonSerializer.SerializeToElement(e, EventOptions), CancellationToken.None);
+        await new CardEmbedder(db, user, embeddings).ApplyAsync(JsonSerializer.SerializeToElement(e, EventOptions), CancellationToken.None);
     }
 
     private static JsonSerializerOptions CreateEventOptions()

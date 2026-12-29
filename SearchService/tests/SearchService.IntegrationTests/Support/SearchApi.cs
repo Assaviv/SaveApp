@@ -13,7 +13,7 @@ namespace SaveApp.Search.IntegrationTests.Support;
 
 /// <summary>
 /// SearchService's real Program.cs with a fake embedder and Ollama. Without <paramref name="kafka"/> the consumer is left
-/// out: the HTTP tests apply the events themselves (<see cref="UserIndex"/>).
+/// out: the HTTP tests apply the events themselves (<see cref="UserEmbeddings"/>).
 /// </summary>
 public sealed class SearchApi(string connectionString, FakeEmbeddingHandler embedder, string? kafka = null, HttpMessageHandler? ollama = null)
     : WebApplicationFactory<RAGController>

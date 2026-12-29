@@ -9,13 +9,13 @@ using SaveApp.Search.IntegrationTests.Support;
 
 namespace SaveApp.Search.IntegrationTests;
 
-/// <summary>POST api/RAG/search through the real Program.cs, over an index filled by real events.</summary>
+/// <summary>POST api/RAG/search through the real Program.cs, over vectors made from real events.</summary>
 [Collection(PostgresCollection.Name)]
 public class RagApiTests(PostgresFixture postgres) : IAsyncLifetime
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
-    private readonly UserIndex _index = new(postgres);
+    private readonly UserEmbeddings _embeddings = new(postgres);
     private readonly FakeEmbeddingHandler _embedder = new();
     private SearchApi _api = null!;
 
@@ -27,11 +27,11 @@ public class RagApiTests(PostgresFixture postgres) : IAsyncLifetime
 
     public async Task DisposeAsync() => await _api.DisposeAsync();
 
-    private async Task<string> AddAsync(string key, string valueJson, CardType type = CardType.KEY_VALUE, UserIndex? index = null)
+    private async Task<string> AddAsync(string key, string valueJson, CardType type = CardType.KEY_VALUE, UserEmbeddings? owner = null)
     {
-        index ??= _index;
-        var card = await postgres.AddCardAsync(index.UserId, type, key, valueJson);
-        await index.ApplyAsync(CollectionsEventType.CARD_CREATED, card, card.Version);
+        owner ??= _embeddings;
+        var card = await postgres.AddCardAsync(owner.UserId, type, key, valueJson);
+        await owner.ApplyAsync(CollectionsEventType.CARD_CREATED, card, card.Version);
         return card.Id;
     }
 
@@ -49,7 +49,7 @@ public class RagApiTests(PostgresFixture postgres) : IAsyncLifetime
 
     private async Task<List<CardResponse>> FoundAsync(string question)
     {
-        var events = await SearchAsync(_api.ClientFor(_index.UserId), question);
+        var events = await SearchAsync(_api.ClientFor(_embeddings.UserId), question);
         Assert.Equal("cards", events[0].Event);
         return JsonSerializer.Deserialize<List<CardResponse>>(events[0].Data, Json)!;
     }
@@ -59,7 +59,7 @@ public class RagApiTests(PostgresFixture postgres) : IAsyncLifetime
     {
         var id = await AddAsync("Dog", "\"Rex\"");
 
-        var events = await SearchAsync(_api.ClientFor(_index.UserId), "dog rex");
+        var events = await SearchAsync(_api.ClientFor(_embeddings.UserId), "dog rex");
 
         Assert.Equal(["cards", "token", "token", "done"], events.Select(e => e.Event));
         using var cards = JsonDocument.Parse(events[0].Data);
@@ -92,18 +92,18 @@ public class RagApiTests(PostgresFixture postgres) : IAsyncLifetime
     public async Task ADeletedCard_IsNotFound()
     {
         var id = await AddAsync("Dog", "\"Rex\"");
-        await _index.DeleteAsync(id, 1000);
+        await _embeddings.DeleteAsync(id, 1000);
 
         Assert.Empty(await FoundAsync("dog rex"));
     }
 
-    // The index trails CollectionsService by an event, but the cards are read as they are now.
+    // The vectors trail CollectionsService by an event, but the cards are read as they are now.
     [Fact]
     public async Task BeforeTheEventArrives_AnEditShowsItsNewText_AndADeletedCardIsGone()
     {
         var edited = await AddAsync("Dog", "\"Rex\"");
         var deleted = await AddAsync("Dog", "\"Rex\"");
-        await using (var db = postgres.CreateCollectionsContext(_index.UserId))
+        await using (var db = postgres.CreateCollectionsContext(_embeddings.UserId))
         {
             (await db.Cards.SingleAsync(c => c.Id == edited)).Value = JsonSerializer.SerializeToElement("Luna");
             db.Cards.Remove(await db.Cards.SingleAsync(c => c.Id == deleted));
@@ -118,7 +118,7 @@ public class RagApiTests(PostgresFixture postgres) : IAsyncLifetime
     [Fact]
     public async Task AnotherUsersCard_IsNotFound()
     {
-        await AddAsync("Dog", "\"Rex\"", index: new UserIndex(postgres));
+        await AddAsync("Dog", "\"Rex\"", owner: new UserEmbeddings(postgres));
 
         Assert.Empty(await FoundAsync("dog rex"));
     }
@@ -152,7 +152,7 @@ public class RagApiTests(PostgresFixture postgres) : IAsyncLifetime
 
     [Fact]
     public async Task AnEmptyQuestion_Is400() =>
-        Assert.Equal(HttpStatusCode.BadRequest, (await _api.ClientFor(_index.UserId).PostAsJsonAsync("api/RAG/search", "")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _api.ClientFor(_embeddings.UserId).PostAsJsonAsync("api/RAG/search", "")).StatusCode);
 
     [Fact]
     public async Task OllamaFails_TheCardsStillArrive_ThenAnError()
@@ -160,7 +160,7 @@ public class RagApiTests(PostgresFixture postgres) : IAsyncLifetime
         await AddAsync("Dog", "\"Rex\"");
         await using var api = new SearchApi(postgres.SearchConnectionString, _embedder, ollama: FakeHttpHandler.Throwing(new HttpRequestException("down")));
 
-        var events = await SearchAsync(api.ClientFor(_index.UserId), "dog rex");
+        var events = await SearchAsync(api.ClientFor(_embeddings.UserId), "dog rex");
 
         Assert.Equal(["cards", "error"], events.Select(e => e.Event));
     }

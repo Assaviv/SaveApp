@@ -35,7 +35,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    K[("Kafka<br/>collections.events.v1")] -->|"group search"| A["CardIndex applies the event"]
+    K[("Kafka<br/>collections.events.v1")] -->|"group search"| A["CardEmbedder applies the event"]
     A -->|"applied, old or not a card event"| C[commit]
     A -->|fails| H{"check: embed a short text,<br/>SELECT 1"}
     H -->|"fails: outage"| P["pause, check again<br/>1 s to 30 s, no limit"] --> A

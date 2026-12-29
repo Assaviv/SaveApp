@@ -16,7 +16,7 @@ public class KafkaTests(PostgresFixture postgres) : IAsyncLifetime
     private readonly KafkaContainer _kafka = new KafkaBuilder("apache/kafka:4.1.0")
         .WithEnvironment("KAFKA_HEAP_OPTS", "-Xmx512m -Xms256m").Build();
 
-    private readonly UserIndex _index = new(postgres);
+    private readonly UserEmbeddings _embeddings = new(postgres);
     private readonly FakeEmbeddingHandler _embedder = new();
     private readonly string _collectionId = Guid.NewGuid().ToString();
     private ApiFactory _collections = null!;
@@ -28,7 +28,7 @@ public class KafkaTests(PostgresFixture postgres) : IAsyncLifetime
     {
         await _kafka.StartAsync();
         _collections = new ApiFactory(postgres.CollectionsConnectionString, Servers);
-        _client = _collections.ClientFor(_index.UserId);
+        _client = _collections.ClientFor(_embeddings.UserId);
         (await _client.PostAsJsonAsync("api/Collections",
             new CreateCollectionRequest { Id = _collectionId, Title = "Pets", Description = "", Emoji = "🐶" }, ApiFactory.Json)).EnsureSuccessStatusCode();
         await WaitAsync(() => EndOffset(CardEventsConsumer.Topic) == 1);
@@ -55,7 +55,7 @@ public class KafkaTests(PostgresFixture postgres) : IAsyncLifetime
 
         _embedder.BeforeAnswer = _ => Task.CompletedTask;
         await WaitAsync(() => Committed() == 3);
-        foreach (var id in cards) Assert.NotNull((await _index.FindAsync(id))?.Embedding);
+        foreach (var id in cards) Assert.NotNull((await _embeddings.FindAsync(id))?.Embedding);
         Assert.Equal(0, EndOffset(CardEventsConsumer.DeadLetterTopic));
     }
 
@@ -74,12 +74,12 @@ public class KafkaTests(PostgresFixture postgres) : IAsyncLifetime
 
         await WaitAsync(() => Tries("Bad") >= 2);
         Assert.Equal(["Dog: Bad", "Dog: Good", "Dog: Bad"], CardTexts().Take(3));
-        Assert.NotNull((await _index.FindAsync(good))?.Embedding);
+        Assert.NotNull((await _embeddings.FindAsync(good))?.Embedding);
         Assert.Equal(1, Committed()); // up to the bad card, although later events are done
 
         await WaitAsync(() => Committed() == 4);
         Assert.Equal(4, Tries("Bad")); // once, then 3 retries
-        Assert.Null(await _index.FindAsync(bad));
+        Assert.Null(await _embeddings.FindAsync(bad));
         var dead = ReadDeadLetters(2);
         Assert.Equal("not json", dead[0].Value);
         Assert.Contains(bad, dead[1].Value);

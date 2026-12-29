@@ -6,9 +6,9 @@ using SaveApp.Search.IntegrationTests.Support;
 namespace SaveApp.Search.IntegrationTests;
 
 [Collection(PostgresCollection.Name)]
-public class CardIndexTests(PostgresFixture postgres)
+public class CardEmbedderTests(PostgresFixture postgres)
 {
-    private readonly UserIndex _index = new(postgres);
+    private readonly UserEmbeddings _embeddings = new(postgres);
 
     private static Card NewCard(string id, string value) => new()
     {
@@ -20,7 +20,7 @@ public class CardIndexTests(PostgresFixture postgres)
 
     private async Task AssertHasAsync(string id, long version, string text)
     {
-        var row = (await _index.FindAsync(id))!;
+        var row = (await _embeddings.FindAsync(id))!;
         Assert.Equal((version, null), (row.Version, row.DeletedAt));
         Assert.Equal(FakeEmbeddingHandler.Embed(text), row.Embedding!.ToArray());
         Assert.NotNull(row.TextHash);
@@ -28,7 +28,7 @@ public class CardIndexTests(PostgresFixture postgres)
 
     private async Task AssertDeletedAsync(string id, long version)
     {
-        var row = (await _index.FindAsync(id))!;
+        var row = (await _embeddings.FindAsync(id))!;
         Assert.Equal((version, null, null), (row.Version, row.Embedding, row.TextHash));
         Assert.NotNull(row.DeletedAt);
     }
@@ -37,16 +37,16 @@ public class CardIndexTests(PostgresFixture postgres)
     public async Task CreateUpdateMoveDelete_GiveTheExpectedRow()
     {
         var id = NewId();
-        await _index.ApplyAsync(CollectionsEventType.CARD_CREATED, NewCard(id, "Rex"), 1);
+        await _embeddings.ApplyAsync(CollectionsEventType.CARD_CREATED, NewCard(id, "Rex"), 1);
         await AssertHasAsync(id, 1, "Dog: Rex");
 
-        await _index.ApplyAsync(CollectionsEventType.CARD_UPDATED, NewCard(id, "Luna"), 2);
+        await _embeddings.ApplyAsync(CollectionsEventType.CARD_UPDATED, NewCard(id, "Luna"), 2);
         await AssertHasAsync(id, 2, "Dog: Luna");
 
-        await _index.ApplyAsync(CollectionsEventType.CARD_MOVED, NewCard(id, "Luna"), 3);
+        await _embeddings.ApplyAsync(CollectionsEventType.CARD_MOVED, NewCard(id, "Luna"), 3);
         await AssertHasAsync(id, 3, "Dog: Luna");
 
-        await _index.DeleteAsync(id, 4);
+        await _embeddings.DeleteAsync(id, 4);
         await AssertDeletedAsync(id, 4);
     }
 
@@ -54,18 +54,18 @@ public class CardIndexTests(PostgresFixture postgres)
     public async Task OlderAndRepeatedEvents_AreIgnored()
     {
         var deleted = NewId(); // never seen before its delete
-        await _index.DeleteAsync(deleted, 3);
-        await _index.ApplyAsync(CollectionsEventType.CARD_UPDATED, NewCard(deleted, "Rex"), 2);
-        await _index.ApplyAsync(CollectionsEventType.CARD_CREATED, NewCard(deleted, "Rex"), 1);
+        await _embeddings.DeleteAsync(deleted, 3);
+        await _embeddings.ApplyAsync(CollectionsEventType.CARD_UPDATED, NewCard(deleted, "Rex"), 2);
+        await _embeddings.ApplyAsync(CollectionsEventType.CARD_CREATED, NewCard(deleted, "Rex"), 1);
         await AssertDeletedAsync(deleted, 3);
 
         var updated = NewId();
-        await _index.ApplyAsync(CollectionsEventType.CARD_UPDATED, NewCard(updated, "Luna"), 2);
-        await _index.ApplyAsync(CollectionsEventType.CARD_CREATED, NewCard(updated, "Rex"), 1);
-        await _index.ApplyAsync(CollectionsEventType.CARD_UPDATED, NewCard(updated, "Luna"), 2);
-        await _index.DeleteAsync(updated, 1);
+        await _embeddings.ApplyAsync(CollectionsEventType.CARD_UPDATED, NewCard(updated, "Luna"), 2);
+        await _embeddings.ApplyAsync(CollectionsEventType.CARD_CREATED, NewCard(updated, "Rex"), 1);
+        await _embeddings.ApplyAsync(CollectionsEventType.CARD_UPDATED, NewCard(updated, "Luna"), 2);
+        await _embeddings.DeleteAsync(updated, 1);
         await AssertHasAsync(updated, 2, "Dog: Luna");
-        Assert.Single(_index.Embedder.Texts);
+        Assert.Single(_embeddings.Embedder.Texts);
     }
 
     [Theory]
@@ -76,17 +76,17 @@ public class CardIndexTests(PostgresFixture postgres)
         var id = NewId();
         var embedding = new TaskCompletionSource();
         var answer = new TaskCompletionSource();
-        _index.Embedder.BeforeAnswer = text =>
+        _embeddings.Embedder.BeforeAnswer = text =>
         {
             if (!text.EndsWith("Rex")) return Task.CompletedTask;
             embedding.SetResult();
             return answer.Task;
         };
 
-        var older = _index.ApplyAsync(CollectionsEventType.CARD_CREATED, NewCard(id, "Rex"), 1);
+        var older = _embeddings.ApplyAsync(CollectionsEventType.CARD_CREATED, NewCard(id, "Rex"), 1);
         await embedding.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        if (newerIsDelete) await _index.DeleteAsync(id, 2);
-        else await _index.ApplyAsync(CollectionsEventType.CARD_UPDATED, NewCard(id, "Luna"), 2);
+        if (newerIsDelete) await _embeddings.DeleteAsync(id, 2);
+        else await _embeddings.ApplyAsync(CollectionsEventType.CARD_UPDATED, NewCard(id, "Luna"), 2);
         answer.SetResult();
         await older;
 
@@ -98,33 +98,33 @@ public class CardIndexTests(PostgresFixture postgres)
     public async Task UnchangedText_IsNotEmbeddedAgain()
     {
         var id = NewId();
-        await _index.ApplyAsync(CollectionsEventType.CARD_CREATED, NewCard(id, "Rex"), 1);
+        await _embeddings.ApplyAsync(CollectionsEventType.CARD_CREATED, NewCard(id, "Rex"), 1);
         var favorite = NewCard(id, "Rex");
         favorite.IsFavorite = true;
-        await _index.ApplyAsync(CollectionsEventType.CARD_UPDATED, favorite, 2);
+        await _embeddings.ApplyAsync(CollectionsEventType.CARD_UPDATED, favorite, 2);
 
-        Assert.Single(_index.Embedder.Texts);
+        Assert.Single(_embeddings.Embedder.Texts);
         await AssertHasAsync(id, 2, "Dog: Rex");
     }
 
     [Fact]
     public async Task ADelete_PrunesOnlyThisUsersRowsDeletedOver14DaysAgo()
     {
-        var other = new UserIndex(postgres);
+        var other = new UserEmbeddings(postgres);
         var (old, recent, live, others, last) = (NewId(), NewId(), NewId(), NewId(), NewId());
-        await _index.DeleteAsync(old, 1);
-        await _index.DeleteAsync(recent, 2);
-        await _index.ApplyAsync(CollectionsEventType.CARD_CREATED, NewCard(live, "Rex"), 3);
+        await _embeddings.DeleteAsync(old, 1);
+        await _embeddings.DeleteAsync(recent, 2);
+        await _embeddings.ApplyAsync(CollectionsEventType.CARD_CREATED, NewCard(live, "Rex"), 3);
         await other.DeleteAsync(others, 1);
         await SetDeletedDaysAgoAsync(15, old, others);
         await SetDeletedDaysAgoAsync(13, recent);
 
-        await _index.DeleteAsync(last, 4);
+        await _embeddings.DeleteAsync(last, 4);
 
-        Assert.Null(await _index.FindAsync(old));
-        Assert.NotNull(await _index.FindAsync(recent));
-        Assert.NotNull(await _index.FindAsync(live));
-        Assert.NotNull(await _index.FindAsync(last));
+        Assert.Null(await _embeddings.FindAsync(old));
+        Assert.NotNull(await _embeddings.FindAsync(recent));
+        Assert.NotNull(await _embeddings.FindAsync(live));
+        Assert.NotNull(await _embeddings.FindAsync(last));
         Assert.NotNull(await other.FindAsync(others));
     }
 
