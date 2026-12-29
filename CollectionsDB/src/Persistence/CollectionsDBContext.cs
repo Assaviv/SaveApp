@@ -17,7 +17,6 @@ public sealed class CollectionsDBContext : DbContext
 
     public DbSet<Collection> Collections => Set<Collection>();
     public DbSet<Card> Cards => Set<Card>();
-    public DbSet<CardEmbedding> CardEmbeddings => Set<CardEmbedding>();
     public DbSet<Tombstone> Tombstones => Set<Tombstone>();
 
     private readonly ICurrentUser _currentUser;
@@ -36,9 +35,6 @@ public sealed class CollectionsDBContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
-
-        // The shared DB's init script creates the extension in public; this IF NOT EXISTS no-op keeps a bare dev DB working.
-        modelBuilder.HasPostgresExtension("vector");
 
         modelBuilder.Entity<Collection>(e =>
         {
@@ -90,9 +86,6 @@ public sealed class CollectionsDBContext : DbContext
             // Shadow property: no change needed in the Card model.
             e.Property<string>(UserIdProperty).IsRequired();
 
-            // The embedding lives in card_embeddings, not on this table.
-            e.Ignore(c => c.Embedding);
-
             // One index range scan loads a whole collection, already in order.
             e.HasIndex(c => new { c.CollectionId, c.Rank });
 
@@ -106,25 +99,6 @@ public sealed class CollectionsDBContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
 
             e.HasQueryFilter(c => EF.Property<string>(c, UserIdProperty) == CurrentUserId);
-        });
-
-        modelBuilder.Entity<CardEmbedding>(e =>
-        {
-            e.ToTable("card_embeddings");
-            e.HasKey(x => x.CardId);
-            e.Property(x => x.Embedding).HasColumnType("vector(768)").IsRequired();
-
-            // Denormalized owner, like on cards: search reads only this user's rows through the
-            // UserId index and ranks them exactly.
-            e.Property<string>(UserIdProperty).IsRequired();
-            e.HasIndex(UserIdProperty);
-
-            e.HasOne(x => x.Card)
-                .WithOne()
-                .HasForeignKey<CardEmbedding>(x => x.CardId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            e.HasQueryFilter(x => EF.Property<string>(x, UserIdProperty) == CurrentUserId);
         });
 
         // Rows come only from the AFTER DELETE trigger, so StampOwner never sees them.
@@ -190,7 +164,6 @@ public sealed class CollectionsDBContext : DbContext
                     collection.UserId = CurrentUserId;
                     break;
                 case Card:
-                case CardEmbedding:
                     entry.Property(UserIdProperty).CurrentValue = CurrentUserId;
                     break;
             }

@@ -24,7 +24,7 @@ public class SchemaTests(PostgresFixture fixture)
             " AND table_name NOT IN ('published', 'received')"); // CAP's, created by the host's startup (EventOutboxApiTests)
 
         Assert.Equal(
-            ["__EFMigrationsHistory", "card_embeddings", "cards", "collections", "tombstones", "user_versions"],
+            ["__EFMigrationsHistory", "cards", "collections", "tombstones", "user_versions"],
             tables!);
         Assert.Equal(0L, await fixture.ScalarAsync<long>(
             "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'"));

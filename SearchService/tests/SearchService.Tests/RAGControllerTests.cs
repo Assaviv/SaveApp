@@ -88,25 +88,6 @@ public class RAGControllerTests
     }
 
     [Fact]
-    public async Task CardsEvent_DropsAudioSrc_KeepsTheTags()
-    {
-        var cards = new List<CardResponse>
-        {
-            Card("k1", "Song", """{"src":"data:audio/mp3;base64,AAAA","artist":"A","cover":"data:image/png;base64,C"}""", CardType.AUDIO)
-        };
-        _rag.SearchCardsAsync("q").Returns(cards);
-        _rag.StreamAnswerAsync("q", cards, Arg.Any<CancellationToken>()).Returns(Tokens([]));
-
-        await Controller.Search("q");
-
-        using var json = JsonDocument.Parse(Events()[0].Data);
-        var value = json.RootElement[0].GetProperty("value");
-        Assert.False(value.TryGetProperty("src", out _));
-        Assert.Equal("A", value.GetProperty("artist").GetString());
-        Assert.True(value.TryGetProperty("cover", out _));
-    }
-
-    [Fact]
     public async Task GenerationFails_SendsAnErrorEvent()
     {
         _rag.SearchCardsAsync("q").Returns(new List<CardResponse>());

@@ -3,10 +3,10 @@ using Card = SaveApp.Contracts.CardResponse;
 namespace SaveApp.Search.Rag;
 
 public sealed class RagService(
-    ICollectionsRepository repository,
+    CardSearch search,
     OllamaCardAnswerService answerService) : IRagService
 {
-    public Task<List<Card>> SearchCardsAsync(string query) => repository.SearchCardsAsync(query);
+    public Task<List<Card>> SearchCardsAsync(string query) => search.SearchCardsAsync(query);
 
     public IAsyncEnumerable<string> StreamAnswerAsync(
         string question,

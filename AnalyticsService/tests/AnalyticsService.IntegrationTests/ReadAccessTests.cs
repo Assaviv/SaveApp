@@ -14,7 +14,6 @@ public class ReadAccessTests(PostgresFixture fixture)
     [Theory]
     [InlineData("SELECT count(*) FROM collections.cards")]
     [InlineData("SELECT count(*) FROM collections.collections")]
-    [InlineData("SELECT count(*) FROM collections.card_embeddings")]
     public async Task CollectionsTables_AreNotReadable(string sql)
     {
         var error = await Assert.ThrowsAsync<PostgresException>(() => fixture.AnalyticsScalarAsync(sql, NewUser()));

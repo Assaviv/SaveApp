@@ -9,9 +9,18 @@
     <Project Path="AnalyticsService/tests/AnalyticsService.Tests/AnalyticsService.Tests.csproj" />
     <Project Path="AnalyticsService/tests/AnalyticsService.IntegrationTests/AnalyticsService.IntegrationTests.csproj" />
   </Folder>
+  <Folder Name="/SearchService/">
+    <Project Path="SearchService/src/SearchService.csproj" />
+    <Project Path="SearchService/tests/SearchService.Tests/SearchService.Tests.csproj" />
+    <Project Path="SearchService/tests/SearchService.IntegrationTests/SearchService.IntegrationTests.csproj" />
+  </Folder>
   <Project Path="SaveApp.AppHost/SaveApp.AppHost.csproj" />
   <Project Path="contracts/dotnet/SaveApp.Contracts.csproj" />
   <Project Path="SaveApp.ServiceDefaults/SaveApp.ServiceDefaults.csproj" />
+  <Folder Name="/SaveApp.Llm/">
+    <Project Path="SaveApp.Llm/src/SaveApp.Llm.csproj" />
+    <Project Path="SaveApp.Llm/tests/SaveApp.Llm.Tests/SaveApp.Llm.Tests.csproj" />
+  </Folder>
   <Folder Name="/SaveApp.Users/">
     <Project Path="SaveApp.Users/src/SaveApp.Users.csproj" />
     <Project Path="SaveApp.Users/tests/SaveApp.Users.Tests/SaveApp.Users.Tests.csproj" />

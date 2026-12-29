@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- SearchService: embeds the cards from CollectionsService's Kafka events and answers api/RAG. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SaveApp.Search</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Confluent.Kafka" Version="2.16.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Npgsql" Version="10.0.3" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <PackageReference Include="Pgvector.EntityFrameworkCore" Version="0.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SearchService.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\SaveApp.ServiceDefaults\SaveApp.ServiceDefaults.csproj" />
+    <!-- The user of a request (X-Profile) or an event (set by the consumer); the query filter scopes every read to it. -->
+    <ProjectReference Include="..\..\SaveApp.Users\src\SaveApp.Users.csproj" />
+    <!-- Ollama options and helpers, shared with CollectionsService's suggestions. -->
+    <ProjectReference Include="..\..\SaveApp.Llm\src\SaveApp.Llm.csproj" />
+    <!-- Wire models, generated from contracts/. -->
+    <ProjectReference Include="..\..\contracts\dotnet\SaveApp.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

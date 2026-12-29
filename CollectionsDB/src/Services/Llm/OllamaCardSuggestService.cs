@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.Extensions.Options;
 using OllamaSharp;
 using OllamaSharp.Models.Chat;
+using SaveApp.Llm;
 
 namespace CollectionsDB.Services.Llm;
 

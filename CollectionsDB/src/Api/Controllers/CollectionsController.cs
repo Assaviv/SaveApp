@@ -92,7 +92,7 @@ public class CollectionsController : ControllerBase
         return Ok();
     }
 
-    // {id} is the target collection. The card keeps its id (and its embedding).
+    // {id} is the target collection. The card keeps its id.
     // Moves a card to collection {id} at the rank the client picked. A move within the same collection
     // is a reorder. Idempotent (same target + rank), so outbox retries are safe.
     [HttpPost("{id:length(36)}/Cards/{cardId}/move")]

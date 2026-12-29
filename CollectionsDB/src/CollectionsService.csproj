@@ -17,9 +17,7 @@
     </PackageReference>
     <PackageReference Include="Npgsql" Version="10.0.3" /> <!-- Match major version 10 if using Npgsql 10 ecosystem, or keep 9.x if compatible -->
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
-    <PackageReference Include="Pgvector.EntityFrameworkCore" Version="0.3.0" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.3.1" />
-    <PackageReference Include="OllamaSharp" Version="5.5.2" />
   </ItemGroup>
 
   <ItemGroup>
@@ -40,6 +38,8 @@
     <ProjectReference Include="..\..\SaveApp.ServiceDefaults\SaveApp.ServiceDefaults.csproj" />
     <!-- CurrentUser (X-Profile) and the 401 for a request without a user. -->
     <ProjectReference Include="..\..\SaveApp.Users\src\SaveApp.Users.csproj" />
+    <!-- Ollama options and helpers, shared with SearchService's answers. -->
+    <ProjectReference Include="..\..\SaveApp.Llm\src\SaveApp.Llm.csproj" />
     <!-- Wire models, generated from contracts/. -->
     <ProjectReference Include="..\..\contracts\dotnet\SaveApp.Contracts.csproj" />
   </ItemGroup>

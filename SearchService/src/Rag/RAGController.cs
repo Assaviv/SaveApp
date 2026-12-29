@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using SaveApp.Contracts;
 using Microsoft.AspNetCore.Mvc;
 
@@ -26,9 +25,8 @@ public sealed class RAGController(IRagService ragService) : ControllerBase
             return;
         }
 
+        // With the real collectionId and cardType: the chat opens a source in its collection and previews it by type.
         var results = await ragService.SearchCardsAsync(query);
-        // The real collectionId and cardType: the chat opens a source in its collection and previews it by type.
-        var cards = results.Select(card => WithoutAudioSrc(card.ToResponse())).ToList();
 
         Response.StatusCode = StatusCodes.Status200OK;
         Response.ContentType = "text/event-stream";
@@ -36,7 +34,7 @@ public sealed class RAGController(IRagService ragService) : ControllerBase
         Response.Headers.Append("X-Accel-Buffering", "no");
 
         await Response.StartAsync(HttpContext.RequestAborted);
-        await WriteSseEventAsync("cards", JsonSerializer.Serialize(cards, SseJsonOptions), HttpContext.RequestAborted);
+        await WriteSseEventAsync("cards", JsonSerializer.Serialize(results, SseJsonOptions), HttpContext.RequestAborted);
 
         try
         {
@@ -51,22 +49,6 @@ public sealed class RAGController(IRagService ragService) : ControllerBase
             await WriteSseEventAsync(
                 "error", JsonSerializer.Serialize("Answer generation failed."), CancellationToken.None);
         }
-    }
-
-    /// <summary>
-    /// Drops an AUDIO card's <c>src</c> (the whole file as base64, often megabytes): the chat previews it from its
-    /// tags and cover only, and the cards event goes out before the first token, so a big one stalls the stream.
-    /// </summary>
-    private static CardResponse WithoutAudioSrc(CardResponse card)
-    {
-        if (card.CardType == CardType.AUDIO &&
-            card.Value is JsonElement { ValueKind: JsonValueKind.Object } value &&
-            JsonNode.Parse(value.GetRawText()) is JsonObject audio)
-        {
-            audio.Remove("src");
-            card.Value = audio;
-        }
-        return card;
     }
 
     private async Task GenerateTokens(string query, List<CardResponse> results)

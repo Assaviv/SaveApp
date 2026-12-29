@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Unit tests for CollectionsDB/src (CollectionsService). No Postgres or Ollama: repositories are substituted
-       and HTTP clients (embeddings, Ollama) run against a fake handler. -->
+       and the Ollama HTTP client runs against a fake handler. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>

@@ -14,10 +14,17 @@ public sealed partial class FakeEmbeddingHandler : HttpMessageHandler
 {
     public const int Dimensions = 768;
 
+    public List<string> Texts { get; } = [];
+
+    /// <summary>Runs before each answer, with the text: a test can wait or throw here.</summary>
+    public Func<string, Task> BeforeAnswer { get; set; } = _ => Task.CompletedTask;
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
         var input = body.RootElement.GetProperty("input").GetString()!;
+        lock (Texts) Texts.Add(input);
+        await BeforeAnswer(input);
         var vector = Embed(input);
         return new HttpResponseMessage(HttpStatusCode.OK)
         {

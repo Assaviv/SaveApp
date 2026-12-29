@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.Options;
+using SaveApp.Llm;
 
 namespace CollectionsDB.Services.Llm;
 

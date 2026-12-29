@@ -11,7 +11,7 @@ public class TenancyTests(PostgresFixture fixture)
     {
         await using var owner = fixture.As(userId);
         var collection = Data.Collection();
-        var card = Data.Embedded(Data.Card("Dog", "Rex"));
+        var card = Data.Card("Dog", "Rex");
         await owner.Collections.CreateCollectionAsync(collection);
         await owner.Collections.CreateCardAsync(collection.Id, card);
         return (collection.Id, card.Id);
@@ -32,13 +32,12 @@ public class TenancyTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task CardsAndEmbeddings_CarryTheirOwner()
+    public async Task Cards_CarryTheirOwner()
     {
         var user = Data.NewUser();
         var (_, cardId) = await SeedAsync(user);
 
         Assert.Equal(user, await fixture.ScalarAsync<string>("""SELECT "UserId" FROM collections.cards WHERE "Id" = $1""", cardId));
-        Assert.Equal(user, await fixture.ScalarAsync<string>("""SELECT "UserId" FROM collections.card_embeddings WHERE "CardId" = $1""", cardId));
     }
 
     [Fact]
@@ -50,7 +49,6 @@ public class TenancyTests(PostgresFixture fixture)
         Assert.Null(await other.Collections.GetCollectionAsync(collectionId));
         Assert.False(await other.Collections.CollectionExistsAsync(collectionId));
         Assert.False(await other.Db.Cards.AnyAsync(c => c.Id == cardId));
-        Assert.False(await other.Db.CardEmbeddings.AnyAsync(e => e.CardId == cardId));
     }
 
     [Fact]
@@ -83,14 +81,5 @@ public class TenancyTests(PostgresFixture fixture)
             await other.Collections.CreateCardAsync(collectionId, intruder);
 
         Assert.Equal(0L, await fixture.ScalarAsync<long>("""SELECT count(*) FROM collections.cards WHERE "Id" = $1""", intruder.Id));
-    }
-
-    [Fact]
-    public async Task Search_RanksOnlyTheUsersOwnEmbeddings()
-    {
-        await SeedAsync(Data.NewUser()); // someone else's "Dog: Rex"
-        await using var scope = fixture.As(Data.NewUser());
-
-        Assert.Empty(await scope.Collections.SearchCardsAsync("dog rex"));
     }
 }
