@@ -39,10 +39,10 @@ public class OllamaCardSuggestServiceTests
     }
 
     [Fact]
-    public async Task Suggest_SendsModelContextAndStop_FromSuggestOptions()
+    public async Task Suggest_SendsModelAndStop_AndNoServerSettings()
     {
         var handler = Ollama.ChatHandler("x");
-        var options = new SuggestOptions { Ollama = { Model = "m:1", ContextTokens = 2048, KeepAlive = "5m" } };
+        var options = new SuggestOptions { Ollama = { Model = "m:1" } };
 
         await Create(handler, options).SuggestAsync("a", "k", null, null, [], CancellationToken.None);
 
@@ -51,8 +51,8 @@ public class OllamaCardSuggestServiceTests
         using var json = JsonDocument.Parse(body);
         var root = json.RootElement;
         Assert.Equal("m:1", root.GetProperty("model").GetString());
-        Assert.Equal("5m", root.GetProperty("keep_alive").GetString());
-        Assert.Equal(2048, root.GetProperty("options").GetProperty("num_ctx").GetInt32());
+        Assert.False(root.TryGetProperty("keep_alive", out _));
+        Assert.False(root.GetProperty("options").TryGetProperty("num_ctx", out _));
         Assert.Equal(24, root.GetProperty("options").GetProperty("num_predict").GetInt32());
         Assert.Equal("\n", root.GetProperty("options").GetProperty("stop")[0].GetString());
     }

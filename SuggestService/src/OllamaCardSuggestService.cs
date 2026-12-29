@@ -9,7 +9,7 @@ namespace SaveApp.Suggest;
 
 /// <summary>
 /// Completes the value of a card being typed. Configured by <c>Suggest:Ollama</c> on its own: on the
-/// same Ollama server as SearchService's answers, keep the two in step so neither reloads the model.
+/// same Ollama server as SearchService's answers, use the same model so only one is loaded.
 /// </summary>
 public sealed class OllamaCardSuggestService
 {

@@ -8,8 +8,9 @@ namespace SaveApp.Llm;
 /// <summary>
 /// The Ollama server and model one LLM service talks to. Each service binds its own copy
 /// (<c>Answer:Ollama</c>, <c>Suggest:Ollama</c>), so each can run against a different server.
-/// Services that share one Ollama server must use the same <see cref="Model"/>, <see cref="ContextTokens"/>
-/// and <see cref="KeepAlive"/>: Ollama reloads the model (~30 s on a CPU-only host) whenever they differ.
+/// Services that share one Ollama server should use the same <see cref="Model"/>, so it loads only one.
+/// Context size and keep-alive belong to the server (<c>OLLAMA_CONTEXT_LENGTH</c>, <c>OLLAMA_KEEP_ALIVE</c>) and
+/// are never sent: a request with another context size makes Ollama reload the model (~30 s on a CPU-only host).
 /// </summary>
 public sealed class OllamaChatOptions
 {
@@ -18,17 +19,6 @@ public sealed class OllamaChatOptions
 
     [Required]
     public string Model { get; set; } = "qwen3:4b-instruct-2507-q4_K_M";
-
-    /// <summary>num_ctx sent with every request. Ollama's default today.</summary>
-    [Range(512, 131072)]
-    public int ContextTokens { get; set; } = 4096;
-
-    /// <summary>
-    /// How long Ollama keeps the model loaded after a request. A negative duration means "forever";
-    /// it needs a unit, because Ollama rejects the bare string "-1" with a 400.
-    /// </summary>
-    [Required]
-    public string KeepAlive { get; set; } = "-1m";
 
     /// <summary>HTTP timeout for one request, generation included.</summary>
     [Range(typeof(TimeSpan), "00:00:01", "01:00:00")]
@@ -41,17 +31,15 @@ public sealed class OllamaChatOptions
         return new OllamaApiClient(httpClient) { SelectedModel = Model };
     }
 
-    /// <summary>A chat request carrying this server's model, num_ctx and keep-alive.</summary>
+    /// <summary>A chat request for this server's model.</summary>
     public ChatRequest CreateRequest(IEnumerable<Message> messages, int numPredict, float? temperature = null, string[]? stop = null) =>
         new()
         {
             Model = Model,
             Think = false,
-            KeepAlive = KeepAlive,
             Messages = messages.ToList(),
             Options = new RequestOptions
             {
-                NumCtx = ContextTokens,
                 NumPredict = numPredict,
                 Temperature = temperature,
                 Stop = stop,
