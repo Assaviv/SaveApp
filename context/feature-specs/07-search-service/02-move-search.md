@@ -141,19 +141,19 @@ Ranking, the distance limit, the prompt and the number of sources stay the same.
 
 ## Check When Done
 - [ ] The PR shows the moved files as renames, and nothing about embeddings, RAG or Pgvector is left in `CollectionsDB/`.
-- [ ] SearchService has no CAP package and no CAP tables.
-- [ ] The moved tests pass.
-- [ ] New automated tests, for the key rules only:
-  - [ ] **Versions:** create, update, move and delete give the expected row, and every row of the order table is ignored, also when the older event is still embedding while the newer one is saved.
-  - [ ] **Unchanged text** doesn't call the embedder.
-  - [ ] **Pruning** removes that user's deleted rows older than 14 days, and only those.
-  - [ ] **Outage** (real broker, events published by CollectionsService): with the embedder down, nothing is committed and nothing is dead-lettered. When it is back, every event is applied.
-  - [ ] **One bad card** (same setup): the next event is applied before the failed card's retry, and the offset isn't committed past the failed one until it is finished. A card that keeps failing, and broken JSON, go to the dead-letter topic.
-  - [ ] **Backoff:** the delay doubles and stays within the jitter range.
-  - [ ] **Tenancy:** a search never returns another user's card, and `search_service` can't read `collections.*`.
-  - [ ] **View:** image links, artist and album are kept; uploaded media is not returned.
+- [x] SearchService has no CAP package and no CAP tables.
+- [x] The moved tests pass.
+- [x] New automated tests, for the key rules only:
+  - [x] **Versions:** create, update, move and delete give the expected row, and every row of the order table is ignored, also when the older event is still embedding while the newer one is saved.
+  - [x] **Unchanged text** doesn't call the embedder.
+  - [x] **Pruning** removes that user's deleted rows older than 14 days, and only those.
+  - [x] **Outage** (real broker, events published by CollectionsService): with the embedder down, nothing is committed and nothing is dead-lettered. When it is back, every event is applied.
+  - [x] **One bad card** (same setup): the next event is applied before the failed card's retry, and the offset isn't committed past the failed one until it is finished. A card that keeps failing, and broken JSON, go to the dead-letter topic.
+  - [x] **Backoff:** the delay doubles and stays within the jitter range.
+  - [x] **Tenancy:** a search never returns another user's card, and `search_service` can't read `collections.*`.
+  - [x] **View:** image links, artist and album are kept; uploaded media is not returned.
 - [ ] CollectionsService saves a card with Ollama stopped, with no delay.
-- [ ] `scripts/check-breaking.sh feat/search-service` passes.
+- [x] `scripts/check-breaking.sh feat/search-service` passes.
 - [ ] `aspire run`, on web and mobile:
   - [ ] A new card is found shortly after it is saved, then its edited text, and after a delete it is not found.
   - [ ] Closing the chat mid-answer stops Ollama.
