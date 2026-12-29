@@ -3,7 +3,7 @@
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
 | 01 | Search index, copied next to the old code | – | – | ❌ Dropped, now part of 02 | [#94](https://github.com/Assaviv/SaveApp/pull/94) (closed) |
-| 02 | [Move search and embeddings](02-move-search.md) | SearchService (new) + CollectionsService + Gateway + AppHost + `SaveApp.Llm` (new) | 03 | 🟨 In review | [#97](https://github.com/Assaviv/SaveApp/pull/97) (replaces [#96](https://github.com/Assaviv/SaveApp/pull/96), the old design, closed) |
+| 02 | [Move search and embeddings](02-move-search.md) | SearchService (new) + CollectionsService + Gateway + AppHost + `SaveApp.Llm` (new) | 03 | ✅ Done | [#97](https://github.com/Assaviv/SaveApp/pull/97) (replaces [#96](https://github.com/Assaviv/SaveApp/pull/96), the old design, closed) |
 | 03 | [Source thumbnails from the local store](03-local-thumbnails.md) | Client (`libs/data-access`, `libs/feature-chat`) | – | ✅ Done | [#95](https://github.com/Assaviv/SaveApp/pull/95) |
 
 Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ❌ Dropped
@@ -58,4 +58,4 @@ chat  → gateway /api/RAG/** → SearchService → nearest vectors → cards fr
 
 ## Branches
 - Feature branch: `feat/search-service`. Sub-feature PRs go **into it**, not into `main`.
-- 03 (#95) is merged. 02 (#97) is next. Then one PR merges `feat/search-service` into `main`.
+- 03 (#95) and 02 (#97) are merged. One PR merges `feat/search-service` into `main`.
