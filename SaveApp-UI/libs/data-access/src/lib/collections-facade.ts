@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { distinctUntilChanged, firstValueFrom, map, Observable, shareReplay, switchMap } from 'rxjs';
 import { CardRequest, CardResponse, CollectionKind, CollectionMetadataResponse, UpdateCollectionRequest } from '@save-app/contracts';
 import { CollectionsApi } from './collections-api';
+import { trimCardText } from './card-text';
 import { isValidRank, rankBetween, ranksBetween } from './rank';
 
 @Injectable({ providedIn: 'root' })
@@ -47,11 +48,11 @@ export class CollectionsFacade {
    * so a card created offline keeps the time it was made, not the upload time.
    */
   createCard(collectionId: string, card: CardRequest): Promise<void> {
-    return this.api.createCardByCollectionId(collectionId, { createdAt: new Date().toISOString(), ...card });
+    return this.api.createCardByCollectionId(collectionId, { createdAt: new Date().toISOString(), ...trimCardText(card) });
   }
 
   updateCard(collectionId: string, card: CardResponse): Promise<void> {
-    return this.api.updateCardFromCollection(collectionId, card);
+    return this.api.updateCardFromCollection(collectionId, trimCardText(card));
   }
 
   deleteCard(collectionId: string, cardId: string): Promise<void> {

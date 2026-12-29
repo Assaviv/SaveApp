@@ -104,6 +104,8 @@ To add a card type: add it to `CardType` in `contracts/schemas/card.yaml` (every
 
 **Text limit.** A card holds up to 150,000 characters (key + value, uploaded media not counted; `isCardTextTooLong` in `data-access/card-text.ts`, the same limit as the server's `CardText`). The composer and card editing refuse more with a message and keep the text, and the Android share sheet refuses it with a toast. It is checked before saving because the server's 400 would block the outbox.
 
+**Newlines.** `CollectionsFacade.createCard` / `updateCard` trim the ends of the key and text value (`trimCardText`); newlines inside the text are kept, and the cards show them (`white-space: pre-line`).
+
 **AI suggestions (`feature-inputs`).** When the `ai` setting is on, the composer completes the **value** of KEY_VALUE and STORY cards (never the key) with the server's LLM. After a 500 ms pause in the focused value, `CardSuggestService` posts to `POST /api/Suggest` with the key, the value so far and the current collection's title, description and its last 3 cards (read from Dexie). The answer shows as grey ghost text after the caret (a mirror element behind the textarea), and Tab or Enter appends it. Typing the start of the ghost only shortens it, a newer keystroke cancels the request in flight (`switchMap`), and a value with a newline or over 1000 chars (`MAX_SUGGEST_INPUT`, matching the server's `Suggest:MaxValueChars`) sends nothing. Nothing is sent either while `SYNC_ACTIVE` is false (signed out or offline).
 
 ## Data access: local-first sync

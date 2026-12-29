@@ -114,6 +114,9 @@ const MEDIA_TYPES: CardType[] = [CardType.IMAGE, CardType.AUDIO];
 const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
 const LINK_CHECK_DEBOUNCE_MS = 500;
 
+/** Not only spaces or newlines: saving trims them, which would leave an empty card. */
+const hasText = Validators.pattern(/\S/);
+
 /** AI text shown after the value typed so far; Tab or Enter appends it. */
 interface Ghost {
   typed: string;
@@ -175,7 +178,7 @@ export class CardComposerComponent implements OnInit {
   readonly textTooLong = CARD_TEXT_TOO_LONG;
   readonly inputForm = inject(FormBuilder).group(
     {
-      keyInput: ['', Validators.required],
+      keyInput: ['', [Validators.required, hasText]],
       valueInput: ['' as unknown],
     },
     {
@@ -519,6 +522,9 @@ function valueValidators(type: CardType): ValidatorFn[] {
       return [];
     case CardType.LINK:
       return [Validators.required, urlValidator];
+    case CardType.KEY_VALUE:
+    case CardType.STORY:
+      return [Validators.required, hasText];
     default:
       return [Validators.required];
   }

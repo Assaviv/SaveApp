@@ -166,7 +166,7 @@
     padding: 0.4rem 2px;
     line-height: 1.25;
     white-space: pre-wrap;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere; // unlike break-word, a long unbroken word (e.g. a URL) also stops widening the layout
   }
 
   > textarea {
