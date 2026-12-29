@@ -1,10 +1,9 @@
 using System.Text.Json;
-using CollectionsDB.Services.Llm;
-using CollectionsService.Tests.Support;
+using SaveApp.Suggest.Tests.Support;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
-namespace CollectionsService.Tests.Services;
+namespace SaveApp.Suggest.Tests;
 
 public class OllamaCardSuggestServiceTests
 {

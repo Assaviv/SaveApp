@@ -1,6 +1,6 @@
 # SaveAppGateway
 
-A Spring Cloud Gateway (WebFlux, Spring Boot 4, Java 25) that sits in front of the backend services. It checks the Keycloak JWT, forwards the user's identity to the backend, and proxies `/api/Analytics/**` to `AnalyticsService`, `/api/RAG/**` to `SearchService` and every other `/api/**` to `CollectionsService`.
+A Spring Cloud Gateway (WebFlux, Spring Boot 4, Java 25) that sits in front of the backend services. It checks the Keycloak JWT, forwards the user's identity to the backend, and proxies `/api/Analytics/**` to `AnalyticsService`, `/api/RAG/**` to `SearchService`, `/api/Suggest/**` to `SuggestService` and every other `/api/**` to `CollectionsService`.
 
 ## Architecture
 
@@ -13,12 +13,14 @@ flowchart LR
         SEC --> PHF["ProfileHeaderFilter<br/>(highest precedence)"]
         PHF --> RA["route 'analytics' (order -1)<br/>Path=/api/Analytics/**"]
         PHF --> RS["route 'search' (order -1)<br/>Path=/api/RAG/**"]
+        PHF --> RG["route 'suggest' (order -1)<br/>Path=/api/Suggest/**"]
         PHF --> ROUTE["route 'collections'<br/>Path=/api/**"]
     end
 
     SEC -.->|"JWKS (TLS via keycloak-dev.pem)"| KC[Keycloak]
     RA -->|"X-Profile: {id, name}"| AS[AnalyticsService]
     RS -->|"X-Profile: {id, name}"| SS[SearchService]
+    RG -->|"X-Profile: {id, name}"| SG[SuggestService]
     ROUTE -->|"X-Profile: {id, name}"| CS[CollectionsService]
 ```
 
@@ -28,7 +30,7 @@ flowchart LR
 | `ProfileHeaderFilter` | Always **removes** any `X-Profile` header sent by the client. For an authenticated request it sets `X-Profile` to `{"id": sub, "name": name or preferred_username}`. The backend trusts only this header. The JSON is the `UserProfile` model, from the `com.aviv.saveapp:contracts` library ([`contracts/java`](../contracts/README.md), a Gradle `includeBuild`), generated at build from `contracts/schemas/user-profile.yaml`. |
 | `AuthProperties` | `app.security.*`: `enabled`, `issuer-uri`, `jwk-set-uri`, `trust-bundle`, `allowed-issuers`. |
 
-With security disabled no `X-Profile` is sent, and the backend rejects data access.
+With security disabled no `X-Profile` is sent, and the backends reject every request that needs a user (401), suggestions included.
 
 ## Configuration
 
@@ -38,6 +40,7 @@ With security disabled no `X-Profile` is sent, and the backend rejects data acce
 | `COLLECTIONS_DB_URL` | CollectionsService base URL: every `/api/**` request not routed elsewhere. |
 | `ANALYTICS_SERVICE_URL` | AnalyticsService base URL: `/api/Analytics/**` (route `order: -1`, so it wins over the catch-all). |
 | `SEARCH_SERVICE_URL` | SearchService base URL: `/api/RAG/**` (route `order: -1`). |
+| `SUGGEST_SERVICE_URL` | SuggestService base URL: `/api/Suggest/**` (route `order: -1`; it matches `/api/Suggest` too). |
 | `APP_SECURITY_ENABLED` | Turns JWT checks on or off. |
 | `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWK_SET_URI` | Where JWKS comes from (defaults to `<issuer>/protocol/openid-connect/certs`). |
 | `APP_SECURITY_ALLOWED_ISSUERS` | Comma-separated list of accepted `iss` values. |

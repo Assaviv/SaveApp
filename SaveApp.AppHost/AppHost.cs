@@ -48,19 +48,12 @@ var kafka = builder.AddKafka("kafka")
     .WithEnvironment("KAFKA_HEAP_OPTS", "-Xmx512m -Xms256m");
 
 
-// BACKEND: collections-service
+// BACKEND: collections-service, on its launchSettings port 5056
 var server = builder.AddDotnetProject("collections-service", "../CollectionsDB/src/CollectionsService.csproj")
-    // Unproxied: Aspire's proxy doesn't pass a client abort on, so a dropped suggestion kept Ollama busy.
-    .WithEndpoint("http", e => e.IsProxied = false)
     .WithEnvironment("CollectionsDB__ConnectionString", collectionsServiceConnection)
-    // Suggest here and Answer (search-service) are configured separately, so either could move to its own Ollama. They share
-    // one, so they also keep the default (equal) num_ctx and keep-alive: Ollama reloads the model when those differ.
-    .WithEnvironment("Suggest__Ollama__Endpoint", ollama.GetEndpoint("http"))
-    .WithEnvironment("Suggest__Ollama__Model", answerModelName)
     .WithReference(kafka)                    // ConnectionStrings__kafka
     .WaitFor(collectionsDb)
     .WaitFor(kafka)
-    .WaitFor(answerModel)
     .WithHttpHealthCheck("/health")
     .WithExternalHttpEndpoints(); 
 
@@ -75,7 +68,7 @@ var analytics = builder.AddDotnetProject("analytics-service", "../AnalyticsServi
 
 // BACKEND: search-service (api/RAG, card vectors fed from Kafka), on its launchSettings port 5058
 var search = builder.AddDotnetProject("search-service", "../SearchService/src/SearchService.csproj")
-    // Unproxied, like collections-service: a closed chat must stop Ollama.
+    // Unproxied: Aspire's proxy doesn't pass a client abort on, and a closed chat must stop Ollama.
     .WithEndpoint("http", e => e.IsProxied = false)
     .WithEnvironment("SearchDB__ConnectionString", searchServiceConnection)
     .WithEnvironment("Embedding__Endpoint",
@@ -91,6 +84,18 @@ var search = builder.AddDotnetProject("search-service", "../SearchService/src/Se
     .WaitFor(answerModel)
     // CollectionsService creates the events topic and the read view.
     .WaitFor(server)
+    .WithHttpHealthCheck("/health");
+
+
+// BACKEND: suggest-service (POST api/Suggest), on its launchSettings port 5059. It needs only Ollama.
+var suggest = builder.AddDotnetProject("suggest-service", "../SuggestService/src/SuggestService.csproj")
+    // Unproxied, like search-service: a dropped suggestion must stop Ollama.
+    .WithEndpoint("http", e => e.IsProxied = false)
+    // Suggest here and Answer (search-service) are configured separately, so either could move to its own Ollama. They share
+    // one, so they also keep the default (equal) num_ctx and keep-alive: Ollama reloads the model when those differ.
+    .WithEnvironment("Suggest__Ollama__Endpoint", ollama.GetEndpoint("http"))
+    .WithEnvironment("Suggest__Ollama__Model", answerModelName)
+    .WaitFor(answerModel)
     .WithHttpHealthCheck("/health");
 
 
@@ -114,6 +119,7 @@ var gateway = builder.AddExecutable("gateway", "./gradlew", "../SaveAppGateway",
     .WithEnvironment("COLLECTIONS_DB_URL", server.GetEndpoint("http"))
     .WithEnvironment("ANALYTICS_SERVICE_URL", analytics.GetEndpoint("http"))
     .WithEnvironment("SEARCH_SERVICE_URL", search.GetEndpoint("http"))
+    .WithEnvironment("SUGGEST_SERVICE_URL", suggest.GetEndpoint("http"))
     .WithEnvironment("APP_SECURITY_ENABLED", isSecure)
     .WithEnvironment("KEYCLOAK_ISSUER_URI", $"{keycloakLocal}/realms/{realm}")
     .WithEnvironment("KEYCLOAK_JWK_SET_URI", $"https://localhost:8443/realms/{realm}/protocol/openid-connect/certs")

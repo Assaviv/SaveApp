@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
-using CollectionsService.Tests.Support;
+using SaveApp.Suggest.Tests.Support;
 using SaveApp.Contracts;
 using SaveApp.Search.IntegrationTests.Support;
 

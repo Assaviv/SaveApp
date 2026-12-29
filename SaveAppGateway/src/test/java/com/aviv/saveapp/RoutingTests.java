@@ -17,6 +17,7 @@ import org.springframework.mock.web.server.MockServerWebExchange;
         "COLLECTIONS_DB_URL=http://localhost:5056",
         "ANALYTICS_SERVICE_URL=http://localhost:5057",
         "SEARCH_SERVICE_URL=http://localhost:5058",
+        "SUGGEST_SERVICE_URL=http://localhost:5059",
 })
 class RoutingTests {
 
@@ -28,7 +29,7 @@ class RoutingTests {
             "/api/RAG/search, http://localhost:5058",
             "/api/Analytics/overview, http://localhost:5057",
             "/api/Collections/1/Cards, http://localhost:5056",
-            "/api/Suggest, http://localhost:5056",
+            "/api/Suggest, http://localhost:5059",
     })
     void eachPathGoesToItsService(String path, String uri) {
         var exchange = MockServerWebExchange.from(MockServerHttpRequest.get(path));

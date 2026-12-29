@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.Options;
 using SaveApp.Llm;
 
-namespace CollectionsDB.Services.Llm;
+namespace SaveApp.Suggest;
 
 /// <summary>Limits for <c>POST api/Suggest</c>, bound from the <c>Suggest</c> config section.</summary>
 public sealed class SuggestOptions

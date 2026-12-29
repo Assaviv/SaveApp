@@ -1,6 +1,6 @@
 # CollectionsDB (CollectionsService)
 
-The ASP.NET Core 10 backend. It stores users' collections and cards in Postgres, serves delta sync, publishes every change to Kafka, and completes card values with a local Ollama model. Search and chat answers are in [SearchService](../SearchService/README.md), which is fed from those events.
+The ASP.NET Core 10 backend. It stores users' collections and cards in Postgres, serves delta sync, and publishes every change to Kafka. Search and chat answers are in [SearchService](../SearchService/README.md), which is fed from those events, and card suggestions are in [SuggestService](../SuggestService/README.md).
 
 ## Layout
 
@@ -19,7 +19,6 @@ flowchart TD
     subgraph Api
         C["CollectionsController<br/>/api/Collections"]
         SY["SyncController<br/>/api/Sync"]
-        SG["SuggestController<br/>/api/Suggest"]
         CU["CurrentUser (SaveApp.Users)<br/>(reads X-Profile; none → 401)"]
     end
 
@@ -33,18 +32,13 @@ flowchart TD
         Ctx["CollectionsDBContext<br/>per-user query filters"]
     end
 
-    subgraph Services
-        Sug["OllamaCardSuggestService<br/>card value completion"]
-    end
-
     C --> CSvc --> Repo --> Ctx --> PG[(Postgres)]
     SY --> SSvc --> SRepo[EfSyncRepository] --> Ctx
-    SG --> Sug --> OL[Ollama]
     Repo -->|"event, same transaction"| CAP["CAP outbox<br/>collections.published"] --> KF[Kafka]
     CU -.->|UserId| Ctx
 ```
 
-Layers: **Api** (controllers, `CollectionMapper`), then **Application** (use cases), then **Persistence** (EF Core). The `Services/` layer holds the event outbox, the suggestions and the background jobs.
+Layers: **Api** (controllers, `CollectionMapper`), then **Application** (use cases), then **Persistence** (EF Core). The `Services/` layer holds the event outbox and the background jobs.
 
 **Wire DTOs are generated.** They live in the `SaveApp.Contracts` project ([`../contracts/dotnet`](../contracts/README.md), a `ProjectReference`): `NSwag.MSBuild` turns `contracts/collections-api.yaml` into C# (namespace `SaveApp.Contracts`, in its `obj/`, not committed) on build. The Domain uses the generated `CardType` and `CollectionKind` enums. `CollectionMapper` / `SyncMapper` map them to the Domain classes (the EF entities), enums by name. Enums travel as strings (`JsonStringEnumConverter`). `CurrentUser` reads `X-Profile` into the generated `UserProfile`.
 
@@ -173,7 +167,6 @@ Collection and card responses carry `version`, `createdAt` and `updatedAt`; coll
 | POST / PUT / DELETE | `/api/Collections/{id}/Cards` | DELETE takes the body `{ cardId }`. POST is idempotent on the card `id` and stores the client's `rank`. PUT updates content only and keeps the card's `Rank`. |
 | POST | `/api/Collections/{targetId}/Cards/{cardId}/move` | Body `{ rank }` (required). Moves a card to `rank` in the target. Same collection + rank = reorder. The card keeps its ID. Idempotent. 404 if the card or the target isn't visible to the user. |
 | GET | `/health` | Liveness check used by the AppHost. |
-| POST | `/api/Suggest` | AI completion of a card's value being typed (never the key). Body `{ cardType, key, value, collection?: { title, description, examples: [{ key, value }] } }` → `{ text }`: the text to append (a continuation, or the whole value when it is empty). `examples` are the collection's latest cards, so the model copies their style and topic. KEY_VALUE and STORY only; 400 when key and value are both blank, or the value has a line break or is longer than `Suggest:MaxValueChars`; 503 when Ollama fails or times out (30 s). The context is cut, not rejected: the key, title, description and each example to their `Suggest:*` limits, and examples beyond `Suggest:MaxExamples`. Reads no stored data (the client sends the collection context). `OllamaCardSuggestService` uses SearchService's answer model with the same `num_ctx` (no reload) and puts the typed text last in the prompt, so Ollama reuses its cached prefix while the user types. A client that aborts the request also stops generation. |
 
 Calling the API directly needs an `X-Profile: {"id":"…","name":"…"}` header. Without it, DB access throws `Unauthorized`.
 
@@ -192,7 +185,7 @@ Telemetry comes from `builder.AddServiceDefaults()` ([SaveApp.ServiceDefaults](.
 
 Outside Aspire, point `CollectionsDB:ConnectionString` at any Postgres. As a superuser on a bare DB, EF creates the `collections` schema itself (no role then); against a DB from the AppHost's init script, log in as `collections_service`.
 
-Configuration: `CollectionsDB:ConnectionString`, `ConnectionStrings:kafka`, `Events:*`, `Sync:*`, and `Suggest` (`SuggestOptions`, validated at startup): `MaxValueChars` (1000), `MaxKeyChars` (100), `MaxTitleChars` (100), `MaxDescriptionChars` (300), `MaxExamples` (3), `MaxExampleChars` (200) and `Ollama:*` (timeout 30 s), the shared [`OllamaChatOptions`](../SaveApp.Llm/README.md). On one Ollama server its `Model`, `ContextTokens` and `KeepAlive` must equal SearchService's `Answer:Ollama`. Aspire sets the endpoint and model as environment variables (`Suggest__Ollama__Endpoint`, …).
+Configuration: `CollectionsDB:ConnectionString`, `ConnectionStrings:kafka`, `Events:*` and `Sync:*`.
 
 ## Tests
 
@@ -203,14 +196,14 @@ dotnet test tests/CollectionsService.Tests         # unit tests only: no Docker,
 
 ### Unit tests (`tests/CollectionsService.Tests`)
 
-xUnit + NSubstitute; no Postgres, Ollama or Docker. Repositories and `ICollectionsService` are substitutes; `OllamaCardSuggestService` runs for real against `Support/FakeHttpHandler` (records each request) and `Support/Ollama` (builds Ollama's NDJSON chat stream); controllers are created directly.
+xUnit + NSubstitute; no Postgres or Docker. Repositories and `ICollectionsService` are substitutes; controllers are created directly.
 
 | Folder | Covers |
 |---|---|
 | `Domain/` | The blank-id Guid, `InboxId` (checked against Python's `uuid5`) |
 | `Application/` | `SyncService` paging logic, `CollectionsService` (Kind never from the client, inbox can't be deleted) |
 | `Api/` | Controllers' status codes and validation, mappers (`CurrentUser` / `X-Profile` parsing is tested in `SaveApp.Users`) |
-| `Services/` | The suggestion prompt and `Clean`, `SuggestOptions` validation, event building |
+| `Services/` | Event building |
 
 ### Integration tests (`tests/CollectionsService.IntegrationTests`)
 

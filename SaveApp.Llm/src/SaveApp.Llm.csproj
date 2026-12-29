@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- What every service that talks to a chat model in Ollama needs: the server's options, request building, timings
-       and text limits. The prompts stay in the services: SearchService (answers), CollectionsService (suggestions). -->
+       and text limits. The prompts stay in the services: SearchService (answers), SuggestService (suggestions). -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

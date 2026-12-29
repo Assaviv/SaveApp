@@ -1,9 +1,8 @@
-using CollectionsDB.Services.Llm;
 using SaveApp.Llm;
 
-namespace CollectionsService.Tests.Services;
+namespace SaveApp.Suggest.Tests;
 
-public class OptionsValidationTests
+public class SuggestOptionsTests
 {
     [Fact]
     public void Defaults_AreValid()
