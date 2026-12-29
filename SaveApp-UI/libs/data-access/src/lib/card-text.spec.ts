@@ -1,5 +1,5 @@
 import { CardType } from '@save-app/contracts';
-import { isCardTextTooLong, MAX_CARD_TEXT } from './card-text';
+import { isCardTextTooLong, MAX_CARD_TEXT, trimCardText } from './card-text';
 
 describe('isCardTextTooLong', () => {
   const text = (length: number) => 'ש'.repeat(length);
@@ -16,5 +16,19 @@ describe('isCardTextTooLong', () => {
     expect(isCardTextTooLong({ cardType: CardType.AUDIO, key: 'Song', value: { src: file, cover: file, artist: 'Band' } })).toBe(false);
     expect(isCardTextTooLong({ cardType: CardType.AUDIO, key: 'Song', value: { src: file, artist: text(MAX_CARD_TEXT) } })).toBe(true);
     expect(isCardTextTooLong({ cardType: CardType.STORY, key: 'Text', value: file })).toBe(true);
+  });
+});
+
+describe('trimCardText', () => {
+  it('trims the ends of the key and value, and keeps the newlines inside', () => {
+    expect(trimCardText({ key: '\n\nMilk\nEggs\n', value: '\nLine 1\n\nLine 2\n ' }))
+      .toEqual({ key: 'Milk\nEggs', value: 'Line 1\n\nLine 2' });
+  });
+
+  it('leaves a value that is not text as it is', () => {
+    const audio = { src: 'data:x' };
+    expect(trimCardText({ key: 'Song', value: audio }).value).toBe(audio);
+    expect(trimCardText({ key: 'Done', value: true }).value).toBe(true);
+    expect(trimCardText({ key: 'Note' })).toEqual({ key: 'Note' });
   });
 });

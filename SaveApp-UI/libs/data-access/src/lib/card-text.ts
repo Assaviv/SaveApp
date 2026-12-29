@@ -12,6 +12,13 @@ export function isCardTextTooLong(card: Pick<CardRequest, 'cardType' | 'key' | '
   return card.key.length + valueLength(card.cardType, card.value) > MAX_CARD_TEXT;
 }
 
+/** The card without blank lines or spaces around its key and text value; newlines inside them stay. */
+export function trimCardText<T extends Pick<CardRequest, 'key' | 'value'>>(card: T): T {
+  const trimmed = { ...card, key: card.key.trim() };
+  if (typeof card.value === 'string') trimmed.value = card.value.trim();
+  return trimmed;
+}
+
 function valueLength(type: CardType, value: unknown): number {
   if (value === undefined || value === null) return 0;
   if (typeof value === 'string') return type === CardType.IMAGE && isDataUrl(value) ? 0 : value.length;

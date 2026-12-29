@@ -52,6 +52,13 @@ describe('CollectionsFacade', () => {
     expect(api.cards$).toHaveBeenCalledWith('one');
   });
 
+  it('trims the text of created and updated cards, keeping newlines inside', async () => {
+    await facade.createCard('one', { cardType: CardType.SUBJECT, key: '\na\nb\n' });
+    await facade.updateCard('one', { ...first, key: '\na\nb\n' });
+    expect(api.createCardByCollectionId).toHaveBeenCalledWith('one', expect.objectContaining({ key: 'a\nb' }));
+    expect(api.updateCardFromCollection).toHaveBeenCalledWith('one', { ...first, key: 'a\nb' });
+  });
+
   it('reads one local card from the api, without loading its collection', async () => {
     await expect(facade.getLocalCard('b')).resolves.toEqual(second);
     await expect(facade.getLocalCard('unknown')).resolves.toBeUndefined();

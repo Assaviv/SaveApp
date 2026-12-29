@@ -85,6 +85,18 @@ describe('CardComposerComponent', () => {
     });
   });
 
+  it('refuses a title or value of only spaces and newlines', () => {
+    component.inputForm.patchValue({ keyInput: ' \n' });
+    expect(component.inputForm.invalid).toBe(true);
+
+    component.selectType(CardType.STORY);
+    component.inputForm.patchValue({ keyInput: 'Title', valueInput: '\n\n' });
+    expect(component.inputForm.invalid).toBe(true);
+
+    component.inputForm.patchValue({ valueInput: 'a\nb' });
+    expect(component.inputForm.valid).toBe(true);
+  });
+
   it('refuses text over the limit, says so, and keeps what was typed', () => {
     component.selectType(CardType.STORY);
     fixture.detectChanges(); // the value field is there before anyone types
