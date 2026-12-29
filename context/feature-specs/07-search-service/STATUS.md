@@ -2,47 +2,60 @@
 
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
-| 01 | [Search index fed from Kafka](01-search-index.md) | SearchService (new) + AppHost + CI | – | ⬜ Not started | |
-| 02 | [Move search and answers](02-move-search.md) | SearchService + CollectionsService + Gateway + Contract + `SaveApp.Llm` (new) | 01, 03 | ⬜ Not started | |
-| 03 | [Source thumbnails from the local store](03-local-thumbnails.md) | Client (`libs/data-access`, `libs/feature-chat`) | – | ⬜ Not started | |
+| 01 | Search index, copied next to the old code | – | – | ❌ Dropped, now part of 02 | [#94](https://github.com/Assaviv/SaveApp/pull/94) (to be closed) |
+| 02 | [Move search and embeddings](02-move-search.md) | SearchService (new) + CollectionsService + Gateway + AppHost + `SaveApp.Llm` (new) | 03 | 🟨 In progress | New PR (replaces [#96](https://github.com/Assaviv/SaveApp/pull/96), the old design, to be closed) |
+| 03 | [Source thumbnails from the local store](03-local-thumbnails.md) | Client (`libs/data-access`, `libs/feature-chat`) | – | 🟨 In review | [#95](https://github.com/Assaviv/SaveApp/pull/95) |
 
-Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred
+Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ❌ Dropped
+
+Rewritten on 2026-12-29, after the review of #94. That PR copied the code instead of moving it, used CAP to consume and stored a copy of every card. Leftover notes: [NOTES.md](NOTES.md).
 
 ## Context
-CollectionsService embeds each card inside the write request, stores the vector in `card_embeddings`, and answers `POST api/RAG/search`. A slow embedder slows every card write, and a card whose embedding failed is never embedded again. Feature 06 publishes every change to Kafka. This feature uses that stream to move embeddings, vector search and the RAG answer into a new **SearchService**.
+CollectionsService embeds each card inside the write request and answers the chat itself. A slow embedder slows every card write, and a card whose embedding failed is never embedded again. Feature 06 already publishes every change to Kafka, so this work can move to a service that processes those events.
 
 ```
-write → CollectionsService → outbox → Kafka collections.events.v1 → SearchService → embed → schema search
-chat  → gateway /api/RAG/** → SearchService → pgvector search → Ollama answer (SSE)
+write → CollectionsService → commit + outbox → Kafka collections.events.v1 → SearchService → embed → search.card_embeddings
+chat  → gateway /api/RAG/** → SearchService → nearest vectors → cards from the read view → Ollama answer (SSE)
 ```
 
 ## Key decisions
-- **.NET 10,** in `SearchService/` (`src/`, `tests/`, namespace `SaveApp.Search`), port 5058. The RAG code moves with its tests.
-- **Kafka is the only input.** SearchService never calls CollectionsService or reads its views. It keeps its own copy of each card (without uploaded media), so search works while CollectionsService is down.
-- **Shared Postgres, own schema:** schema `search`, role `search_service`. The role is not in `shared_reader`.
-- **One vector per card, as today.** nomic-embed-text reads at most 2,048 tokens. Checked on 2026-12-28: for a 150,000-character text, Ollama cut the input at 2,048 tokens and returned a vector without an error (about 5 s on the dev laptop). The full text is stored, but only its start can be found.
-- **Search is eventually consistent.** A new card becomes searchable shortly after it is saved, once its event is consumed and embedded.
-- **Card writes no longer wait for the embedder.**
-- **The endpoint keeps its path and SSE events.** One visible difference: uploaded media is missing from the `cards` event, so the UI takes thumbnails from its local store (03).
-- **Suggest stays in CollectionsService.** It reads no card data from the database.
-- **No rebuild.** There is no production data, so nothing has to be backfilled. See "Known limits".
-- No backward compatibility (pre-production). `InitialCreate` is regenerated in 02.
+- **CollectionsService commits the state between client and server, then streams events.** Backend work such as embedding happens afterwards and is eventually consistent. It never slows down or blocks a write.
+- **CAP only where the outbox is,** in CollectionsService. SearchService is a plain Kafka consumer with manual commit.
+- **A move in one PR,** not a copy and a later delete.
+- **No copy of the cards.** SearchService stores vectors. Search reads the found cards from CollectionsService's read view. The consumer never reads the cards.
+- **Versions solve the order.** Events can arrive in any order, so an event is applied only if its version is higher than the stored one. A delete keeps an emptied row with its version, pruned after 14 days.
+- **No foreign key to `collections.cards`.** Deletes come from events like every other change.
+- **An outage stops the consumer; one bad card doesn't.** While Ollama or Postgres is down, SearchService stops consuming and the events wait in Kafka. A card that fails on its own is retried 3 times from memory, with exponential backoff and jitter, while other cards go on. What still fails goes to a dead-letter topic with a metric, so a bug is seen and fixed quickly.
+- **Embed only when the text changed,** by a hash of the text.
+- **Uploaded media is not in the chat's `cards` event.** The UI takes thumbnails from its local store (03).
+- **One vector per card, as before.** nomic-embed-text reads at most 2,048 tokens, so only the start of a long card can be found.
+- No backward compatibility (pre-production).
+
+### Considered and rejected
+- **Reading the card's current state for each event:** needs no versions, but ties the consumer to the cards table.
+- **A cascading foreign key:** needs no delete events, but puts search inside CollectionsService's write.
+- **Deleting the row for real:** a late event would store the vector of a deleted card again.
+- **Waiting on every failed event:** less code, but one bad card would hold up every card after it.
+- **A retry topic:** Kafka reads in order, so retries would wait behind each other. During an outage every event would move there and come back at once.
+- **A retry table in Postgres:** never blocks, but needs a table and a loop, and holds card text.
+- **Ordered delivery:** CAP sends in parallel and retries later, so it would need a new outbox.
 
 ## Known limits
-- **Kafka keeps events for 7 days (its default).** A card whose last change is older than that is missing from search if the service first starts next to existing data, is down for over 7 days, or loses its schema. The card comes back at its next change. The fix, if it is ever needed, is an operation in CollectionsService that republishes every card to the same topic; SearchService would not change.
-- **Reset the Postgres and Kafka volumes together** when `IsPersistent` is on. Old events replayed into a new database would make deleted cards searchable, and a new Kafka next to an old database has no events for existing cards.
+- **There is no way to reindex every card.** Kafka keeps events for 7 days, so older cards can't be read from it again. An outage that long isn't realistic, since the lag metric shows a problem within minutes. A reindex is needed when the embedding model changes, when the vector table is lost, or when a bug stored wrong vectors. The usual solution is an operation in CollectionsService that publishes every card again; the consumer would not change. Not built, since there is no production data. **Add it before there are real users.**
+- **Reset the Postgres and Kafka volumes together.** A new Kafka next to an old database has no events for the existing cards.
+- **While Ollama is down, no new card becomes searchable,** and edited cards are found by their old text. They catch up once it is back.
+- **Nothing sends alerts,** and dead-lettered events are resent by hand. The Aspire dashboard only shows the metrics.
 
 ## Out of scope, planned for
-- Splitting long cards into chunks, so all of their text can be found. Every card must then be embedded again.
+- Splitting long cards into chunks, so all of their text can be found.
 - Moving Suggest.
 - Keyword or hybrid search.
+- Feeding AnalyticsService from the events.
 
 ## Related maintenance notes
-- `06-missing-embeddings-never-backfilled`: solved by 01 and 02 (a failed embedding is retried, and old text never stays paired with a new vector or the reverse).
-- `07-rag-query-no-length-limit`: still open. The controller it names moves to SearchService in 02.
+- `06-missing-embeddings-never-backfilled`: solved by 02.
+- `07-rag-query-no-length-limit`: still open. The controller it names moves to SearchService.
 
 ## Branches
-- Feature branch: `feat/search-service`. It holds these specs.
-- Each sub-feature gets its own branch from the feature branch, and a PR **into `feat/search-service`**, not into `main`.
-- 01 and 03 can run in parallel. 02 starts when both are merged.
-- When all are done, one PR merges `feat/search-service` into `main`.
+- Feature branch: `feat/search-service`. Sub-feature PRs go **into it**, not into `main`.
+- 03 (#95) merges first, then 02 in its new PR. Then one PR merges `feat/search-service` into `main`.
