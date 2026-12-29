@@ -49,4 +49,4 @@ curl -H 'X-Profile: {"id":"dev","name":"dev"}' -H 'Content-Type: application/jso
 dotnet test SuggestService/tests/SuggestService.Tests   # no Docker
 ```
 
-Ollama is a fake HTTP handler (`Support/`, also used by SearchService's tests). `SuggestApiTests` sends HTTP requests to the real `Program.cs`; the rest are unit tests.
+Ollama is a fake HTTP handler (linked from [SaveApp.Llm](../SaveApp.Llm/README.md)'s tests). `SuggestApiTests` sends HTTP requests to the real `Program.cs`; the rest are unit tests.

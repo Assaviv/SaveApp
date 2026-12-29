@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using SaveApp.Contracts;
-using SaveApp.Suggest.Tests.Support;
+using SaveApp.Llm.Tests.Support;
 using SaveApp.Users;
 
 namespace SaveApp.Suggest.Tests;

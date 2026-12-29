@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using SaveApp.Search.Embeddings;
-using SaveApp.Suggest.Tests.Support;
+using SaveApp.Llm.Tests.Support;
 using Microsoft.Extensions.Configuration;
 
 namespace SaveApp.Search.Tests;

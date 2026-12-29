@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 
-namespace SaveApp.Suggest.Tests.Support;
+namespace SaveApp.Llm.Tests.Support;
 
 /// <summary>Builds the NDJSON stream Ollama's <c>/api/chat</c> answers with.</summary>
 public static class Ollama

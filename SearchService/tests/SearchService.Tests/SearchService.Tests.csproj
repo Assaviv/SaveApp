@@ -26,8 +26,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The fake HTTP handler and Ollama stream builder, shared with SuggestService's tests. -->
-    <Compile Include="..\..\..\SuggestService\tests\SuggestService.Tests\Support\*.cs" LinkBase="Support" />
+    <!-- The fake HTTP handler and Ollama stream builder, from SaveApp.Llm's tests. -->
+    <Compile Include="..\..\..\SaveApp.Llm\tests\SaveApp.Llm.Tests\Support\*.cs" LinkBase="Support" />
   </ItemGroup>
 
   <ItemGroup>

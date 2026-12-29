@@ -20,3 +20,5 @@ Two services on one server should use the same `Model`, so only one is loaded. T
 ```bash
 dotnet test SaveApp.Llm/tests/SaveApp.Llm.Tests
 ```
+
+`Support/` there holds the fake HTTP handler and the fake Ollama stream. SearchService's and SuggestService's test projects link the same files.
