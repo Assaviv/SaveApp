@@ -10,34 +10,20 @@ var isPersistent = configMap.GetValue<bool>("IsPersistent");
 // DATABSASES: postgres, shared by every backend service.
 // Each service logs in as its own role and owns only its own schema; Postgres/init creates the roles
 // and schemas (fresh volume only). Services get each other's data through their APIs.
-// No special characters, so the password needs no escaping in the connection string.
-var collectionsServicePassword = builder.AddParameter("collections-service-password",
-    new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true, persist: true);
-var analyticsServicePassword = builder.AddParameter("analytics-service-password",
-    new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true, persist: true);
-var searchServicePassword = builder.AddParameter("search-service-password",
-    new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true, persist: true);
-
 var postgres = builder.AddPostgres("postgres")
     .WithImageRegistry(null)
     .WithImage("postgres-vector")
     .WithImageTag("latest")
     .WithInitFiles("./Postgres/init")
-    .WithEnvironment("COLLECTIONS_SERVICE_PASSWORD", collectionsServicePassword)
-    .WithEnvironment("ANALYTICS_SERVICE_PASSWORD", analyticsServicePassword)
-    .WithEnvironment("SEARCH_SERVICE_PASSWORD", searchServicePassword)
     .WithPgAdmin();
 
 var collectionsDb = postgres.AddDatabase("collections");
-// The service's own least-privilege login, not the superuser (so no WithReference(collectionsDb)).
-var collectionsServiceConnection = ReferenceExpression.Create(
-    $"Host={postgres.Resource.Host};Port={postgres.Resource.Port};Database={collectionsDb.Resource.DatabaseName};Username=collections_service;Password={collectionsServicePassword}");
-// AnalyticsService's login: it can read CollectionsService's collections_read views only (Postgres/init/20-analytics.sh).
-var analyticsServiceConnection = ReferenceExpression.Create(
-    $"Host={postgres.Resource.Host};Port={postgres.Resource.Port};Database={collectionsDb.Resource.DatabaseName};Username=analytics_service;Password={analyticsServicePassword}");
-// SearchService's login: its own schema only (Postgres/init/30-search.sh). Its data comes from Kafka.
-var searchServiceConnection = ReferenceExpression.Create(
-    $"Host={postgres.Resource.Host};Port={postgres.Resource.Port};Database={collectionsDb.Resource.DatabaseName};Username=search_service;Password={searchServicePassword}");
+// Each service's own least-privilege login (PostgresServiceLoginExtensions.cs), so no WithReference(collectionsDb).
+var collectionsServiceConnection = collectionsDb.AddServiceLogin(postgres, "collections-service");
+// Can read CollectionsService's collections_read views only (Postgres/init/20-analytics.sh).
+var analyticsServiceConnection = collectionsDb.AddServiceLogin(postgres, "analytics-service");
+// Its own schema only (Postgres/init/30-search.sh). Its data comes from Kafka.
+var searchServiceConnection = collectionsDb.AddServiceLogin(postgres, "search-service");
 
 
 // MODELS: nomic-embed-text + answer model

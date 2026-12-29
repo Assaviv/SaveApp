@@ -56,7 +56,7 @@ One Postgres instance for every backend service. Each service logs in as its own
 | role `analytics_service` (LOGIN, in `shared_reader`), schema `analytics` | `20-analytics.sh`. AnalyticsService reads through the views only; `analytics` is its own (empty) schema. Password: the `analytics-service-password` parameter. |
 | role `search_service` (LOGIN, not in `shared_reader`), schema `search` | `30-search.sh`. SearchService's index and CAP tables. It reads no other schema: its data comes from Kafka. Password: the `search-service-password` parameter. |
 
-A new service adds its own init file with its schema and role. With `IsPersistent: true` the volume keeps the old state, so after changing the script (or on a volume from before it) run `docker volume rm collections-pgdata` once.
+A new service adds its own init file with its schema and role, and gets its connection string from `collectionsDb.AddServiceLogin(postgres, "<name>-service")` (`PostgresServiceLoginExtensions.cs`), which creates the `<name>-service-password` parameter and passes it to Postgres as `<NAME>_SERVICE_PASSWORD`. With `IsPersistent: true` the volume keeps the old state, so after changing the script (or on a volume from before it) run `docker volume rm collections-pgdata` once.
 
 ### Ollama
 
