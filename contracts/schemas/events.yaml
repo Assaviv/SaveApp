@@ -45,8 +45,8 @@ components:
 
         Never keep one watermark per user and skip by it: a late event about another entity would be
         dropped forever. A consumer may purge its tombstones after a while, but a late event older than that
-        window can then bring an entity back, so keep them at least 90 days (how long the producer keeps a
-        failed event for a retry).
+        window can then bring an entity back, so keep them longer than Kafka's retention plus the send
+        retries (7 days + 1 day).
 
         Every event fits Kafka's default 1 MB limit, with its text complete: the API accepts at most 150,000
         characters of text per card or collection.

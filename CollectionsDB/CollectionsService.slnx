@@ -7,5 +7,6 @@
     <Project Path="tests/CollectionsService.IntegrationTests/CollectionsService.IntegrationTests.csproj" />
   </Folder>
   <Project Path="../contracts/dotnet/SaveApp.Contracts.csproj" />
+  <Project Path="../SaveApp.Llm/src/SaveApp.Llm.csproj" />
   <Project Path="../SaveApp.ServiceDefaults/SaveApp.ServiceDefaults.csproj" />
 </Solution>

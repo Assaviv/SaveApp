@@ -10,19 +10,21 @@ The source of truth for every wire shape, as OpenAPI 3.1. Each stack uses a libr
 | `schemas/analytics.yaml` | `AnalyticsOverviewResponse` and its parts (`DetectedField`, `FieldKind`, `NumericSummary`, …). Served by AnalyticsService; the path stays in `collections-api.yaml`, the one public API behind the gateway. |
 | `schemas/user-profile.yaml` | `UserProfile`, the `X-Profile` header JSON (gateway → services) |
 | `schemas/events.yaml` | `CollectionsEvent`, `CollectionsEventType`: the Kafka event CollectionsService publishes through its outbox (CAP) (see [Events](#events)). No path uses them; `collections-api.yaml` lists them so every generator names them. |
-| `collections-api.yaml` | CollectionsService paths. It `$ref`s `schemas/*` and lists them under `components.schemas`, so every generator names them. |
+| `collections-api.yaml` | The one public API behind the gateway: CollectionsService's paths, `/api/Analytics` (AnalyticsService) and `/api/RAG` (SearchService). It `$ref`s `schemas/*` and lists them under `components.schemas`, so every generator names them. |
 
 Each `schemas/*.yaml` is a complete OpenAPI document (empty `paths`), so a stack can generate from one file alone. A new service gets its own `<name>-api.yaml` that `$ref`s the same schemas. Enums travel as their **names** (strings).
 
 | Consumer | Tool | Output |
 |---|---|---|
-| CollectionsDB (C#) | Project `dotnet/SaveApp.Contracts.csproj` (namespace `SaveApp.Contracts`): `NSwag.MSBuild`, DTOs only, on `dotnet build`. Referenced by `CollectionsService.csproj`. | its `obj/` |
+| CollectionsDB, AnalyticsService, SearchService (C#) | Project `dotnet/SaveApp.Contracts.csproj` (namespace `SaveApp.Contracts`): `NSwag.MSBuild`, DTOs only, on `dotnet build`. Referenced by every .NET service. | its `obj/` |
 | SaveAppGateway (Java) | Gradle project `java/` (`com.aviv.saveapp:contracts`): `org.openapi.generator` (`spring`, models only) before `compileJava`. The gateway pulls it in with `includeBuild('../contracts/java')`. | its `build/` |
 | SaveApp-UI (TS) | Nx lib `libs/shared/contracts` (`@save-app/contracts`): `openapi-typescript --enum --root-types` (`npm run gen:api`), run by `postinstall` and before every Nx build, test, lint and serve | `libs/shared/contracts/src/api.generated.ts` (git-ignored) |
 
 ## Events
 
 `CollectionsEvent` (`schemas/events.yaml`) is one change to a user's cards or collections, published on Kafka topic `collections.events.v1` with key = `userId`. It carries the full `CardResponse` / `CollectionMetadataResponse` after the change, or a `DeletedResponse`. `valueOmitted` says the entity is incomplete: base64 media was removed (fetch it from the API). **Text is never shortened**: the API accepts at most 150,000 characters per card or collection, which always fits Kafka's default 1 MB.
+
+The first consumer is [SearchService](../SearchService/README.md). The message body is the event's JSON; ignore CAP's `cap-*` headers.
 
 - Delivery is **at-least-once**: an event can arrive twice.
 - Events are **not ordered**, not even per user: they are sent in parallel, and a failed send is retried later, after newer events.
@@ -33,7 +35,7 @@ Each `schemas/*.yaml` is a complete OpenAPI document (empty `paths`), so a stack
 3. Otherwise apply the event's full state (upsert) and store its `version`.
 4. A card may name a `collectionId` you have not seen yet: store it anyway, with no foreign key to the collection.
 
-Never keep one watermark per **user** and skip by it: a late event about another entity would be dropped forever. Keep tombstones at least 90 days (how long the producer keeps a failed event for a retry), or a late event can bring an entity back.
+Never keep one watermark per **user** and skip by it: a late event about another entity would be dropped forever. Keep tombstones longer than Kafka's retention plus the send retries (7 days + 1 day), or a late event can bring an entity back.
 
 Event fields follow the same rule as the API: **additive and optional only**, so an old consumer keeps reading new events. A breaking change is a new topic (`collections.events.v2`).
 

@@ -131,6 +131,10 @@ export class DexieCollectionsDB implements CollectionsApi {
       .toArray()));
   }
 
+  async getLocalCard(id: string): Promise<CardResponse | undefined> {
+    return this.db.cards.get(id);
+  }
+
   cardSynced$(cardId: string): Observable<boolean> {
     // Same delay as hasUnsyncedChanges$: "unsynced" only shows if the change is still queued after it.
     return this.outbox$.pipe(

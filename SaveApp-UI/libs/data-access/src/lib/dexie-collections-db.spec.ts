@@ -69,6 +69,22 @@ describe('DexieCollectionsDB live queries', () => {
     expect(lists.at(-1)).toEqual([meta('A', 0), meta('B', 1)]);
   });
 
+  it('getLocalCard reads the stored card, or undefined for an unknown id, and sends no request', async () => {
+    const remote = { collection: jest.fn(), changes: jest.fn() };
+    Object.assign(TestBed.inject(REMOTE_COLLECTIONS_API), remote);
+    // Online, so a loadCards or a sync pass started by the read would reach the remote.
+    (TestBed.inject(SYNC_ACTIVE) as BehaviorSubject<boolean>).next(true);
+    await db.collections.update('A', { cardsLoaded: false });
+
+    await expect(store.getLocalCard('a1')).resolves.toEqual(row('A', card('a1', 'a1')));
+    await expect(store.getLocalCard('unknown')).resolves.toBeUndefined();
+    await settle();
+
+    expect(remote.collection).not.toHaveBeenCalled();
+    expect(remote.changes).not.toHaveBeenCalled();
+    expect((await db.collections.get('A'))?.cardsLoaded).toBe(false);
+  });
+
   it("emits a collection's cards in (rank, id) order, and again after a change in it", async () => {
     const emissions = record(store.cards$('A'));
     await settle();
