@@ -11,26 +11,23 @@ public class SuggestOptionsTests
     }
 
     [Fact]
-    public void Defaults_KeepTheSharedModelSettings()
+    public void Defaults_KeepTheSharedModel()
     {
-        // SearchService's answers use the same Ollama server, so a difference here would make Ollama reload the model between them.
+        // SearchService's answers use the same Ollama server, so a different model here would make it load a second one.
         var shared = new OllamaChatOptions();
         var suggest = new SuggestOptions().Ollama;
 
         Assert.Equal(shared.Model, suggest.Model);
-        Assert.Equal(shared.ContextTokens, suggest.ContextTokens);
-        Assert.Equal(shared.KeepAlive, suggest.KeepAlive);
         Assert.Equal(TimeSpan.FromSeconds(30), suggest.Timeout);
     }
 
     [Theory]
-    [InlineData("not a url", 4096, "00:00:30")]
-    [InlineData("http://localhost:11434", 100, "00:00:30")]
-    [InlineData("http://localhost:11434", 4096, "00:00:00")]
-    [InlineData("http://localhost:11434", 4096, "02:00:00")]
-    public void NestedOllamaOptions_AreValidated(string endpoint, int contextTokens, string timeout)
+    [InlineData("not a url", "00:00:30")]
+    [InlineData("http://localhost:11434", "00:00:00")]
+    [InlineData("http://localhost:11434", "02:00:00")]
+    public void NestedOllamaOptions_AreValidated(string endpoint, string timeout)
     {
-        var ollama = new OllamaChatOptions { Endpoint = endpoint, ContextTokens = contextTokens, Timeout = TimeSpan.Parse(timeout) };
+        var ollama = new OllamaChatOptions { Endpoint = endpoint, Timeout = TimeSpan.Parse(timeout) };
 
         Assert.True(new SuggestOptionsValidator().Validate(null, new SuggestOptions { Ollama = ollama }).Failed);
     }

@@ -41,7 +41,7 @@ curl -H 'X-Profile: {"id":"dev","name":"dev"}' -H 'Content-Type: application/jso
 | `Suggest:MaxValueChars` | Longest value accepted (1000). The client's `MAX_SUGGEST_INPUT` must not exceed it |
 | `Suggest:MaxKeyChars`, `MaxTitleChars`, `MaxDescriptionChars` | Cut there (100, 100, 300) |
 | `Suggest:MaxExamples`, `MaxExampleChars` | Examples used (3), and each one's key and value length (200) |
-| `Suggest:Ollama:*` | The shared [`OllamaChatOptions`](../SaveApp.Llm/README.md), with a 30 s timeout. On one Ollama server, keep `Model`, `ContextTokens` and `KeepAlive` equal to SearchService's `Answer:Ollama` |
+| `Suggest:Ollama:*` | The shared [`OllamaChatOptions`](../SaveApp.Llm/README.md), with a 30 s timeout. Context size and keep-alive are set on the Ollama server. On a shared one, use the same `Model` as SearchService's `Answer:Ollama` |
 
 ## Tests
 

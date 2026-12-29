@@ -29,10 +29,12 @@ var searchServiceConnection = collectionsDb.AddServiceLogin(postgres, "search-se
 // MODELS: nomic-embed-text + answer model
 // The server is a CPU-only laptop: keep both models loaded (reloading one costs ~30 s and
 // thrashes the disk), and run one request at a time so only one KV cache is allocated.
+// Keep-alive and context size are set only here, never per request: a request with another context size reloads the model.
 var ollama = builder.AddOllama("ollama")
     .WithDataVolume()
     .WithLifetime(ContainerLifetime.Persistent)
     .WithEnvironment("OLLAMA_KEEP_ALIVE", "-1")
+    .WithEnvironment("OLLAMA_CONTEXT_LENGTH", "4096")
     .WithEnvironment("OLLAMA_MAX_LOADED_MODELS", "2")
     .WithEnvironment("OLLAMA_NUM_PARALLEL", "1");
 
@@ -92,7 +94,7 @@ var suggest = builder.AddDotnetProject("suggest-service", "../SuggestService/src
     // Unproxied, like search-service: a dropped suggestion must stop Ollama.
     .WithEndpoint("http", e => e.IsProxied = false)
     // Suggest here and Answer (search-service) are configured separately, so either could move to its own Ollama. They share
-    // one, so they also keep the default (equal) num_ctx and keep-alive: Ollama reloads the model when those differ.
+    // one, so they get the same model: the server then keeps a single answer model loaded.
     .WithEnvironment("Suggest__Ollama__Endpoint", ollama.GetEndpoint("http"))
     .WithEnvironment("Suggest__Ollama__Model", answerModelName)
     .WaitFor(answerModel)

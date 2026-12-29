@@ -12,7 +12,7 @@ public sealed class AnswerOptions
     [ValidateObjectMembers]
     public OllamaChatOptions Ollama { get; set; } = new();
 
-    /// <summary>Per-card limit, so three long cards plus the prompt fit in num_ctx. ~3000 chars (~750 tokens) is a 500-word story.</summary>
+    /// <summary>Per-card limit, so three long cards plus the prompt fit in the server's 4096-token context (OLLAMA_CONTEXT_LENGTH). ~3000 chars (~750 tokens) is a 500-word story.</summary>
     [Range(1, 100_000)]
     public int MaxCardChars { get; set; } = 3000;
 }

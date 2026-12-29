@@ -103,7 +103,7 @@ public sealed class OllamaCardAnswerService
     /// </summary>
     public async Task WarmUpAsync(CancellationToken cancellationToken)
     {
-        // Same num_ctx and keep-alive as a real search, or Ollama would reload the model for it.
+        // Built like a real search's request, so Ollama doesn't reload the model for that one.
         var request = _options.Ollama.CreateRequest([new Message(ChatRole.System, SystemPrompt)], numPredict: 1);
 
         await foreach (var chunk in _ollama.ChatAsync(request, cancellationToken)

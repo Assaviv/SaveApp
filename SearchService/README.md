@@ -93,7 +93,7 @@ Under Aspire it starts as `search-service` on port 5058, after `collections-serv
 | `ConnectionStrings:kafka` | Kafka bootstrap servers |
 | `Embedding:Endpoint`, `Embedding:Model` | OpenAI-compatible embeddings endpoint |
 | `Answer:MaxCardChars` | Each card's text in the prompt is cut there (default 3000), so three cards fit the 4096-token context |
-| `Answer:Ollama:*` | The shared [`OllamaChatOptions`](../SaveApp.Llm/README.md). On one Ollama server, keep `Model`, `ContextTokens` and `KeepAlive` equal to SuggestService's `Suggest:Ollama` |
+| `Answer:Ollama:*` | The shared [`OllamaChatOptions`](../SaveApp.Llm/README.md). Context size and keep-alive are set on the Ollama server. On a shared one, use the same `Model` as SuggestService's `Suggest:Ollama` |
 
 There is one squashed `InitialCreate`. On a schema change, delete `SearchService/src/Persistence/Migrations` and regenerate it from `CollectionsDB/` (where the `dotnet-ef` manifest is):
 

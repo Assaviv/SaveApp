@@ -63,7 +63,7 @@ A new service with data adds its own init file with its schema and role, and get
 
 ### Ollama
 
-The server is a CPU-only laptop, so `ollama` runs with `OLLAMA_KEEP_ALIVE=-1` (never unload a model; a reload took ~30 s and thrashed the disk), `OLLAMA_MAX_LOADED_MODELS=2` (embedding and answer model stay loaded together) and `OLLAMA_NUM_PARALLEL=1` (one KV cache). The answer model is `qwen3:4b-instruct-2507-q4_K_M` (~2.5 GB), picked to keep RAM free. `search-service` uses both models (answers) and `suggest-service` only the answer model (suggestions); each waits for its models to be pulled. The container is persistent: if it keeps old env values after a change, `docker rm` it once (the model volume stays).
+The server is a CPU-only laptop, so `ollama` runs with `OLLAMA_KEEP_ALIVE=-1` (never unload a model; a reload took ~30 s and thrashed the disk), `OLLAMA_CONTEXT_LENGTH=4096` (the context size of the answer model; `nomic-embed-text` sets its own), `OLLAMA_MAX_LOADED_MODELS=2` (embedding and answer model stay loaded together) and `OLLAMA_NUM_PARALLEL=1` (one KV cache). The services never send a context size or keep-alive, so an Ollama started outside Aspire needs the first two variables as well, or it uses its own defaults. The answer model is `qwen3:4b-instruct-2507-q4_K_M` (~2.5 GB), picked to keep RAM free. `search-service` uses both models (answers) and `suggest-service` only the answer model (suggestions); each waits for its models to be pulled. The container is persistent: if it keeps old env values after a change, `docker rm` it once (the model volume stays).
 
 ### Kafka
 

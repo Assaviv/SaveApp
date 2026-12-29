@@ -72,10 +72,10 @@ public class OllamaCardAnswerServiceTests
     }
 
     [Fact]
-    public async Task WarmUp_UsesTheSameContextAndKeepAlive_AsASearch()
+    public async Task WarmUp_LoadsTheModelAsASearchDoes()
     {
         var handler = Ollama.ChatHandler("x");
-        var service = Create(handler, new AnswerOptions { Ollama = { ContextTokens = 8192, KeepAlive = "-1m" } });
+        var service = Create(handler);
 
         await service.WarmUpAsync(CancellationToken.None);
         await Collect(service.StreamAnswerAsync("q", [Card("a", "b")]));
@@ -84,8 +84,9 @@ public class OllamaCardAnswerServiceTests
         Assert.Equal(2, bodies.Count);
         Assert.All(bodies, b =>
         {
-            Assert.Equal(8192, b.GetProperty("options").GetProperty("num_ctx").GetInt32());
-            Assert.Equal("-1m", b.GetProperty("keep_alive").GetString());
+            // Both leave the context size and keep-alive to the server, so neither reloads the model.
+            Assert.False(b.GetProperty("options").TryGetProperty("num_ctx", out _));
+            Assert.False(b.TryGetProperty("keep_alive", out _));
         });
         Assert.Equal(1, bodies[0].GetProperty("options").GetProperty("num_predict").GetInt32());
         // Same system prompt, so Ollama can reuse its cached evaluation.
