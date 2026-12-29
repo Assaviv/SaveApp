@@ -24,6 +24,7 @@ describe('CollectionsFacade', () => {
       cardSynced$: jest.fn((_cardId: string) => of(true)),
       collections$: jest.fn(() => collections.asObservable()),
       cards$: jest.fn((id: string) => of(id === 'one' ? [first, second] : [])),
+      getLocalCard: jest.fn(async (id: string) => [first, second].find((c) => c.id === id)),
       insert: jest.fn().mockResolvedValue(undefined),
       deleteCollectionById: jest.fn().mockResolvedValue(undefined),
       createCardByCollectionId: jest.fn().mockResolvedValue(undefined),
@@ -49,6 +50,12 @@ describe('CollectionsFacade', () => {
   it('reads a collection\'s cards from the api\'s per-collection stream', async () => {
     await expect(firstValueFrom(facade.cards$('one'))).resolves.toEqual([first, second]);
     expect(api.cards$).toHaveBeenCalledWith('one');
+  });
+
+  it('reads one local card from the api, without loading its collection', async () => {
+    await expect(facade.getLocalCard('b')).resolves.toEqual(second);
+    await expect(facade.getLocalCard('unknown')).resolves.toBeUndefined();
+    expect(api.loadCards).not.toHaveBeenCalled();
   });
 
   it('delegates a new card stamped with the device time (the store gives it an id)', async () => {

@@ -35,6 +35,20 @@ export function preview(card: CardResponse): CardPreview {
   return { line: typeof value === 'string' ? value : '' };
 }
 
+/** An IMAGE or AUDIO card whose picture the server left out (an uploaded file). A linked image has its URL. */
+export function lacksThumb(card: CardResponse): boolean {
+  const isMedia = card.cardType === CardType.IMAGE || card.cardType === CardType.AUDIO;
+  return isMedia && !preview(card).thumb;
+}
+
+/** The server's card with only the picture of the local one; its text, id and collection stay the server's. */
+export function withLocalThumb(card: CardResponse, local: CardResponse | undefined): CardResponse {
+  const thumb = local?.cardType === card.cardType ? preview(local).thumb : undefined;
+  if (!thumb || !lacksThumb(card)) return card;
+  if (card.cardType === CardType.IMAGE) return { ...card, value: thumb };
+  return { ...card, value: { ...(card.value as Partial<AudioCardValue> | null), cover: thumb } };
+}
+
 /** Splits an answer into text and `[n]` citations; only 1..cardCount become cites. */
 export function segments(text: string, cardCount: number): Segment[] {
   const result: Segment[] = [];

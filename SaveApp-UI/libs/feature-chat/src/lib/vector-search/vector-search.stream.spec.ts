@@ -1,7 +1,7 @@
 import { TextDecoder, TextEncoder } from 'util';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { DATA_ACCESS_CONFIG } from '@save-app/data-access';
+import { CollectionsFacade, DATA_ACCESS_CONFIG } from '@save-app/data-access';
 import { AuthService } from '@save-app/feature-security';
 import { VectorSearchComponent } from './vector-search.component';
 
@@ -41,6 +41,7 @@ describe('VectorSearchComponent streaming', () => {
       imports: [VectorSearchComponent],
       providers: [
         { provide: DATA_ACCESS_CONFIG, useValue: { apiBaseUrl: '/api/' } },
+        { provide: CollectionsFacade, useValue: { getLocalCard: jest.fn() } },
         {
           provide: AuthService,
           useValue: { getToken: async () => 'tok', authenticated: signal(true), hasAccess: true },

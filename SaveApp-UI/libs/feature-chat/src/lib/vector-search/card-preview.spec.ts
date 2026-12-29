@@ -1,5 +1,5 @@
 import { CardResponse, CardType } from '@save-app/contracts';
-import { preview, segments } from './card-preview';
+import { lacksThumb, preview, segments, withLocalThumb } from './card-preview';
 
 const card = (cardType: CardType, value: unknown): CardResponse => ({
   id: 'c1',
@@ -54,6 +54,64 @@ describe('preview', () => {
   it('gives an object or empty value an empty line', () => {
     expect(preview(card(CardType.KEY_VALUE, { a: 1 }))).toEqual({ line: '' });
     expect(preview(card(CardType.STORY, null))).toEqual({ line: '' });
+  });
+});
+
+describe('lacksThumb', () => {
+  it('is true only for an IMAGE without a value and an AUDIO without a cover', () => {
+    expect(lacksThumb(card(CardType.IMAGE, null))).toBe(true);
+    expect(lacksThumb(card(CardType.AUDIO, null))).toBe(true);
+    expect(lacksThumb(card(CardType.AUDIO, { artist: 'Nina' }))).toBe(true);
+
+    expect(lacksThumb(card(CardType.IMAGE, 'https://x.test/a.png'))).toBe(false);
+    expect(lacksThumb(card(CardType.AUDIO, { cover: 'https://x.test/c.jpg' }))).toBe(false);
+    expect(lacksThumb(card(CardType.KEY_VALUE, null))).toBe(false);
+  });
+});
+
+describe('withLocalThumb', () => {
+  const local = (cardType: CardType, value: unknown): CardResponse => ({
+    ...card(cardType, value),
+    key: 'Local key',
+    collectionId: 'local-col',
+  });
+
+  it('takes only the picture of an uploaded IMAGE', () => {
+    const server = card(CardType.IMAGE, null);
+    const png = 'data:image/png;base64,AA';
+    expect(withLocalThumb(server, local(CardType.IMAGE, png))).toEqual({
+      ...server,
+      value: png,
+    });
+  });
+
+  it("takes only an AUDIO's cover: the tags stay the server's and src is never copied", () => {
+    const server = card(CardType.AUDIO, { artist: 'Nina', album: 'Blue' });
+    const merged = withLocalThumb(
+      server,
+      local(CardType.AUDIO, {
+        src: 'data:audio/mpeg;base64,SECRET',
+        artist: 'Old',
+        cover: 'data:image/png;base64,AA',
+      }),
+    );
+    expect(merged).toEqual({
+      ...server,
+      value: {
+        artist: 'Nina',
+        album: 'Blue',
+        cover: 'data:image/png;base64,AA',
+      },
+    });
+  });
+
+  it('keeps the card as it is without a usable local picture', () => {
+    const server = card(CardType.IMAGE, null);
+    expect(withLocalThumb(server, undefined)).toBe(server);
+    expect(withLocalThumb(server, local(CardType.IMAGE, null))).toBe(server);
+    expect(
+      withLocalThumb(server, local(CardType.AUDIO, { cover: 'x' })),
+    ).toBe(server);
   });
 });
 

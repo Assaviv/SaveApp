@@ -1,7 +1,7 @@
 import { TextDecoder, TextEncoder } from 'util';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CardResponse, CardType } from '@save-app/contracts';
-import { DATA_ACCESS_CONFIG } from '@save-app/data-access';
+import { CollectionsFacade, DATA_ACCESS_CONFIG } from '@save-app/data-access';
 import { AuthService } from '@save-app/feature-security';
 import { VectorSearchComponent } from './vector-search.component';
 
@@ -51,6 +51,7 @@ describe('VectorSearchComponent', () => {
   let fixture: ComponentFixture<VectorSearchComponent>;
   let component: VectorSearchComponent;
   let el: HTMLElement;
+  let getLocalCard: jest.Mock<Promise<CardResponse | undefined>, [string]>;
 
   const cards: CardResponse[] = [1, 2].map((number) => ({
     id: `card-${number}`,
@@ -64,8 +65,8 @@ describe('VectorSearchComponent', () => {
     version: 1,
   }));
 
-  const stream = (answer: string) =>
-    `event: cards\ndata: ${JSON.stringify(cards)}\n\n` +
+  const stream = (answer: string, sources = cards) =>
+    `event: cards\ndata: ${JSON.stringify(sources)}\n\n` +
     `event: token\ndata: ${JSON.stringify(answer)}\n\nevent: done\ndata: {}\n\n`;
 
   const settle = async () => {
@@ -74,6 +75,7 @@ describe('VectorSearchComponent', () => {
   };
 
   beforeEach(() => {
+    getLocalCard = jest.fn().mockResolvedValue(undefined);
     win.CapacitorWebFetch = jest
       .fn()
       .mockResolvedValue(sseResponse(stream('See [1] and [2].')));
@@ -82,6 +84,7 @@ describe('VectorSearchComponent', () => {
       imports: [VectorSearchComponent],
       providers: [
         { provide: DATA_ACCESS_CONFIG, useValue: { apiBaseUrl: '/api/' } },
+        { provide: CollectionsFacade, useValue: { getLocalCard } },
         {
           provide: AuthService,
           useValue: { getToken: async () => 'tok', hasAccess: true },
@@ -142,6 +145,105 @@ describe('VectorSearchComponent', () => {
 
     chips[1].click();
     expect(opened).toEqual([cards[1]]);
+  });
+
+  describe('source thumbnails', () => {
+    const png = 'data:image/png;base64,AA';
+    const source = (
+      id: string,
+      cardType: CardType,
+      value: unknown,
+    ): CardResponse => ({ ...cards[0], id, cardType, value });
+    const thumbs = () =>
+      Array.from(el.querySelectorAll('.chat-source')).map(
+        (chip) =>
+          chip.querySelector<HTMLElement>('.chat-source__thumb')?.style
+            .backgroundImage,
+      );
+    const askWith = async (...sources: CardResponse[]) => {
+      win.CapacitorWebFetch = jest
+        .fn()
+        .mockResolvedValue(sseResponse(stream('See [1].', sources)));
+      component.ask('q');
+      await settle();
+    };
+
+    it('come from the local card for an uploaded IMAGE and an AUDIO cover', async () => {
+      const image = source('img', CardType.IMAGE, null);
+      const audio = source('song', CardType.AUDIO, { artist: 'Nina' });
+      const stored: Record<string, CardResponse> = {
+        img: { ...image, key: 'Old', collectionId: 'old', value: png },
+        song: {
+          ...audio,
+          value: { src: 'data:audio/mpeg;base64,SECRET', cover: png },
+        },
+      };
+      getLocalCard.mockImplementation(async (id) => stored[id]);
+      const opened: CardResponse[] = [];
+      component.openCard.subscribe((card) => opened.push(card));
+
+      await askWith(image, audio);
+
+      expect(thumbs()).toEqual([
+        expect.stringContaining(png),
+        expect.stringContaining(png),
+      ]);
+      expect(el.textContent).toContain('Nina');
+      expect(el.innerHTML).not.toContain('SECRET');
+      el.querySelector<HTMLButtonElement>('.chat-source')?.click();
+      expect(opened[0]).toMatchObject({
+        id: 'img',
+        key: image.key,
+        collectionId: image.collectionId,
+      });
+    });
+
+    it('stay empty for a card that is not on this device', async () => {
+      await askWith(source('img', CardType.IMAGE, null));
+
+      expect(getLocalCard).toHaveBeenCalledWith('img');
+      expect(thumbs()).toEqual([undefined]);
+      expect(el.querySelector('.chat-source__glyph')?.textContent).toBe('🖼️');
+    });
+
+    it('are not looked up for a linked image or a text card', async () => {
+      const url = 'https://x.test/a.png';
+      await askWith(source('link', CardType.IMAGE, url), cards[1]);
+
+      expect(getLocalCard).not.toHaveBeenCalled();
+      expect(thumbs()).toEqual([expect.stringContaining(url), undefined]);
+    });
+
+    it("don't affect the answer when the lookup fails", async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation();
+      getLocalCard.mockRejectedValue(new Error('IndexedDB is closed'));
+      await askWith(source('img', CardType.IMAGE, null));
+
+      expect(component.messages[1].text).toBe('See [1].');
+      expect(component.loading).toBe(false);
+      expect(thumbs()).toEqual([undefined]);
+      warn.mockRestore();
+    });
+
+    it("don't delay the answer, and land in their own message after New chat", async () => {
+      const image = source('img', CardType.IMAGE, null);
+      let resolve!: (card: CardResponse) => void;
+      getLocalCard.mockReturnValue(new Promise((r) => (resolve = r)));
+      await askWith(image);
+
+      const answer = component.messages[1];
+      expect(answer.text).toBe('See [1].');
+      expect(component.loading).toBe(false);
+      expect(thumbs()).toEqual([undefined]);
+
+      component.newChat();
+      await askWith(cards[0]);
+      resolve({ ...image, value: png });
+      await settle();
+
+      expect(answer.cards?.[0].value).toBe(png);
+      expect(component.messages[1].cards).toEqual([cards[0]]);
+    });
   });
 
   it('flashes the source chip when its citation is clicked', async () => {

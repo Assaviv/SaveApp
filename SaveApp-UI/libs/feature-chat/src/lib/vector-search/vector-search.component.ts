@@ -1,9 +1,9 @@
 import { Component, ElementRef, EventEmitter, NgZone, Output, inject, ViewChild } from '@angular/core';
 import { CardResponse } from '@save-app/contracts';
 import { FormsModule } from '@angular/forms';
-import { DATA_ACCESS_CONFIG } from '@save-app/data-access';
+import { CollectionsFacade, DATA_ACCESS_CONFIG } from '@save-app/data-access';
 import { AuthService, LoginRequiredComponent } from '@save-app/feature-security';
-import { CARD_GLYPHS, preview, segments } from './card-preview';
+import { CARD_GLYPHS, lacksThumb, preview, segments, withLocalThumb } from './card-preview';
 
 type ChatMessage = {
   role: 'user' | 'assistant';
@@ -21,6 +21,7 @@ type ChatMessage = {
 export class VectorSearchComponent {
   private readonly zone = inject(NgZone);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly collections = inject(CollectionsFacade);
   readonly auth = inject(AuthService);
   private readonly endpoint = inject(DATA_ACCESS_CONFIG).apiBaseUrl.replace(/\/$/, '') + '/RAG/search';
 
@@ -170,6 +171,8 @@ export class VectorSearchComponent {
         this.loadingStatus = 'Writing answer…';
         this.scrollToLatest();
       });
+      // Not awaited: the chips are already shown and the answer must not wait for the pictures.
+      message.cards?.filter(lacksThumb).forEach((card) => void this.addLocalThumb(message, card.id));
     } else if (eventName === 'token') {
       const token = JSON.parse(payload) as string;
       this.zone.run(() => {
@@ -183,6 +186,19 @@ export class VectorSearchComponent {
     }
 
     return false;
+  }
+
+  /** Takes a source chip's picture from the card stored on this device. Without one the chip keeps its icon. */
+  private async addLocalThumb(message: ChatMessage, cardId: string): Promise<void> {
+    try {
+      const local = await this.collections.getLocalCard(cardId);
+      if (!local) return;
+      this.zone.run(() => {
+        message.cards = message.cards?.map((card) => (card.id === cardId ? withLocalThumb(card, local) : card));
+      });
+    } catch (e) {
+      console.warn('[chat] reading a source thumbnail from the local store failed', e);
+    }
   }
 
   private scrollToLatest(): void {

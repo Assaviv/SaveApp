@@ -10,6 +10,8 @@ export abstract class CollectionsApi {
   abstract collections$(): Observable<CollectionMetadataResponse[]>;
   /** One collection's cards in `(rank, id)` order; emits only when that collection's cards change. */
   abstract cards$(collectionId: string): Observable<CardResponse[]>;
+  /** The card stored on this device, if any. Never sends a request and never loads its collection. */
+  abstract getLocalCard(id: string): Promise<CardResponse | undefined>;
   /** New collections are always created empty. */
   abstract insert(collection: CreateCollectionRequest): Promise<void>;
   abstract deleteCollectionById(id: string): Promise<void>;
