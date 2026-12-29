@@ -18,5 +18,8 @@
     <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="17.0.0" />
     <PackageReference Include="CommunityToolkit.Aspire.Hosting.JavaScript.Extensions" Version="13.6.1" />
     <PackageReference Include="CommunityToolkit.Aspire.Hosting.Ollama" Version="13.6.1" />
+    <!-- Not used directly. Aspire.Hosting (still in 17.0.2) and KubernetesClient bring 18.1.0, which has a high-severity
+         advisory (GHSA-r5w3-c3gf-w53h, fixed in 18.1.2). Remove once Aspire.Hosting itself asks for 18.1.2 or later. -->
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>
