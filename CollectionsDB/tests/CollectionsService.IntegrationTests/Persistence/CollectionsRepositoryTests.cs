@@ -78,15 +78,54 @@ public class CollectionsRepositoryTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task UpdateCard_InTheWrongCollection_ReturnsFalse()
+    public async Task UpdateCard_MovedByAnotherDevice_KeepsItsNewCollectionAndRank()
+    {
+        var (scope, source, target, cardId) = await WithMovedCardAsync();
+        await using var _ = scope;
+
+        Assert.True(await scope.Collections.UpdateCardAsync(source, Data.Card("Dog", "Max", rank: "zz", id: cardId)));
+
+        await using var fresh = fixture.As(scope.UserId);
+        Assert.Empty((await fresh.Collections.GetCollectionAsync(source))!.Cards);
+        var stored = Assert.Single((await fresh.Collections.GetCollectionAsync(target))!.Cards);
+        Assert.Equal(("Max", "m0"), (stored.Value!.Value.GetString(), stored.Rank));
+    }
+
+    [Fact]
+    public async Task UpdateCard_Missing_ReturnsFalse()
     {
         await using var scope = fixture.As(Data.NewUser());
         var collection = Data.Collection();
         await scope.Collections.CreateCollectionAsync(collection);
-        var card = Data.Card("Dog", "Rex");
-        await scope.Collections.CreateCardAsync(collection.Id, card);
 
-        Assert.False(await scope.Collections.UpdateCardAsync(Data.NewId(), Data.Card("Dog", "Max", id: card.Id)));
+        Assert.False(await scope.Collections.UpdateCardAsync(collection.Id, Data.Card("Dog", "Max")));
+    }
+
+    [Fact]
+    public async Task DeleteCard_MovedByAnotherDevice_DeletesIt()
+    {
+        var (scope, source, target, cardId) = await WithMovedCardAsync();
+        await using var _ = scope;
+
+        await scope.Collections.DeleteCardAsync(source, cardId);
+
+        Assert.False(await scope.Db.Cards.AnyAsync(c => c.Id == cardId));
+        Assert.Equal(target, (await scope.Db.Tombstones.AsNoTracking().SingleAsync(t => t.EntityId == cardId)).CollectionId);
+        Assert.Single(scope.Events.Published, e => e.Type == CollectionsEventType.CARD_DELETED && e.Deleted!.Id == cardId);
+    }
+
+    /// <summary>A card created in `Source`, then moved to `Target` at rank m0.</summary>
+    private async Task<(UserScope Scope, string Source, string Target, string CardId)> WithMovedCardAsync()
+    {
+        var scope = fixture.As(Data.NewUser());
+        var source = Data.Collection();
+        var target = Data.Collection(title: "Target");
+        await scope.Collections.CreateCollectionAsync(source);
+        await scope.Collections.CreateCollectionAsync(target);
+        var card = Data.Card("Dog", "Rex");
+        await scope.Collections.CreateCardAsync(source.Id, card);
+        Assert.True(await scope.Collections.MoveCardAsync(card.Id, target.Id, "m0"));
+        return (scope, source.Id, target.Id, card.Id);
     }
 
     [Fact]

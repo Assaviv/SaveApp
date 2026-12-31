@@ -131,11 +131,12 @@ public sealed class EfCollectionsRepository(
         await tx.CommitAsync();
     }
 
+    // By id only, like UpdateCardAsync: the card may have been moved since the client queued this.
     public async Task DeleteCardAsync(string collectionId, string cardId)
     {
         await using var tx = await events.BeginAsync();
         var before = await LastTombstoneVersionAsync();
-        if (await db.Cards.Where(c => c.CollectionId == collectionId && c.Id == cardId).ExecuteDeleteAsync() == 0)
+        if (await db.Cards.Where(c => c.Id == cardId).ExecuteDeleteAsync() == 0)
         {
             return;
         }
@@ -179,14 +180,16 @@ public sealed class EfCollectionsRepository(
     public async Task<bool> UpdateCardAsync(string collectionId, Card updatedCard)
     {
         await using var tx = await events.BeginAsync();
-        var current = await db.Cards.FirstOrDefaultAsync(c => c.Id == updatedCard.Id && c.CollectionId == collectionId);
+        var current = await db.Cards.FirstOrDefaultAsync(c => c.Id == updatedCard.Id);
         if (current is null)
         {
             return false;
         }
 
-        updatedCard.CollectionId = collectionId;
-        updatedCard.Rank = current.Rank;                       // content only: the rank changes through move
+        // Content only: the collection and rank change through move. The card may be in another collection than the
+        // client knew, and the edit must not be lost or move it back.
+        updatedCard.CollectionId = current.CollectionId;
+        updatedCard.Rank = current.Rank;
         var entry = db.Entry(current);
         entry.CurrentValues.SetValues(updatedCard);
         // SetValues also copies what EF never writes (CreatedAt, Version, UpdatedAt: after-save Ignore). Put those back,

@@ -4,12 +4,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import Dexie, { DexieOptions, liveQuery, Table } from 'dexie';
 import { debounce, distinctUntilChanged, EMPTY, filter, firstValueFrom, from, fromEvent, map, merge, Observable, of, shareReplay, startWith, switchMap, tap, timeout, timer } from 'rxjs';
 import { CardRequest, CardResponse, CollectionKind, CollectionMetadataResponse, CreateCollectionRequest } from '@save-app/contracts';
-import { applyCollectionCards, applyDelta, lockedCardIds, lockedRows, readWatermark } from './apply-changes';
+import { applyCollectionCards, applyDelta, dropChange, lockedCardIds, lockedRows, readWatermark, sinceForNewChange } from './apply-changes';
 import { CollectionsApi, REMOTE_COLLECTIONS_API } from './collections-api';
 import { SYNC_CONFIG } from './config';
 import { isValidRank, rankBetween } from './rank';
 import { SYNC_ACTIVE } from './sync-active';
-import { describeError, SYNC_REQUEST_TIMEOUT_MS, withSyncLock } from './sync-utils';
+import { describeError, isPermanentFailure, SYNC_REQUEST_TIMEOUT_MS, withSyncLock } from './sync-utils';
 
 type ChangeKind = 'insertCollection' | 'deleteCollection' | 'createCard' | 'deleteCard' | 'updateCard' | 'moveCard';
 
@@ -19,13 +19,15 @@ export interface QueuedChange {
   kind: ChangeKind;
   /** For moveCard this is the target collection. */
   collectionId: string;
-  /** moveCard only: the collection the card left. */
+  /** Never sent. moveCard: the collection the card left. Other card changes: only set by `dropChange`. */
   fromCollectionId?: string;
   collection?: CreateCollectionRequest;
   card?: CardRequest;
   cardId?: string;
   /** moveCard only: the card's rank in the target. A move within one collection is a reorder. */
   rank?: string;
+  /** Never sent. The watermark to go back to if the server refuses this change (see `dropChange`). */
+  since?: number;
 }
 
 /**
@@ -253,9 +255,9 @@ export class DexieCollectionsDB implements CollectionsApi {
    * queueing; `apply` may fill in `change` (e.g. the rank it picked) before it is queued.
    */
   private async mutate(change: QueuedChange, apply: () => Promise<boolean | void>): Promise<void> {
-    const { collections, cards, outbox } = this.db;
-    await this.db.transaction('rw', collections, cards, outbox, async () => {
-      if ((await apply()) !== false) await outbox.add(change);
+    const { collections, cards, outbox, meta } = this.db;
+    await this.db.transaction('rw', collections, cards, outbox, meta, async () => {
+      if ((await apply()) !== false) await outbox.add({ ...change, since: await sinceForNewChange(this.db) });
     });
     void this.syncWithServer();
   }
@@ -324,12 +326,21 @@ export class DexieCollectionsDB implements CollectionsApi {
     }
   }
 
-  /** Replays the outbox in order and stops at the first failure, keeping it and everything after it for the next try. */
+  /**
+   * Replays the outbox in order. A change the server refuses for good is dropped, and the pull that follows restores
+   * the server's state. Any other failure stops here, keeping it and everything after it for the next try.
+   */
   private async uploadPendingChanges(): Promise<void> {
     for (const change of await this.db.outbox.toArray()) {
       try {
         await firstValueFrom(from(this.send(change)).pipe(timeout(SYNC_REQUEST_TIMEOUT_MS)));
       } catch (e) {
+        if (isPermanentFailure(change.kind, e)) {
+          console.warn(`[sync] ${change.kind} #${change.sequence} was refused by the server; dropped`, describeError(e));
+          const reload = await dropChange(this.db, change.sequence!);
+          if (reload) this.pendingLoads.add(reload);
+          continue;
+        }
         console.warn(`[sync] ${change.kind} #${change.sequence} failed; it and later changes stay queued`, describeError(e));
         return;
       }

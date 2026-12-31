@@ -1,3 +1,5 @@
+import type { QueuedChange } from './dexie-collections-db';
+
 /**
  * Upper bound for one server call during sync. A request that never settles (e.g. the app was frozen
  * in the background mid-request) would otherwise keep a sync pass running forever, and every later
@@ -9,6 +11,19 @@ export const SYNC_REQUEST_TIMEOUT_MS = 30_000;
 export function describeError(e: unknown): string {
   const err = e as { status?: number; url?: string; message?: string } | undefined;
   return err?.status !== undefined ? `HTTP ${err.status} ${err.url ?? ''}`.trim() : String(err?.message ?? e);
+}
+
+/** 4xx answers that a later try can fix: signed out, no access yet, timeout, too many requests. */
+const RETRYABLE_4XX = [401, 403, 408, 429];
+
+/**
+ * True when the server refused this change and always will (e.g. 404: another device deleted the card), so retrying
+ * only blocks the outbox. Never for a create: the queued change can be the only copy, and the API answers no 404 to one.
+ */
+export function isPermanentFailure(kind: QueuedChange['kind'], e: unknown): boolean {
+  if (kind === 'createCard' || kind === 'insertCollection') return false;
+  const status = (e as { status?: number } | undefined)?.status ?? 0; // timeouts and network errors have none, or 0
+  return status >= 400 && status < 500 && !RETRYABLE_4XX.includes(status);
 }
 
 /**

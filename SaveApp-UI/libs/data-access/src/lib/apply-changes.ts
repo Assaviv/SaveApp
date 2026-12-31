@@ -54,6 +54,45 @@ export async function readWatermark(db: CollectionsDexie): Promise<number> {
 }
 
 /**
+ * The `since` of a change queued now: the watermark, which every row it locks is still up to date with. While older
+ * changes are queued it is theirs, since a pull may already have skipped a newer version of a row they lock too.
+ */
+export async function sinceForNewChange(db: CollectionsDexie): Promise<number> {
+  const oldest = await db.outbox.toCollection().first();
+  return oldest ? oldest.since ?? 0 : readWatermark(db);
+}
+
+/**
+ * Removes a change the server refused for good, so that the next pull restores the server's state:
+ * - The watermark goes back to the change's `since`, because pulls skipped newer versions of the rows it locked.
+ * - A row the server never changed isn't in any delta (a move to a deleted collection, a refused edit). So the card's
+ *   local copy is removed and the collection it came from is loaded again; its id is returned if it was loaded.
+ * - While other queued changes still need the card, it stays, and they take over where it came from.
+ */
+export async function dropChange(db: CollectionsDexie, sequence: number): Promise<string | undefined> {
+  const { collections, cards, outbox, meta } = db;
+  return db.transaction('rw', collections, cards, outbox, meta, async () => {
+    const change = await outbox.get(sequence); // read again: an earlier drop may have changed it
+    if (!change) return undefined;
+    await outbox.delete(sequence);
+
+    // Only a reset brings back a collection whose delete was refused: its version didn't change.
+    const since = change.kind === 'deleteCollection' ? 0 : change.since ?? 0;
+    await meta.put({ key: WATERMARK, value: Math.min(await readWatermark(db), since) });
+
+    const cardId = change.card?.id ?? change.cardId;
+    if (!cardId) return undefined;
+    const origin = change.fromCollectionId ?? change.collectionId;
+    const stillNeeded = await outbox.filter((c) => lockedCardIds([c]).has(cardId)).modify({ fromCollectionId: origin });
+    if (!stillNeeded) await cards.delete(cardId);
+
+    if (!(await collections.get(origin))?.cardsLoaded) return undefined; // opening it loads its cards
+    await collections.update(origin, { cardsLoaded: false });
+    return origin;
+  });
+}
+
+/**
  * Applies one page of `GET api/Sync/changes` and stores its `version` as the watermark, in one transaction.
  * A row is skipped when it is locked or its local copy has the same or a newer version; the watermark
  * still advances (the queued write comes back later with a newer version). Changed cards are stored

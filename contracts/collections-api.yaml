@@ -80,12 +80,10 @@ paths:
     delete:
       tags: [Collections]
       operationId: deleteCollection
-      summary: Delete a collection and its cards. Deleting the inbox is a no-op.
+      summary: Delete a collection and its cards. Idempotent. Deleting the inbox is a no-op.
       responses:
         '204':
-          description: Deleted (or the inbox, kept).
-        '404':
-          description: Not found.
+          description: Deleted, already gone, or the inbox (kept).
 
   /api/Collections/{id}/Cards:
     parameters:
@@ -112,7 +110,7 @@ paths:
     put:
       tags: [Collections]
       operationId: updateCard
-      summary: Update a card's content. Its rank is kept.
+      summary: Update a card's content. The card is found by its id alone; its current collection and rank are kept.
       requestBody:
         required: true
         content:
@@ -125,11 +123,11 @@ paths:
         '400':
           description: The text is longer than 150,000 characters.
         '404':
-          description: Not found.
+          description: The card doesn't exist.
     delete:
       tags: [Collections]
       operationId: deleteCard
-      summary: Delete a card.
+      summary: Delete a card. The card is found by its id alone. Idempotent.
       requestBody:
         required: true
         content:
@@ -138,7 +136,7 @@ paths:
               $ref: '#/components/schemas/DeleteCardRequest'
       responses:
         '200':
-          description: Deleted.
+          description: Deleted (or already gone).
 
   /api/Collections/{id}/Cards/{cardId}/move:
     parameters:
