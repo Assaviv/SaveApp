@@ -55,15 +55,8 @@ public class CollectionsController : ControllerBase
     [HttpDelete("{id:length(36)}")]
     public async Task<IActionResult> Delete(string id)
     {
-        var collection = await _collectionsService.GetCollectionAsync(id);
-
-        if (collection is null)
-        {
-            return NotFound();
-        }
-
-        // The inbox can't be deleted. Answer 204 anyway: the client's offline outbox retries
-        // failed requests forever, and its next sync brings the inbox back.
+        // 204 even when nothing was deleted: the client's outbox replays a delete whose answer it never got, and two
+        // devices can delete the same collection. The inbox can't be deleted; the client's next sync brings it back.
         await _collectionsService.RemoveCollectionAsync(id);
 
         return NoContent();
@@ -99,7 +92,8 @@ public class CollectionsController : ControllerBase
     public async Task<IActionResult> MoveCard([FromRoute] string id, [FromRoute] string cardId, [FromBody] MoveCardRequest request) =>
         await _collectionsService.MoveCardAsync(cardId, id, request.Rank) ? Ok() : NotFound();
 
-    // Updates a card's content. Its rank is kept; reordering goes through …/move.
+    // Updates a card's content, wherever the card is now: another device may have moved it out of {id} since.
+    // Its collection and rank are kept; those change through …/move.
     [HttpPut("{id:length(36)}/Cards")]
     public async Task<IActionResult> UpdateCardInCollection([FromRoute] string id, [FromBody] CardRequest request)
     {

@@ -139,7 +139,11 @@ flowchart LR
 - Each change is written to IndexedDB **and** added to the `outbox` in one transaction, so the UI updates immediately.
 - **`SYNC_ACTIVE`** (`sync-active.ts`) gates every request: it is true while `syncEnabled$` is (the apps pass `toObservable(computed(() => authService.hasAccess))`: signed in or auth off) and the device is online. While it is false nothing is sent: changes wait in the outbox and `loadCards` only remembers the collection. When it turns true, a sync pass runs, then the pending loads.
 - While active, a sync runs after every change, every `pollIntervalMs` (5 minutes), and when the tab becomes visible.
-- Sync uploads outbox entries in order and stops at the first failure. Each server call has a 30 s rxjs `timeout` (`SYNC_REQUEST_TIMEOUT_MS` in `sync-utils.ts`), so a request that never settles can't wedge `syncInProgress`. Failures are logged as `[sync] …` in the console. Because a timed-out change may already be applied, the server's creates are idempotent.
+- Sync uploads outbox entries in order and stops at the first failure that a retry can fix (network, timeout, 5xx, 401/403/408/429) and at any failed create. Each server call has a 30 s rxjs `timeout` (`SYNC_REQUEST_TIMEOUT_MS` in `sync-utils.ts`), so a request that never settles can't wedge `syncInProgress`. Failures are logged as `[sync] …` in the console. Because a timed-out change may already be applied, the server's creates are idempotent.
+- **Refused changes.** An update, move or delete the server refuses for good (another 4xx, e.g. 404: another device deleted the card) is dropped with a `[sync] …` warning, so it can't block the changes after it. The delete wins; the edit is lost. `dropChange` (`apply-changes.ts`) lets the next pull restore the server's state:
+  - The watermark goes back to the change's `since`: the watermark when it was queued, or the oldest queued change's `since`. Pulls skipped newer versions of the locked rows after that point.
+  - The card's local copy is removed and the collection it came from is loaded again, since a row the server never changed is in no delta (a move to a deleted collection, a refused edit).
+  - If other queued changes still need the card, it stays until they are done.
 - Tabs share the IndexedDB outbox, so the upload and pull of a sync pass run under a Web Lock named after the database (`withSyncLock` in `sync-utils.ts`): one tab syncs at a time, and a tab that waits reads the outbox only after the other is done. Without it, a tab could replay a change another tab already sent after a newer one (e.g. re-create a card deleted since).
 - **Delta sync.** After the upload, the pass calls `GET /api/Sync/changes?since=<watermark>` and repeats with the returned `version` while `hasMore`. `applyDelta` (`apply-changes.ts`) stores each page and its `version` as the new watermark in one transaction:
   - Collections: metadata upsert; `position` is set from the server's `ordinal`, so every device has the same order. Known ones keep `cardsLoaded`, new ones get `cardsLoaded = false`.
@@ -152,7 +156,7 @@ flowchart LR
       participant D as DexieCollectionsDB
       participant S as Server
       Note over D: SYNC_ACTIVE is true (poll, visible, change, syncNow)
-      D->>S: upload outbox (in order, stop at first failure)
+      D->>S: upload outbox (in order, drop refused changes, stop at other failures)
       loop while hasMore
           D->>S: GET /api/Sync/changes?since=watermark
           S-->>D: { version, hasMore, reset, collections, cards, deleted }

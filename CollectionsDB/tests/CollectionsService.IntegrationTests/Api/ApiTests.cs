@@ -83,6 +83,12 @@ public class ApiTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 
+    private static HttpRequestMessage DeleteCard(string collectionId, string cardId) =>
+        new(HttpMethod.Delete, $"api/Collections/{collectionId}/Cards")
+        {
+            Content = JsonContent.Create(new DeleteCardRequest { CardId = cardId }, options: Json)
+        };
+
     [Fact]
     public async Task FirstSync_IsAReset_WithTheUsersInbox()
     {
@@ -118,11 +124,7 @@ public class ApiTests(PostgresFixture fixture)
         Assert.Equal([card.Id], delta.Cards.Select(c => c.Id));
         Assert.Equal(stored.Version, delta.Version);
 
-        var delete = new HttpRequestMessage(HttpMethod.Delete, $"api/Collections/{collectionId}/Cards")
-        {
-            Content = JsonContent.Create(new DeleteCardRequest { CardId = card.Id! }, options: Json)
-        };
-        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(delete)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(DeleteCard(collectionId, card.Id!))).StatusCode);
 
         var afterDelete = await ChangesAsync(client, delta.Version);
         var deleted = Assert.Single(afterDelete.Deleted);
@@ -160,18 +162,37 @@ public class ApiTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task AnotherUser_Gets404_AndChangesNothing()
+    public async Task AnotherUser_SeesNothing_AndChangesNothing()
     {
         var owner = Client(Data.NewUser());
         var collectionId = await CreateCollectionAsync(owner);
+        var card = Card("Dog", "Rex");
+        await CreateCardAsync(owner, collectionId, card);
         var other = Client(Data.NewUser());
 
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"api/Collections/{collectionId}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await other.PutAsJsonAsync($"api/Collections/{collectionId}",
             new UpdateCollectionRequest { Title = "Hacked", Description = "", Emoji = "💀" }, Json)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await other.DeleteAsync($"api/Collections/{collectionId}")).StatusCode);
+        // Cards are found by id alone, so only the query filter keeps another user out.
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PutAsJsonAsync($"api/Collections/{collectionId}/Cards",
+            new CardRequest { Id = card.Id, Key = "Hacked", CardType = CardType.KEY_VALUE }, Json)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await other.SendAsync(DeleteCard(collectionId, card.Id!))).StatusCode); // no-op
+        Assert.Equal(HttpStatusCode.NoContent, (await other.DeleteAsync($"api/Collections/{collectionId}")).StatusCode); // no-op
 
-        Assert.Equal("Pets", (await owner.GetFromJsonAsync<CollectionResponse>($"api/Collections/{collectionId}", Json))!.Title);
+        var kept = (await owner.GetFromJsonAsync<CollectionResponse>($"api/Collections/{collectionId}", Json))!;
+        Assert.Equal("Pets", kept.Title);
+        Assert.Equal("Dog", Assert.Single(kept.Cards).Key);
+    }
+
+    [Fact]
+    public async Task DeletingACollectionTwice_Answers204BothTimes()
+    {
+        var client = Client(Data.NewUser());
+        var collectionId = await CreateCollectionAsync(client);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"api/Collections/{collectionId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"api/Collections/{collectionId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"api/Collections/{collectionId}")).StatusCode);
     }
 
     [Fact]

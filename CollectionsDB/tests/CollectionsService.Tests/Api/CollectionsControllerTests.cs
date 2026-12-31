@@ -65,29 +65,21 @@ public class CollectionsControllerTests
     }
 
     [Fact]
-    public async Task Delete_Missing_Is404()
-    {
-        Assert.IsType<NotFoundResult>(await Controller.Delete(Id));
-        await _service.DidNotReceive().RemoveCollectionAsync(Arg.Any<string>());
-    }
-
-    [Fact]
     public async Task Delete_Inbox_Is204_SoTheOutboxStopsRetrying()
     {
-        _service.GetCollectionAsync(Id).Returns(new Collection { Id = Id, Kind = CollectionKind.INBOX });
         _service.RemoveCollectionAsync(Id).Returns(false);
 
         Assert.IsType<NoContentResult>(await Controller.Delete(Id));
     }
 
     [Fact]
-    public async Task Delete_Existing_RemovesIt()
+    public async Task Delete_RemovesIt_WithoutLoadingItsCards()
     {
-        _service.GetCollectionAsync(Id).Returns(new Collection { Id = Id });
         _service.RemoveCollectionAsync(Id).Returns(true);
 
         Assert.IsType<NoContentResult>(await Controller.Delete(Id));
         await _service.Received(1).RemoveCollectionAsync(Id);
+        await _service.DidNotReceive().GetCollectionAsync(Arg.Any<string>());
     }
 
     [Fact]
