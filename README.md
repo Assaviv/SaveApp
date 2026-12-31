@@ -119,6 +119,10 @@ Every pull request into `main` must pass one required check, **Verify** ([`verif
 
 `scripts/check-breaking.sh` compares the API contract against a base revision with oasdiff and fails on breaking changes.
 
+## Roadmap
+
+Planned work is on the [SaveApp Roadmap](https://github.com/users/Assaviv/projects/2/views/2) board, ordered by priority. The main topics are chat history, RAG evals, and agent actions that you approve in the chat.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow (Conventional Commits, focused PRs, desktop and mobile both checked) and [SECURITY.md](SECURITY.md) to report a vulnerability.
