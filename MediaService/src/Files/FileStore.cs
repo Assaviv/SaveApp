@@ -68,7 +68,7 @@ public sealed class FileStore(IOptions<MediaOptions> options) : IDisposable
 
     public void Dispose() => _s3.Dispose();
 
-    // Relative to the API base: the gateway's /api/files/** is the store.
+    // Relative to the API base: the gateway's /api/files/media/** is the store.
     private string Sign(GetPreSignedUrlRequest request, DateTimeOffset expiresAt)
     {
         request.BucketName = Bucket;

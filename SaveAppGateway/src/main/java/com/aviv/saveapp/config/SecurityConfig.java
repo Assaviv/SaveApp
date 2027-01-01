@@ -54,8 +54,8 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.OPTIONS).permitAll()
                         .pathMatchers("/actuator/health/**").permitAll()
                         // Signed links: the store checks the signature, and <img>/<audio> can't send a token.
-                        .pathMatchers(HttpMethod.GET, "/api/files/**").permitAll()
-                        .pathMatchers(HttpMethod.PUT, "/api/files/**").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/files/media/**").permitAll()
+                        .pathMatchers(HttpMethod.PUT, "/api/files/media/**").permitAll()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(j -> j.jwtDecoder(decoder)))
                 .build();

@@ -24,7 +24,7 @@ tags:
   - name: Media
     description: >-
       Signed links to upload and read image and audio files. Served by MediaService (the gateway routes /api/Media/** there).
-      The bytes go straight to the store through the gateway's /api/files/**.
+      The bytes go straight to the store through the gateway's /api/files/media/**.
 
 paths:
   /api/Collections:

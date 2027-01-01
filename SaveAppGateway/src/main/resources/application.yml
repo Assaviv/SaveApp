@@ -34,7 +34,7 @@ spring:
               uri: ${MEDIA_STORE_URL:}
               order: -1
               predicates:
-                - Path=/api/files/**
+                - Path=/api/files/media/** # only the bucket: the store answers other paths, such as /healthz, unsigned
               filters:
                 - StripPrefix=2
                 - RequireContentLength

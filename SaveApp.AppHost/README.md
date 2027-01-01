@@ -80,7 +80,7 @@ The server is a CPU-only laptop, so `ollama` runs with `OLLAMA_KEEP_ALIVE=-1` (n
 
 `seaweedfs` (`chrislusf/seaweedfs`, a pinned tag, at most 512 MB of memory) holds the uploaded images and songs. Only its S3 port is published.
 
-- **No anonymous access.** `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (the generated, persisted parameters `media-store-access-key` and `media-store-secret-key`) are its only identity. Without one it would accept unsigned requests, and the gateway's `/api/files/**` needs no login.
+- **No anonymous access.** `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (the generated, persisted parameters `media-store-access-key` and `media-store-secret-key`) are its only identity. Without one it would accept unsigned requests, and the gateway's `/api/files/media/**` needs no login.
 - `media-service` (`Media__Store__Endpoint`) and the gateway (`MEDIA_STORE_URL`) get the same address, because the links are signed for it.
 - `-ip=localhost` lets its parts find each other when a recreated container gets a new address. `-master.telemetry=false` turns off its usage reports.
 - With `IsPersistent` it gets the volume `collections-media`. Reset it together with the Postgres volume.

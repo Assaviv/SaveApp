@@ -115,6 +115,14 @@ class MediaRoutesTests {
         assertNull(received);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/files/healthz", "/api/files/", "/api/files/other/user/file"})
+    void onlyTheBucketIsOpen_notTheStoresOtherPaths(String path) {
+        request("GET", path).exchange().expectStatus().isUnauthorized();
+
+        assertNull(received);
+    }
+
     @Test
     void files_dropTheTokenTheProfileAndWhatAProxyAdds() {
         // Tailscale Funnel sends the public host and the X-Forwarded-* headers.
