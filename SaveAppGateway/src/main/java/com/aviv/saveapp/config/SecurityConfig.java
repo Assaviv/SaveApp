@@ -53,6 +53,9 @@ public class SecurityConfig {
                 .authorizeExchange(x -> x
                         .pathMatchers(HttpMethod.OPTIONS).permitAll()
                         .pathMatchers("/actuator/health/**").permitAll()
+                        // Signed links: the store checks the signature, and <img>/<audio> can't send a token.
+                        .pathMatchers(HttpMethod.GET, "/api/files/**").permitAll()
+                        .pathMatchers(HttpMethod.PUT, "/api/files/**").permitAll()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(j -> j.jwtDecoder(decoder)))
                 .build();
