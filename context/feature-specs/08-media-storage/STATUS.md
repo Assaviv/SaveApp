@@ -2,7 +2,7 @@
 
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
-| 01 | [Store, MediaService and signed links](01-media-service.md) | AppHost + `MediaService` (new) + Gateway + contracts | – | 🟨 In review | |
+| 01 | [Store, MediaService and signed links](01-media-service.md) | AppHost + `MediaService` (new) + Gateway + contracts | – | 🟨 In review | [#131](https://github.com/Assaviv/SaveApp/pull/131) |
 | 02 | [Clean up unused files](02-cleanup-unused-files.md) | `MediaService` | 01 | ⬜ Not started | |
 | 03 | [Show stored media](03-show-stored-media.md) | Client (`libs/data-access`, `libs/feature-cards`, `libs/feature-chat`) | 01 | ⬜ Not started | |
 | 04 | [Background uploads](04-background-uploads.md) | Client (`libs/data-access`, `libs/feature-inputs`, `libs/feature-cards`, `libs/ui`) | 03 | ⬜ Not started | |
