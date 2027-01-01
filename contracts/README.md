@@ -8,15 +8,16 @@ The source of truth for every wire shape, as OpenAPI 3.1. Each stack uses a libr
 | `schemas/collection.yaml` | `CollectionKind`, collection responses and create/update requests |
 | `schemas/sync.yaml` | `ChangesResponse`, `DeletedResponse`, `TombstoneKind` |
 | `schemas/analytics.yaml` | `AnalyticsOverviewResponse` and its parts (`DetectedField`, `FieldKind`, `NumericSummary`, …). Served by AnalyticsService; the path stays in `collections-api.yaml`, the one public API behind the gateway. |
+| `schemas/media.yaml` | Requests and answers of `/api/Media`: upload links, confirm, read links. Served by MediaService. |
 | `schemas/user-profile.yaml` | `UserProfile`, the `X-Profile` header JSON (gateway → services) |
 | `schemas/events.yaml` | `CollectionsEvent`, `CollectionsEventType`: the Kafka event CollectionsService publishes through its outbox (CAP) (see [Events](#events)). No path uses them; `collections-api.yaml` lists them so every generator names them. |
-| `collections-api.yaml` | The one public API behind the gateway: CollectionsService's paths, `/api/Analytics` (AnalyticsService), `/api/RAG` (SearchService) and `/api/Suggest` (SuggestService). It `$ref`s `schemas/*` and lists them under `components.schemas`, so every generator names them. |
+| `collections-api.yaml` | The one public API behind the gateway: CollectionsService's paths, `/api/Analytics` (AnalyticsService), `/api/RAG` (SearchService), `/api/Suggest` (SuggestService) and `/api/Media` (MediaService). It `$ref`s `schemas/*` and lists them under `components.schemas`, so every generator names them. |
 
 Each `schemas/*.yaml` is a complete OpenAPI document (empty `paths`), so a stack can generate from one file alone. A new service gets its own `<name>-api.yaml` that `$ref`s the same schemas. Enums travel as their **names** (strings).
 
 | Consumer | Tool | Output |
 |---|---|---|
-| CollectionsDB, AnalyticsService, SearchService, SuggestService (C#) | Project `dotnet/SaveApp.Contracts.csproj` (namespace `SaveApp.Contracts`): `NSwag.MSBuild`, DTOs only, on `dotnet build`. Referenced by every .NET service. | its `obj/` |
+| CollectionsDB, AnalyticsService, SearchService, SuggestService, MediaService (C#) | Project `dotnet/SaveApp.Contracts.csproj` (namespace `SaveApp.Contracts`): `NSwag.MSBuild`, DTOs only, on `dotnet build`. Referenced by every .NET service. | its `obj/` |
 | SaveAppGateway (Java) | Gradle project `java/` (`com.aviv.saveapp:contracts`): `org.openapi.generator` (`spring`, models only) before `compileJava`. The gateway pulls it in with `includeBuild('../contracts/java')`. | its `build/` |
 | SaveApp-UI (TS) | Nx lib `libs/shared/contracts` (`@save-app/contracts`): `openapi-typescript --enum --root-types` (`npm run gen:api`), run by `postinstall` and before every Nx build, test, lint and serve | `libs/shared/contracts/src/api.generated.ts` (git-ignored) |
 

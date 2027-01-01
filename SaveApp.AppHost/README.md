@@ -15,6 +15,7 @@ flowchart LR
         PGA[pgAdmin]
         OL["ollama<br/>nomic-embed-text, qwen3:4b-instruct-2507"]
         KC["keycloak :8443<br/>realm import ./Realms"]
+        SW[("seaweedfs<br/>S3 API, images + audio")]
         KF["kafka + kafka-ui<br/>topic collections.events.v1"]
     end
 
@@ -23,6 +24,7 @@ flowchart LR
         AS["analytics-service :5057<br/>(AnalyticsService project)"]
         SS["search-service :5058<br/>(SearchService project)"]
         SG["suggest-service :5059<br/>(SuggestService project)"]
+        MS["media-service :5062<br/>(MediaService project)"]
         GW["gateway :8000<br/>./gradlew bootRun"]
         UI["SaveAppUI / save-app-web :4200<br/>nx serve -c aspire"]
     end
@@ -36,16 +38,20 @@ flowchart LR
     SS -->|"SearchDB__ConnectionString<br/>(role search_service, own schema + read views)"| PG
     SS -->|"Embedding__* / Answer__Ollama__*"| OL
     SG -->|"Suggest__Ollama__*"| OL
+    MS -->|"MediaDB__ConnectionString<br/>(role media_service, own schema)"| PG
+    MS -->|"Media__Store__*"| SW
     GW -->|"COLLECTIONS_DB_URL"| CS
     GW -->|"ANALYTICS_SERVICE_URL"| AS
     GW -->|"SEARCH_SERVICE_URL"| SS
     GW -->|"SUGGEST_SERVICE_URL"| SG
+    GW -->|"MEDIA_SERVICE_URL"| MS
+    GW -->|"MEDIA_STORE_URL"| SW
     GW -->|"KEYCLOAK_ISSUER_URI / JWK_SET_URI"| KC
     UI -->|"/api proxy"| GW
     UI -.->|login| KC
 ```
 
-Startup order: `collections-service` waits for the database and Kafka, `analytics-service` waits for `collections-service` (it creates the read views), `search-service` waits for the database, Kafka, both models and `collections-service` (it creates the events topic and the read views), `suggest-service` waits only for the answer model, and `gateway` waits for Keycloak.
+Startup order: `collections-service` waits for the database and Kafka, `analytics-service` waits for `collections-service` (it creates the read views), `search-service` waits for the database, Kafka, both models and `collections-service` (it creates the events topic and the read views), `suggest-service` waits only for the answer model, `media-service` waits for the database, `seaweedfs` and `collections-service`, and `gateway` waits for Keycloak.
 
 ### Postgres (shared by all services)
 
@@ -58,6 +64,7 @@ One Postgres instance for every backend service. Each service logs in as its own
 | schema `collections_read`, role `shared_reader` (NOLOGIN) | CollectionsService's read views (owned by `collections_service`). Default privileges give `shared_reader` `SELECT` on every view created there; it has no access to `collections`. |
 | role `analytics_service` (LOGIN, in `shared_reader`), schema `analytics` | `20-analytics.sh`. AnalyticsService reads through the views only; `analytics` is its own (empty) schema. Password: the `analytics-service-password` parameter. |
 | role `search_service` (LOGIN, in `shared_reader`), schema `search` | `30-search.sh`. SearchService's card vectors. It reads the found cards through the views only. Password: the `search-service-password` parameter. |
+| role `media_service` (LOGIN, in `shared_reader`), schema `media` | `40-media.sh`. MediaService's record of each uploaded file. Password: the `media-service-password` parameter. |
 
 A new service with data adds its own init file with its schema and role, and gets its login in `AppHost.cs` from `AddServiceLogin` (`PostgresServiceLoginExtensions.cs`): the password parameter, Postgres's env var and the connection string all follow from the service's name. With `IsPersistent: true` the volume keeps the old state, so after changing the script (or on a volume from before it) run `docker volume rm collections-pgdata` once.
 
@@ -69,13 +76,22 @@ The server is a CPU-only laptop, so `ollama` runs with `OLLAMA_KEEP_ALIVE=-1` (n
 
 `kafka` (with `kafka-ui`) carries CollectionsService's change events (topic `collections.events.v1`, see [CollectionsDB → Events](../CollectionsDB/README.md#events)). `KAFKA_HEAP_OPTS=-Xmx512m -Xms256m` caps its heap, since the laptop also keeps two Ollama models loaded. With `IsPersistent` it gets a data volume, so unsent and sent events survive a restart. `collections-service` (producer) and `search-service` (consumer) get `ConnectionStrings__kafka` from `WithReference(kafka)`. Reset the Postgres and Kafka volumes together: a new Kafka has no events for the cards of an old database.
 
+### SeaweedFS
+
+`seaweedfs` (`chrislusf/seaweedfs`, a pinned tag, at most 512 MB of memory) holds the uploaded images and songs. Only its S3 port is published.
+
+- **No anonymous access.** `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (the generated, persisted parameters `media-store-access-key` and `media-store-secret-key`) are its only identity. Without one it would accept unsigned requests, and the gateway's `/api/files/**` needs no login.
+- `media-service` (`Media__Store__Endpoint`) and the gateway (`MEDIA_STORE_URL`) get the same address, because the links are signed for it.
+- `-ip=localhost` lets its parts find each other when a recreated container gets a new address. `-master.telemetry=false` turns off its usage reports.
+- With `IsPersistent` it gets the volume `collections-media`. Reset it together with the Postgres volume.
+
 ### Telemetry
 
 The Aspire dashboard receives traces, metrics and logs from the backend services. A request shows as one trace: gateway → service → Postgres/Ollama.
 
 | Resource | How |
 |---|---|
-| `collections-service`, `analytics-service`, `search-service`, `suggest-service` | [SaveApp.ServiceDefaults](../SaveApp.ServiceDefaults/README.md). collections-service adds the `CollectionsService.Events` meter (outbox metrics) and CAP's publish spans; search-service adds the `SearchService.Events` meter. |
+| `collections-service`, `analytics-service`, `search-service`, `suggest-service`, `media-service` | [SaveApp.ServiceDefaults](../SaveApp.ServiceDefaults/README.md). collections-service adds the `CollectionsService.Events` meter (outbox metrics) and CAP's publish spans; search-service adds the `SearchService.Events` meter. |
 | `gateway` | OpenTelemetry Java agent, from `WithOtlpExporter()`. Java doesn't trust the dashboard's ASP.NET dev certificate, so `WithCertificateTrustConfiguration` passes Aspire's CA bundle as `OTEL_EXPORTER_OTLP_CERTIFICATE`. |
 | `keycloak` | Keycloak's built-in OpenTelemetry. `WithKeycloakTelemetry()` (`KeycloakTelemetryExtensions.cs`) maps the `OTEL_*` values onto `KC_TRACING_*` / `KC_TELEMETRY_*` (including the API-key header), enables the `opentelemetry-logs` and `opentelemetry-metrics` features, and sets `KC_TRUSTSTORE_PATHS` to Aspire's CA bundle. |
 
@@ -90,7 +106,7 @@ Use `aspire otel logs|spans|traces <resource>` to read telemetry from the termin
 | `AuthenticationEnabled` | Passed to the gateway as `APP_SECURITY_ENABLED`. |
 | `Realm`, `ClientId` | Keycloak realm (`save-app`) and the web client. |
 | `KeycloakUrl` / `KeycloakPublicUrl` | Both are accepted token issuers. The public URL is the Tailscale host, which the mobile app uses. |
-| `IsPersistent` | When `true`, Postgres and Keycloak get data volumes. When `false`, all data is lost on restart (and the init script runs on every start). |
+| `IsPersistent` | When `true`, Postgres, Keycloak, Kafka and SeaweedFS get data volumes. When `false`, all data is lost on restart (and the init script runs on every start). |
 
 `Realms/save-app-realm.json` is imported into Keycloak at startup. It defines the `save-app` realm, the public PKCE clients `save-app-ui` and `save-app-mobile`, and their redirect URIs (web origins, `capacitor://localhost`, `com.aviv.saveapp:/…`).
 
