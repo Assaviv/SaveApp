@@ -18,6 +18,11 @@
     <Project Path="SuggestService/src/SuggestService.csproj" />
     <Project Path="SuggestService/tests/SuggestService.Tests/SuggestService.Tests.csproj" />
   </Folder>
+  <Folder Name="/MediaService/">
+    <Project Path="MediaService/src/MediaService.csproj" />
+    <Project Path="MediaService/tests/MediaService.Tests/MediaService.Tests.csproj" />
+    <Project Path="MediaService/tests/MediaService.IntegrationTests/MediaService.IntegrationTests.csproj" />
+  </Folder>
   <Project Path="SaveApp.AppHost/SaveApp.AppHost.csproj" />
   <Project Path="contracts/dotnet/SaveApp.Contracts.csproj" />
   <Project Path="SaveApp.ServiceDefaults/SaveApp.ServiceDefaults.csproj" />

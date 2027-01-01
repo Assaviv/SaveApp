@@ -21,6 +21,10 @@ tags:
     description: LLM completion of a card value being typed. Served by SuggestService (the gateway routes /api/Suggest/** there).
   - name: Analytics
     description: Automatic insights computed from the user's synced cards. Served by AnalyticsService (the gateway routes /api/Analytics/** there).
+  - name: Media
+    description: >-
+      Signed links to upload and read image and audio files. Served by MediaService (the gateway routes /api/Media/** there).
+      The bytes go straight to the store through the gateway's /api/files/media/**.
 
 paths:
   /api/Collections:
@@ -262,6 +266,75 @@ paths:
         '404':
           description: The collection doesn't exist (or isn't the user's).
 
+  /api/Media/uploads:
+    post:
+      tags: [Media]
+      operationId: createUploads
+      summary: Get links to upload files. Safe to repeat.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUploadsRequest'
+      responses:
+        '200':
+          description: One entry per file, in the request's order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateUploadsResponse'
+        '400':
+          description: >-
+            More than 50 files, the same id twice, an empty or too large file (20 MB by default), or a type other than
+            image/* and audio/*. SVG is refused. No file of the request is accepted.
+        '503':
+          description: The store is down.
+
+  /api/Media/confirm:
+    post:
+      tags: [Media]
+      operationId: confirmUploads
+      summary: Check that files are in the store with their declared size. Safe to repeat.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MediaFilesRequest'
+      responses:
+        '200':
+          description: One entry per id. An unknown id is not ready.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmUploadsResponse'
+        '400':
+          description: More than 50 ids.
+        '503':
+          description: The store is down.
+
+  /api/Media/links:
+    post:
+      tags: [Media]
+      operationId: createReadLinks
+      summary: Get links to read files. They last 1 hour.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MediaFilesRequest'
+      responses:
+        '200':
+          description: One entry per confirmed file. Other ids are left out.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadLinksResponse'
+        '400':
+          description: More than 50 ids.
+
 components:
   securitySchemes:
     profile:
@@ -336,6 +409,24 @@ components:
       $ref: './schemas/analytics.yaml#/components/schemas/ValueCount'
     FieldItem:
       $ref: './schemas/analytics.yaml#/components/schemas/FieldItem'
+    CreateUploadsRequest:
+      $ref: './schemas/media.yaml#/components/schemas/CreateUploadsRequest'
+    UploadFile:
+      $ref: './schemas/media.yaml#/components/schemas/UploadFile'
+    CreateUploadsResponse:
+      $ref: './schemas/media.yaml#/components/schemas/CreateUploadsResponse'
+    UploadTarget:
+      $ref: './schemas/media.yaml#/components/schemas/UploadTarget'
+    MediaFilesRequest:
+      $ref: './schemas/media.yaml#/components/schemas/MediaFilesRequest'
+    ConfirmUploadsResponse:
+      $ref: './schemas/media.yaml#/components/schemas/ConfirmUploadsResponse'
+    ConfirmedFile:
+      $ref: './schemas/media.yaml#/components/schemas/ConfirmedFile'
+    ReadLinksResponse:
+      $ref: './schemas/media.yaml#/components/schemas/ReadLinksResponse'
+    ReadLink:
+      $ref: './schemas/media.yaml#/components/schemas/ReadLink'
 
     # CollectionsService only.
     DeleteCardRequest:

@@ -1,6 +1,6 @@
 # SaveApp.Users
 
-The request's user, shared by every .NET backend service (CollectionsService, AnalyticsService, SearchService, SuggestService), so they all read the identity the same way and all answer **401** when it is missing.
+The request's user, shared by every .NET backend service (CollectionsService, AnalyticsService, SearchService, SuggestService, MediaService), so they all read the identity the same way and all answer **401** when it is missing.
 
 ```mermaid
 flowchart LR

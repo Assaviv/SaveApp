@@ -1,0 +1,114 @@
+openapi: 3.1.0
+info:
+  title: Media schemas
+  version: '1'
+paths: {}
+components:
+  schemas:
+    CreateUploadsRequest:
+      type: object
+      required: [files]
+      properties:
+        files:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/UploadFile'
+
+    UploadFile:
+      type: object
+      required: [id, contentType, size]
+      properties:
+        id:
+          description: Chosen by the client, so every step can be repeated.
+          type: string
+          format: uuid
+        contentType:
+          description: image/* or audio/*, but not SVG. The file is served with this type.
+          type: string
+        size:
+          description: In bytes. Must be exactly the size of the uploaded body.
+          type: integer
+          format: int64
+
+    CreateUploadsResponse:
+      type: object
+      required: [files]
+      properties:
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/UploadTarget'
+
+    UploadTarget:
+      description: Either ready is true (the file is already there, nothing to upload) or url and expiresAt are set.
+      type: object
+      required: [id, ready]
+      properties:
+        id:
+          type: string
+          format: uuid
+        ready:
+          type: boolean
+        url:
+          description: >-
+            Send the bytes here with PUT and a Content-Length, without the login token. Relative to the API base, e.g. /files/media/...
+          type: string
+        expiresAt:
+          description: 15 minutes from now.
+          type: string
+          format: date-time
+
+    MediaFilesRequest:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            format: uuid
+
+    ConfirmUploadsResponse:
+      type: object
+      required: [files]
+      properties:
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfirmedFile'
+
+    ConfirmedFile:
+      type: object
+      required: [id, ready]
+      properties:
+        id:
+          type: string
+          format: uuid
+        ready:
+          description: The file is in the store with its declared size. When false, upload it again.
+          type: boolean
+
+    ReadLinksResponse:
+      type: object
+      required: [files]
+      properties:
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReadLink'
+
+    ReadLink:
+      type: object
+      required: [id, url, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          description: Read the file here with GET, Range included, without the login token. Relative to the API base.
+          type: string
+        expiresAt:
+          type: string
+          format: date-time

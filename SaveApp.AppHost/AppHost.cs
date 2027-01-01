@@ -24,6 +24,8 @@ var collectionsServiceConnection = collectionsDb.AddServiceLogin(postgres, "coll
 var analyticsServiceConnection = collectionsDb.AddServiceLogin(postgres, "analytics-service");
 // Its own schema, plus those views (Postgres/init/30-search.sh).
 var searchServiceConnection = collectionsDb.AddServiceLogin(postgres, "search-service");
+// Its own schema, plus those views (Postgres/init/40-media.sh).
+var mediaServiceConnection = collectionsDb.AddServiceLogin(postgres, "media-service");
 
 
 // MODELS: nomic-embed-text + answer model
@@ -48,6 +50,25 @@ var answerModel = ollama.AddModel(answerModelName);
 var kafka = builder.AddKafka("kafka")
     .WithKafkaUI()
     .WithEnvironment("KAFKA_HEAP_OPTS", "-Xmx512m -Xms256m");
+
+
+// MEDIA STORE: SeaweedFS, used through its S3 API only. The two keys are its only identity: with one set, unsigned requests
+// are refused (without any, it lets everyone in). -ip=localhost: its parts find each other after the container gets a new address.
+var mediaStoreAccessKey = builder.AddParameter("media-store-access-key",
+    new GenerateParameterDefault { MinLength = 20, Special = false }, secret: true, persist: true);
+var mediaStoreSecretKey = builder.AddParameter("media-store-secret-key",
+    new GenerateParameterDefault { MinLength = 40, Special = false }, secret: true, persist: true);
+
+// The image and arguments are also in MediaService's MediaFixture: change them together.
+var mediaStore = builder.AddContainer("seaweedfs", "chrislusf/seaweedfs", "4.59")
+    .WithArgs("server", "-s3", "-ip=localhost", "-ip.bind=0.0.0.0", "-master.telemetry=false")
+    .WithEnvironment("AWS_ACCESS_KEY_ID", mediaStoreAccessKey)
+    .WithEnvironment("AWS_SECRET_ACCESS_KEY", mediaStoreSecretKey)
+    .WithHttpEndpoint(targetPort: 8333, name: "s3")
+    .WithContainerRuntimeArgs("--memory", "512m")
+    .WithHttpHealthCheck("/healthz", endpointName: "s3");
+// The links are signed for this address, so media-service and the gateway must get the same one.
+var mediaStoreUrl = mediaStore.GetEndpoint("s3");
 
 
 // BACKEND: collections-service, on its launchSettings port 5056
@@ -101,6 +122,19 @@ var suggest = builder.AddDotnetProject("suggest-service", "../SuggestService/src
     .WithHttpHealthCheck("/health");
 
 
+// BACKEND: media-service (api/Media: signed links to the store), on its launchSettings port 5062
+var media = builder.AddDotnetProject("media-service", "../MediaService/src/MediaService.csproj")
+    .WithEnvironment("MediaDB__ConnectionString", mediaServiceConnection)
+    .WithEnvironment("Media__Store__Endpoint", mediaStoreUrl)
+    .WithEnvironment("Media__Store__AccessKey", mediaStoreAccessKey)
+    .WithEnvironment("Media__Store__SecretKey", mediaStoreSecretKey)
+    .WaitFor(collectionsDb)
+    .WaitFor(mediaStore)
+    // CollectionsService creates the read view the cleanup will use.
+    .WaitFor(server)
+    .WithHttpHealthCheck("/health");
+
+
 // SECURITY: Keycloak
 var keycloakLocal = configMap["KeycloakUrl"];
 var keycloakPublic = configMap["KeycloakPublicUrl"];
@@ -122,6 +156,8 @@ var gateway = builder.AddExecutable("gateway", "./gradlew", "../SaveAppGateway",
     .WithEnvironment("ANALYTICS_SERVICE_URL", analytics.GetEndpoint("http"))
     .WithEnvironment("SEARCH_SERVICE_URL", search.GetEndpoint("http"))
     .WithEnvironment("SUGGEST_SERVICE_URL", suggest.GetEndpoint("http"))
+    .WithEnvironment("MEDIA_SERVICE_URL", media.GetEndpoint("http"))
+    .WithEnvironment("MEDIA_STORE_URL", mediaStoreUrl)
     .WithEnvironment("APP_SECURITY_ENABLED", isSecure)
     .WithEnvironment("KEYCLOAK_ISSUER_URI", $"{keycloakLocal}/realms/{realm}")
     .WithEnvironment("KEYCLOAK_JWK_SET_URI", $"https://localhost:8443/realms/{realm}/protocol/openid-connect/certs")
@@ -153,6 +189,7 @@ if (isPersistent)
     postgres.WithVolume("collections-pgdata", "/var/lib/postgresql");
     keycloak.WithDataVolume();
     kafka.WithDataVolume();
+    mediaStore.WithVolume("collections-media", "/data");
 }
 
 builder.Build().Run();

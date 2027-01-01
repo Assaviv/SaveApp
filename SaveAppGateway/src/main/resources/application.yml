@@ -7,7 +7,7 @@ spring:
       server:
         webflux:
           routes:
-            # Before the catch-all below (lower order wins): analytics, search and suggestions have their own services.
+            # Before the catch-all below (lower order wins): these paths have their own services.
             - id: analytics
               uri: ${ANALYTICS_SERVICE_URL:}
               order: -1
@@ -23,6 +23,33 @@ spring:
               order: -1
               predicates:
                 - Path=/api/Suggest/** # also matches /api/Suggest
+            - id: media
+              uri: ${MEDIA_SERVICE_URL:}
+              order: -1
+              predicates:
+                - Path=/api/Media/**
+            # The store's signed links, without a login (SecurityConfig). The signature covers the store's own host and the path
+            # without /api/files. The store also checks the host in X-Forwarded-*, so those must not reach it.
+            - id: media-files
+              uri: ${MEDIA_STORE_URL:}
+              order: -1
+              predicates:
+                - Path=/api/files/media/** # only the bucket: the store answers other paths, such as /healthz, unsigned
+              filters:
+                - StripPrefix=2
+                - RequireContentLength
+                - name: RequestSize # slightly over MediaService's Media:MaxFileBytes (20 MB)
+                  args:
+                    maxSize: 21MB
+                - RemoveRequestHeader=Authorization
+                - RemoveRequestHeader=X-Profile
+                - RemoveRequestHeader=Forwarded
+                - RemoveRequestHeader=X-Forwarded-For
+                - RemoveRequestHeader=X-Forwarded-Host
+                - RemoveRequestHeader=X-Forwarded-Port
+                - RemoveRequestHeader=X-Forwarded-Prefix
+                - RemoveRequestHeader=X-Forwarded-Proto
+                - RemoveRequestHeader=Origin # CORS is the gateway's: the store would add its own headers
             - id: collections
               uri: ${COLLECTIONS_DB_URL:}
               predicates:

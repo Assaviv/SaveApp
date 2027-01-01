@@ -50,13 +50,17 @@ flowchart LR
     GW -->|"X-Profile (/api/Analytics)"| AS["AnalyticsService<br/>automatic insights"]
     GW -->|"X-Profile (/api/RAG)"| SS["SearchService<br/>search + chat answers"]
     GW -->|"X-Profile (/api/Suggest)"| SG["SuggestService<br/>card text suggestions"]
+    GW -->|"X-Profile (/api/Media)"| MS["MediaService<br/>signed links to files"]
+    GW -->|"signed links (/api/files)"| SW[("SeaweedFS<br/>images + audio")]
+    MS --> PG
+    MS --> SW
     CS --> PG[("PostgreSQL + pgvector")]
     AS -->|"read views only"| PG
     CS -->|change events| KF[(Kafka)] --> SS
     SS --> PG
     SS --> OL["Ollama<br/>embeddings + LLM"]
     SG -->|suggestions| OL
-    AH["SaveApp.AppHost<br/>.NET Aspire"] -. orchestrates .-> UI & GW & CS & AS & SS & SG & KC & PG & OL & KF
+    AH["SaveApp.AppHost<br/>.NET Aspire"] -. orchestrates .-> UI & GW & CS & AS & SS & SG & MS & KC & PG & OL & KF & SW
 ```
 
 1. The **Angular app** (web or Android) signs in with **Keycloak** and calls the API with a bearer token.
@@ -65,7 +69,8 @@ flowchart LR
 4. **AnalyticsService** computes the Analytics panel's insights from CollectionsService's user-scoped read views (it can't read its tables).
 5. **SearchService** embeds each card from those Kafka events with `nomic-embed-text`, and answers chat questions with a local Qwen model. It reads the cards it finds from the same read views.
 6. **SuggestService** completes a card's text while it is typed, with the same Qwen model. It stores nothing.
-7. **.NET Aspire** starts the whole stack locally with one command and collects its telemetry.
+7. **MediaService** gives signed links to upload and read image and audio files. The gateway streams the bytes to and from **SeaweedFS**. The apps don't use it yet.
+8. **.NET Aspire** starts the whole stack locally with one command and collects its telemetry.
 
 <details>
 <summary>Generated service graph (Aspire)</summary>
@@ -83,8 +88,9 @@ flowchart LR
 | [AnalyticsService](AnalyticsService/README.md) | ASP.NET Core 10, Npgsql | Automatic insights (`GET api/Analytics/overview`) over CollectionsService's read views |
 | [SearchService](SearchService/README.md) | ASP.NET Core 10, EF Core, pgvector, Confluent.Kafka | Vector search and the RAG chat stream; card vectors fed from Kafka |
 | [SuggestService](SuggestService/README.md) | ASP.NET Core 10, OllamaSharp | AI completion of a card's value while it is typed |
+| [MediaService](MediaService/README.md) | ASP.NET Core 10, EF Core, AWS S3 SDK | Signed links for image and audio files, and the record of each file |
 | [contracts](contracts/README.md) | OpenAPI 3.1 | Source of truth for every wire shape; each stack generates its models from it |
-| [SaveApp.AppHost](SaveApp.AppHost/README.md) | .NET Aspire | Local orchestration: Postgres, Kafka, Ollama, Keycloak, every service |
+| [SaveApp.AppHost](SaveApp.AppHost/README.md) | .NET Aspire | Local orchestration: Postgres, Kafka, SeaweedFS, Ollama, Keycloak, every service |
 | [SaveApp.Users](SaveApp.Users/README.md) | ASP.NET Core 10 | The request's user (`X-Profile`) for every .NET service; a missing user is a 401 |
 | [SaveApp.Llm](SaveApp.Llm/README.md) | OllamaSharp | Ollama options and helpers shared by the answers and the suggestions |
 | [SaveApp.ServiceDefaults](SaveApp.ServiceDefaults/README.md) | OpenTelemetry .NET | Shared telemetry and health-check defaults |

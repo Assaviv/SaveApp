@@ -1,6 +1,7 @@
 # The one required check. A `changes` job reads the diff, then only the affected stacks run:
 #   - UI: `nx affected -t lint test build` (everything when contracts/ or this file changed)
-#   - .NET: CollectionsService, AnalyticsService and SearchService unit + integration tests (Testcontainers Postgres, Kafka),
+#   - .NET: CollectionsService, AnalyticsService, SearchService and MediaService unit + integration tests (Testcontainers
+#     Postgres, Kafka, SeaweedFS),
 #     SuggestService tests (no Docker)
 #   - Gateway: `./gradlew test`
 # `verify` passes when every job that ran passed (a skipped job counts as passed): make it the
@@ -62,7 +63,7 @@ jobs:
             contracts=$(touched '^contracts/')
             ui=$(touched '^(SaveApp-UI|contracts)/')
             ui_all=$contracts # Nx only sees SaveApp-UI/, so a contract change runs every UI target
-            dotnet=$(touched '^(CollectionsDB|AnalyticsService|SearchService|SuggestService|contracts|SaveApp\.ServiceDefaults|SaveApp\.Users|SaveApp\.Llm|SaveApp\.AppHost/Postgres/init)/')
+            dotnet=$(touched '^(CollectionsDB|AnalyticsService|SearchService|SuggestService|MediaService|contracts|SaveApp\.ServiceDefaults|SaveApp\.Users|SaveApp\.Llm|SaveApp\.AppHost/Postgres/init)/')
             gateway=$(touched '^(SaveAppGateway|contracts)/')
           fi
           {
@@ -136,7 +137,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('CollectionsDB/**/*.csproj', 'AnalyticsService/**/*.csproj', 'SearchService/**/*.csproj', 'SuggestService/**/*.csproj', 'contracts/dotnet/*.csproj', 'SaveApp.ServiceDefaults/*.csproj', 'SaveApp.Users/**/*.csproj', 'SaveApp.Llm/**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('CollectionsDB/**/*.csproj', 'AnalyticsService/**/*.csproj', 'SearchService/**/*.csproj', 'SuggestService/**/*.csproj', 'MediaService/**/*.csproj', 'contracts/dotnet/*.csproj', 'SaveApp.ServiceDefaults/*.csproj', 'SaveApp.Users/**/*.csproj', 'SaveApp.Llm/**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Test
@@ -145,6 +146,7 @@ jobs:
           dotnet test AnalyticsService/tests/AnalyticsService.Tests --logger trx --results-directory TestResults
           dotnet test SearchService/tests/SearchService.Tests --logger trx --results-directory TestResults
           dotnet test SuggestService/tests/SuggestService.Tests --logger trx --results-directory TestResults
+          dotnet test MediaService/tests/MediaService.Tests --logger trx --results-directory TestResults
           dotnet test SaveApp.Users/tests/SaveApp.Users.Tests --logger trx --results-directory TestResults
           dotnet test SaveApp.Llm/tests/SaveApp.Llm.Tests --logger trx --results-directory TestResults
 
@@ -170,7 +172,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('CollectionsDB/**/*.csproj', 'AnalyticsService/**/*.csproj', 'SearchService/**/*.csproj', 'SuggestService/**/*.csproj', 'contracts/dotnet/*.csproj', 'SaveApp.ServiceDefaults/*.csproj', 'SaveApp.Users/**/*.csproj', 'SaveApp.Llm/**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('CollectionsDB/**/*.csproj', 'AnalyticsService/**/*.csproj', 'SearchService/**/*.csproj', 'SuggestService/**/*.csproj', 'MediaService/**/*.csproj', 'contracts/dotnet/*.csproj', 'SaveApp.ServiceDefaults/*.csproj', 'SaveApp.Users/**/*.csproj', 'SaveApp.Llm/**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
       # The same pgvector image the AppHost uses. Compiling pgvector takes a few minutes, so layers are cached.
@@ -191,6 +193,7 @@ jobs:
           dotnet test CollectionsDB/tests/CollectionsService.IntegrationTests --logger trx --results-directory TestResults
           dotnet test AnalyticsService/tests/AnalyticsService.IntegrationTests --logger trx --results-directory TestResults
           dotnet test SearchService/tests/SearchService.IntegrationTests --logger trx --results-directory TestResults
+          dotnet test MediaService/tests/MediaService.IntegrationTests --logger trx --results-directory TestResults
 
       - uses: actions/upload-artifact@v7
         if: failure()
